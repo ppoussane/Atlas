@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
-import type { CarBodyDef } from '../game/car/carData';
+import type { VehicleBody } from '../game/car/carData';
 import { drawCarPreview } from '../game/car/carDraw';
 
 /** Draws a car with the same art code the game uses, sized to its box. */
-export function CarPreview({ body, locked }: { body: CarBodyDef; locked: boolean }) {
+export function CarPreview({ body, locked }: { body: VehicleBody; locked: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {

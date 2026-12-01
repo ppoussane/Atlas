@@ -5,6 +5,9 @@
 export const telemetry = {
   rpm: 0,
   redline: 6000,
+  /** Dial ranges: rpm x 1000 and km/h (motorcycles rev higher, the fastest vehicles need a longer scale). */
+  tachMax: 8,
+  speedMax: 120,
   speedKmh: 0,
   gear: 'N',
   shifting: false,

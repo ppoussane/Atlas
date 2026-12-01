@@ -27,6 +27,7 @@ export interface RunResult {
   reason: EndReason;
   levelId: string;
   carId: string;
+  bike: boolean; // a motorcycle (the run ends differently: the rider falls off)
   level: string; // level name
   stars: number; // 0-3 for this run
   goals: [number, number, number];

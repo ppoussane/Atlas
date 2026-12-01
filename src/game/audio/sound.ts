@@ -20,7 +20,8 @@ export type Sfx =
   | 'shiftUp'
   | 'shiftDown'
   | 'light'
-  | 'go';
+  | 'go'
+  | 'thunder';
 
 /** How loud and how bright the engine sounds in each gear (index 0 = reverse/neutral). */
 const GEAR_VOICE = [
@@ -79,6 +80,7 @@ class SoundEngine {
   private engineFilter: BiquadFilterNode | null = null;
   private whine: OscillatorNode | null = null;
   private whineGain: GainNode | null = null;
+  private rainGain: GainNode | null = null;
   private muted = false;
   private streak = 0;
   private lastCoin = 0;
@@ -153,6 +155,29 @@ class SoundEngine {
     }
   }
 
+  /** Rain on the car: 0 = dry, 1 = a downpour. */
+  setRain(level: number): void {
+    const { ctx, master, noise } = this;
+    if (!ctx || !master || !noise) return;
+    if (!this.rainGain) {
+      if (level <= 0) return;
+      const src = ctx.createBufferSource();
+      src.buffer = noise;
+      src.loop = true;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 1100;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 7000;
+      this.rainGain = ctx.createGain();
+      this.rainGain.gain.value = 0;
+      src.connect(hp).connect(lp).connect(this.rainGain).connect(master);
+      src.start();
+    }
+    this.rainGain.gain.setTargetAtTime(Math.max(0, level) * 0.07, ctx.currentTime, 0.5);
+  }
+
   play(name: Sfx, intensity = 1): void {
     const ctx = this.ctx;
     if (!ctx || !this.master || this.muted) return;
@@ -220,6 +245,12 @@ class SoundEngine {
         break;
       case 'over':
         this.tone(520, now, 0.7, 'triangle', 0.2, 130);
+        break;
+      case 'thunder':
+        // A crack, then a long low rumble.
+        this.burst(now + 0.15, 0.25, 'bandpass', 1400, 0.25);
+        this.burst(now + 0.2, 1.8, 'lowpass', 140, 0.7);
+        this.burst(now + 0.5, 1.4, 'lowpass', 90, 0.5);
         break;
     }
   }

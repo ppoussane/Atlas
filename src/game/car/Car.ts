@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { Circle, Polygon, Vec2, WheelJoint, type Body, type World } from 'planck';
 import { PPM } from '../../config';
 import { ORIGINS } from '../art/textures';
+import { forkGeometry, swingarmGeometry } from './bikeDraw';
 import { makeCarTextures } from './carArt';
-import type { CarBodyDef, CarClass } from './carData';
+import type { CarClass, VehicleBody } from './carData';
 import { GEAR_RATIOS, Gearbox } from './gearbox';
 
 export type CarPart = 'body' | 'cabin' | 'rear' | 'front';
@@ -15,8 +16,9 @@ interface Pose {
 }
 
 /**
- * The car: a chassis and two wheels joined by sprung wheel joints (real
- * suspension), with motors on both wheels (all-wheel drive split).
+ * The car (or motorcycle): a chassis and two wheels joined by sprung wheel joints (real suspension), with motors
+ * on both wheels (all-wheel drive split). A bike's front wheel slides along its fork; its swingarm and lower fork
+ * tubes are separate sprites that follow the wheels.
  */
 export class Car {
   readonly chassis: Body;
@@ -25,9 +27,11 @@ export class Car {
   private readonly jointRear: WheelJoint;
   private readonly jointFront: WheelJoint;
 
-  private readonly under: Phaser.GameObjects.Image;
+  private readonly under: Phaser.GameObjects.Image | null;
   private readonly body: Phaser.GameObjects.Image;
   private readonly wheels: [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
+  private readonly swingarm: { img: Phaser.GameObjects.Image; len: number } | null = null;
+  private readonly fork: Phaser.GameObjects.Image | null = null;
   private readonly prev: [Pose, Pose, Pose] = [
     { x: 0, y: 0, a: 0 },
     { x: 0, y: 0, a: 0 },
@@ -46,7 +50,7 @@ export class Car {
     private readonly world: World,
     layer: Phaser.GameObjects.Layer,
     readonly cls: CarClass,
-    readonly def: CarBodyDef,
+    readonly def: VehicleBody,
     x: number,
     groundY: number,
     texScale: number,
@@ -81,7 +85,7 @@ export class Car {
     this.wheelRear = wheel(def.wheelRear, 'rear');
     this.wheelFront = wheel(def.wheelFront, 'front');
 
-    const joint = (w: Body) => {
+    const joint = (w: Body, axis: Vec2) => {
       const j = world.createJoint(
         new WheelJoint(
           {
@@ -94,14 +98,16 @@ export class Car {
           this.chassis,
           w,
           w.getPosition(),
-          new Vec2(0, 1),
+          axis,
         ),
       );
       if (!j) throw new Error('Could not create wheel joint');
       return j;
     };
-    this.jointRear = joint(this.wheelRear);
-    this.jointFront = joint(this.wheelFront);
+    this.jointRear = joint(this.wheelRear, new Vec2(0, 1));
+    // A bike's front wheel moves along its raked fork.
+    const fk = def.kind === 'bike' ? forkGeometry(def) : null;
+    this.jointFront = joint(this.wheelFront, fk ? new Vec2(fk.ux, fk.uy) : new Vec2(0, 1));
 
     this.gearbox = new Gearbox({
       ratios: GEAR_RATIOS,
@@ -119,8 +125,12 @@ export class Car {
       layer.add(im);
       return im;
     };
-    this.under = img(tex.under);
+    this.under = tex.under ? img(tex.under) : null;
     this.wheels = [img(tex.wheel), img(tex.wheel)];
+    if (def.kind === 'bike' && tex.swingarm && tex.fork) {
+      this.swingarm = { img: img(tex.swingarm), len: swingarmGeometry(def).len };
+      this.fork = img(tex.fork);
+    }
     this.body = img(tex.body);
 
     this.savePose();
@@ -239,8 +249,39 @@ export class Car {
       const y = (q.y + (p.y - q.y) * alpha) * PPM;
       const a = q.a + (bodies[i].getAngle() - q.a) * alpha;
       sprites[i].setPosition(x, y).setRotation(a);
-      if (i === 0) this.under.setPosition(x, y).setRotation(a);
+      if (i === 0) this.under?.setPosition(x, y).setRotation(a);
     }
+    if (this.def.kind === 'bike' && this.swingarm && this.fork) {
+      // The swingarm reaches from its pivot on the frame to the rear axle; the lower fork rides on the front axle.
+      const [px, py] = this.def.pivot;
+      const ca = this.body.rotation;
+      const cos = Math.cos(ca);
+      const sin = Math.sin(ca);
+      const pivotX = this.body.x + (px * cos - py * sin) * PPM;
+      const pivotY = this.body.y + (px * sin + py * cos) * PPM;
+      const rw = this.wheels[0];
+      const dx = rw.x - pivotX;
+      const dy = rw.y - pivotY;
+      const arm = this.swingarm;
+      arm.img.setPosition(pivotX, pivotY).setRotation(Math.atan2(dy, dx));
+      arm.img.scaleX = (arm.img.scaleY * Math.hypot(dx, dy)) / (arm.len * PPM);
+      const fk = forkGeometry(this.def);
+      this.fork.setPosition(this.wheels[1].x, this.wheels[1].y).setRotation(ca + Math.atan2(-fk.ux, fk.uy));
+    }
+  }
+
+  /** Moves the car, standing still, so its rear wheel touches the ground at x (development tool). */
+  teleport(x: number, groundY: number): void {
+    const p = this.chassis.getPosition();
+    const dx = x - p.x;
+    const dy = groundY - (this.def.wheelRear.y + this.def.wheelRadius) - 0.05 - p.y;
+    for (const b of [this.chassis, this.wheelRear, this.wheelFront]) {
+      const q = b.getPosition();
+      b.setTransform(new Vec2(q.x + dx, q.y + dy), b === this.chassis ? 0 : b.getAngle());
+      b.setLinearVelocity(new Vec2(0, 0));
+      b.setAngularVelocity(0);
+    }
+    this.savePose();
   }
 
   /** World position (meters) of a point given in chassis coordinates. */
@@ -253,14 +294,22 @@ export class Car {
     return this.chassis.getLocalPoint(new Vec2(x, y));
   }
 
+  private get sprites(): Phaser.GameObjects.Image[] {
+    const list = [this.body, ...this.wheels];
+    if (this.under) list.push(this.under);
+    if (this.swingarm) list.push(this.swingarm.img);
+    if (this.fork) list.push(this.fork);
+    return list;
+  }
+
   setVisible(v: boolean): void {
-    for (const s of [this.under, this.body, ...this.wheels]) s.setVisible(v);
+    for (const s of this.sprites) s.setVisible(v);
   }
 
   destroy(): void {
     this.world.destroyBody(this.wheelRear);
     this.world.destroyBody(this.wheelFront);
     this.world.destroyBody(this.chassis);
-    for (const s of [this.under, this.body, ...this.wheels]) s.destroy();
+    for (const s of this.sprites) s.destroy();
   }
 }

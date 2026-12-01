@@ -2,10 +2,11 @@ import Phaser from 'phaser';
 import { Chain, Vec2, type Body, type World } from 'planck';
 import { CHUNK_M, PPM } from '../../config';
 import { PROP_INFO } from '../art/props';
+import { IRAN_FIXED_PROPS } from '../art/propsIran';
 import { ORIGINS } from '../art/textures';
 import type { Theme } from '../art/theme';
 import { hashSeed, mulberry32 } from './rng';
-import type { CoinSpot, PickupSpot, Track } from './track';
+import { deck, type Bridge, type CoinSpot, type PickupSpot, type Track } from './track';
 
 // Streams the track in 16 m chunks: each chunk owns its physics ground, its
 // drawn hill, and the props and pickups standing on it. Chunks are built just
@@ -55,6 +56,33 @@ function lowerBound<T extends { x: number }>(arr: T[], value: number): number {
     else hi = mid;
   }
   return lo;
+}
+
+/** Pixel points along a pointed arch from x0 to x1 (springing at y, tip `rise` above it, y-down meters). */
+function archPoints(x0: number, x1: number, y: number, rise: number, _base: number): number[] {
+  const out: number[] = [];
+  const w = x1 - x0;
+  const m = (x0 + x1) / 2;
+  const cubic = (p0: number, p1: number, p2: number, p3: number, t: number) =>
+    (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * p3;
+  for (let k = 0; k <= 8; k++) {
+    const t = k / 8;
+    out.push(cubic(x0, x0, m - w * 0.18, m, t) * PPM, cubic(y, y - rise * 0.62, y - rise * 0.92, y - rise, t) * PPM);
+  }
+  for (let k = 1; k <= 8; k++) {
+    const t = k / 8;
+    out.push(cubic(m, m + w * 0.18, x1, x1, t) * PPM, cubic(y - rise, y - rise * 0.92, y - rise * 0.62, y, t) * PPM);
+  }
+  return out;
+}
+
+/** A band of arch stones of thickness `t` just above a pointed arch. */
+function archBand(x0: number, x1: number, y: number, rise: number, t: number): number[] {
+  const inner = archPoints(x0, x1, y, rise, y);
+  const outer = archPoints(x0 - t, x1 + t, y, rise + t, y);
+  const back: number[] = [];
+  for (let i = outer.length - 2; i >= 0; i -= 2) back.push(outer[i], outer[i + 1]);
+  return [...inner, ...back];
 }
 
 export class ChunkManager {
@@ -195,7 +223,7 @@ export class ChunkManager {
     const xs: number[] = [];
     for (let x = a; x < b; x += VIS_STEP) xs.push(x);
     xs.push(b);
-    const surf = xs.map((x) => track.groundY(x));
+    const surf = xs.map((x) => track.bedY(x));
     const deepest = Math.max(...surf) + 40;
 
     const add = (points: number[], color: number) => {
@@ -223,7 +251,7 @@ export class ChunkManager {
       const depth = 0.7 + rand() * rand() * 5;
       const w = (0.1 + rand() * 0.22) * PPM;
       const col = g.specks[Math.floor(rand() * g.specks.length)];
-      const e = this.scene.add.ellipse(x * PPM, (track.groundY(x) + depth) * PPM, w, w * (0.55 + rand() * 0.25), col);
+      const e = this.scene.add.ellipse(x * PPM, (track.bedY(x) + depth) * PPM, w, w * (0.55 + rand() * 0.25), col);
       e.setSmoothness(12);
       this.layers.ground.add(e);
       objects.push(e);
@@ -235,10 +263,10 @@ export class ChunkManager {
     /** A band whose lower edge is wavy (period in meters). */
     const wavyBand = (top: number, depth: number, wave: number, period: number, color: number) => {
       const p: number[] = [];
-      for (const x of fine) p.push(x * PPM, (track.groundY(x) + top) * PPM);
+      for (const x of fine) p.push(x * PPM, (track.bedY(x) + top) * PPM);
       for (let i = fine.length - 1; i >= 0; i--) {
         const x = fine[i];
-        p.push(x * PPM, (track.groundY(x) + depth + wave * Math.abs(Math.sin((x * Math.PI) / period))) * PPM);
+        p.push(x * PPM, (track.bedY(x) + depth + wave * Math.abs(Math.sin((x * Math.PI) / period))) * PPM);
       }
       add(p, color);
     };
@@ -249,18 +277,18 @@ export class ChunkManager {
         // Grass with little blades sticking up from the top edge.
         const grass: number[] = [];
         for (let x = a; x < b; ) {
-          grass.push(x * PPM, (track.groundY(x) - 0.015) * PPM);
+          grass.push(x * PPM, (track.bedY(x) - 0.015) * PPM);
           if (rand() < 0.45 && x + 0.2 < b) {
             const w = 0.06 + rand() * 0.07;
             const h = 0.08 + rand() * 0.2;
             const lean = (rand() - 0.5) * 0.08;
-            grass.push((x + w * 0.5 + lean) * PPM, (track.groundY(x + w * 0.5) - h) * PPM);
+            grass.push((x + w * 0.5 + lean) * PPM, (track.bedY(x + w * 0.5) - h) * PPM);
             x += w;
-            grass.push(x * PPM, (track.groundY(x) - 0.015) * PPM);
+            grass.push(x * PPM, (track.bedY(x) - 0.015) * PPM);
           }
           x += 0.1 + rand() * 0.12;
         }
-        grass.push(b * PPM, (track.groundY(b) - 0.015) * PPM);
+        grass.push(b * PPM, (track.bedY(b) - 0.015) * PPM);
         for (let i = xs.length - 1; i >= 0; i--) grass.push(xs[i] * PPM, (surf[i] + 0.3) * PPM);
         add(grass, g.top);
         band(0.0, 0.07, g.topLight);
@@ -276,8 +304,8 @@ export class ChunkManager {
           for (let dx = start; dx < b; dx += 2.4) {
             const p: number[] = [];
             const end = Math.min(dx + 1.2, b);
-            for (let x = dx; x <= end + 1e-6; x += 0.2) p.push(x * PPM, (track.groundY(x) + 0.13) * PPM);
-            for (let x = end; x >= dx - 1e-6; x -= 0.2) p.push(x * PPM, (track.groundY(x) + 0.18) * PPM);
+            for (let x = dx; x <= end + 1e-6; x += 0.2) p.push(x * PPM, (track.bedY(x) + 0.13) * PPM);
+            for (let x = end; x >= dx - 1e-6; x -= 0.2) p.push(x * PPM, (track.bedY(x) + 0.18) * PPM);
             add(p, g.line);
           }
         }
@@ -290,7 +318,7 @@ export class ChunkManager {
         // Ripples in the sand.
         for (let i = 0; i < 10; i++) {
           const x = x0 + rand() * CHUNK_M;
-          const e = this.scene.add.ellipse(x * PPM, (track.groundY(x) + 0.12) * PPM, 0.35 * PPM, 0.05 * PPM, g.topDark);
+          const e = this.scene.add.ellipse(x * PPM, (track.bedY(x) + 0.12) * PPM, 0.35 * PPM, 0.05 * PPM, g.topDark);
           e.setSmoothness(10);
           this.layers.ground.add(e);
           objects.push(e);
@@ -303,7 +331,7 @@ export class ChunkManager {
         // Puffy bumps along the top.
         for (let x = a + rand() * 0.4; x < b; x += 0.5 + rand() * 0.5) {
           const r = (0.2 + rand() * 0.2) * PPM;
-          const c = this.scene.add.circle(x * PPM, (track.groundY(x) + 0.16) * PPM, r, g.top);
+          const c = this.scene.add.circle(x * PPM, (track.bedY(x) + 0.16) * PPM, r, g.top);
           this.layers.ground.add(c);
           objects.push(c);
         }
@@ -311,17 +339,119 @@ export class ChunkManager {
       }
     }
 
-    // A few flowers.
+    // A few flowers (lots in a garden city), on stalks.
     if (g.flowers) {
-      const flowers = Math.floor(rand() * 5);
+      const flowers = Math.floor(rand() * (g.flowerCount ?? 5));
       for (let i = 0; i < flowers; i++) {
         const x = x0 + rand() * CHUNK_M;
         const col = g.flowers[Math.floor(rand() * g.flowers.length)];
-        const f = this.scene.add.circle(x * PPM, (track.groundY(x) - 0.12) * PPM, 0.055 * PPM, col);
+        if (track.bridgeAt(x)) continue;
+        const y = track.bedY(x);
+        const tall = 0.1 + rand() * 0.14;
+        if (tall > 0.16) {
+          const stalk = this.scene.add.rectangle(x * PPM, (y - tall / 2) * PPM, 0.025 * PPM, tall * PPM, 0x3e8a3a);
+          this.layers.ground.add(stalk);
+          objects.push(stalk);
+        }
+        const f = this.scene.add.circle(x * PPM, (y - tall) * PPM, (0.05 + rand() * 0.025) * PPM, col);
         this.layers.ground.add(f);
         objects.push(f);
       }
     }
+
+    for (const bridge of track.bridgesIn(a, b)) this.drawBridge(bridge, a, b, objects);
+  }
+
+  /**
+   * The part of a stone bridge over [a, b]: the river under it, the piers and arches, and the paved deck you drive on.
+   * Each pier and arch belongs to the chunk its left edge is in, so nothing is drawn twice.
+   */
+  private drawBridge(br: Bridge, a: number, b: number, objects: Phaser.GameObjects.GameObject[]): void {
+    const track = this.track;
+    const add = (points: number[], color: number) => {
+      const poly = this.scene.add.polygon(0, 0, points, color).setOrigin(0, 0);
+      this.layers.ground.add(poly);
+      objects.push(poly);
+    };
+    const from = Math.max(a, br.x0);
+    const to = Math.min(b, br.x1);
+    const xs: number[] = [];
+    for (let x = from; x < to; x += 0.25) xs.push(x);
+    xs.push(to);
+    const deckY = (x: number) => -deck(br, x);
+    const under = 0.7; // deck thickness down to the crown of the arches
+
+    // River: from its surface down to the valley floor, wherever the floor is below the water.
+    const waterY = -br.water;
+    const water: number[] = [];
+    for (const x of xs) water.push(x * PPM, waterY * PPM);
+    for (let i = xs.length - 1; i >= 0; i--) water.push(xs[i] * PPM, Math.max(waterY, track.bedY(xs[i])) * PPM);
+    add(water, 0x4f9ec4);
+    const shine: number[] = [];
+    for (const x of xs) shine.push(x * PPM, waterY * PPM);
+    for (let i = xs.length - 1; i >= 0; i--) shine.push(xs[i] * PPM, (track.bedY(xs[i]) > waterY + 0.08 ? waterY + 0.08 : waterY) * PPM);
+    add(shine, 0xa9def2);
+
+    const brick = 0xc9955a;
+    const brickDark = 0xa8763f;
+    const recess = 0x6b4a2a;
+    const n = Math.round((br.x1 - br.x0) / br.span);
+    const pier = (i: number) => br.x0 + i * br.span;
+    const pierW = (i: number) => (i === 0 || i === n ? 1.4 : 0.9);
+    const owns = (x: number) => x >= a && x < b;
+
+    for (let i = 0; i <= n; i++) {
+      // Pier, from under the deck down into the valley floor
+      const px = pier(i);
+      if (!owns(px)) continue;
+      const w = pierW(i);
+      const l = i === 0 ? px - 0.2 : px - w / 2;
+      const r = i === n ? px + 0.2 : px + w / 2;
+      const top = (x: number) => (deckY(x) + under) * PPM;
+      const bottom = Math.max(track.bedY(l), track.bedY(r), track.bedY(px)) + 0.4;
+      add([l * PPM, top(l), r * PPM, top(r), r * PPM, bottom * PPM, l * PPM, bottom * PPM], brickDark);
+      // Stone course at the waterline
+      add([l * PPM, (waterY - 0.25) * PPM, r * PPM, (waterY - 0.25) * PPM, r * PPM, (waterY + 0.05) * PPM, l * PPM, (waterY + 0.05) * PPM], 0xdcc39a);
+      // Small arched niche above the pier, as on the old bridges' upper gallery
+      if (i > 0 && i < n) {
+        const ny = deckY(px) + under + 0.15;
+        add(archPoints(px - 0.2, px + 0.2, ny + 0.75, 0.45, ny + 0.75), recess);
+      }
+    }
+
+    for (let i = 0; i < n; i++) {
+      // The wall over each arch (its underside is a pointed arch), down to where the arch springs
+      const l = pier(i) + pierW(i) / 2;
+      const r = pier(i + 1) - pierW(i + 1) / 2;
+      if (!owns(l) || r <= l) continue;
+      const mid = (l + r) / 2;
+      const crown = deckY(mid) + under + 0.05;
+      const spring = Math.min(waterY - 0.15, crown + (r - l) * 0.85);
+      const rise = spring - crown;
+      const pts: number[] = [];
+      for (let k = 0; k <= 8; k++) {
+        const x = l + ((r - l) * k) / 8;
+        pts.push(x * PPM, (deckY(x) + under - 0.02) * PPM);
+      }
+      pts.push(...archPoints(r, l, spring, rise, spring));
+      add(pts, brick);
+      // A darker band where the arch's stones are
+      add(archBand(l, r, spring, rise, 0.16), brickDark);
+    }
+
+    // Deck: paving on top, the deck's edge below it
+    const deckPts: number[] = [];
+    for (const x of xs) deckPts.push(x * PPM, (deckY(x) - 0.02) * PPM);
+    for (let i = xs.length - 1; i >= 0; i--) deckPts.push(xs[i] * PPM, (deckY(xs[i]) + under) * PPM);
+    add(deckPts, brick);
+    const paving: number[] = [];
+    for (const x of xs) paving.push(x * PPM, (deckY(x) - 0.03) * PPM);
+    for (let i = xs.length - 1; i >= 0; i--) paving.push(xs[i] * PPM, (deckY(xs[i]) + 0.1) * PPM);
+    add(paving, 0xe3c08c);
+    const ledge: number[] = [];
+    for (const x of xs) ledge.push(x * PPM, (deckY(x) + under - 0.14) * PPM);
+    for (let i = xs.length - 1; i >= 0; i--) ledge.push(xs[i] * PPM, (deckY(xs[i]) + under - 0.04) * PPM);
+    add(ledge, 0xdcb27a);
   }
 
   private placeProps(x0: number, x1: number, rand: () => number, objects: Phaser.GameObjects.GameObject[]): void {
@@ -330,7 +460,8 @@ export class ChunkManager {
     const kinds = Object.keys(weights);
     const total = kinds.reduce((s, k) => s + weights[k], 0);
 
-    for (let x = x0 + rand() * 4; x < x1; x += 3 + rand() * 9) {
+    const [gapMin, gapMax] = this.theme.propGap ?? [3, 12];
+    for (let x = x0 + rand() * 4; x < x1; x += gapMin + rand() * (gapMax - gapMin)) {
       let r = rand() * total;
       let kind = kinds[0];
       for (const k of kinds) {
@@ -344,12 +475,13 @@ export class ChunkManager {
       const steep = Math.abs(track.slope(x)) > 0.5;
       if (steep && !info.steep && !info.float) continue;
       if (x > -2 && x < 9) continue; // keep the start gate clear
+      if (track.bridgeAt(x - 2) || track.bridgeAt(x + 2)) continue; // nothing grows on a bridge
       const [lo, hi] = info.scale ?? [0.75, 1.3];
       const scale = lo + rand() * (hi - lo);
       const lift = info.float ? info.float[0] + rand() * (info.float[1] - info.float[0]) : 0;
       const img = this.image(this.layers.props, kind, x, track.groundY(x) + info.sink - lift, objects, scale);
       // Buildings and lamps keep their orientation; nature gets mirrored for variety.
-      if (rand() < 0.5 && !['lamp', 'building', 'building2', 'sandhouse', 'lifeguard'].includes(kind)) img.setFlipX(true);
+      if (rand() < 0.5 && !['lamp', 'building', 'building2', 'sandhouse', 'lifeguard', ...IRAN_FIXED_PROPS].includes(kind)) img.setFlipX(true);
       const shade = 0.85 + rand() * 0.15;
       img.setTint(Phaser.Display.Color.GetColor(255 * shade, 255 * shade, 255 * shade));
     }

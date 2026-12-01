@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { mulberry32 } from '../world/rng';
+import { IRAN_PROP_INFO, makeIranPropTextures } from './propsIran';
 import { meterTexture } from './textures';
 
 // Scenery for the themes: city, seaside, desert, jungle and sky props.
@@ -32,6 +33,7 @@ export const PROP_INFO: Record<string, { sink: number; float?: [number, number];
   island: { sink: 0, float: [2.6, 4.4] },
   balloon: { sink: 0, float: [5.5, 8] },
   crystal: { sink: 0.12, steep: true },
+  ...IRAN_PROP_INFO,
 };
 
 function disc(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string): void {
@@ -635,4 +637,5 @@ export function makePropTextures(scene: Phaser.Scene, s: number): void {
   meterTexture(scene, 'island', 2.7, 3.2, 1.35, 1.82, s, drawIsland);
   meterTexture(scene, 'balloon', 2.2, 3.1, 1.1, 3.05, s, drawBalloon);
   meterTexture(scene, 'crystal', 1.1, 1.2, 0.55, 1.12, s, drawCrystal);
+  makeIranPropTextures(scene, s);
 }

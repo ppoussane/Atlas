@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { telemetry } from '../telemetry';
 
 // A retro instrument cluster: tachometer, gear shifter and speedometer.
@@ -96,8 +96,11 @@ export function Dashboard() {
   const speedDigits = useRef<SVGTextElement>(null);
   const knob = useRef<SVGGElement>(null);
   const gearText = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState({ tach: telemetry.tachMax, speed: telemetry.speedMax });
 
   useEffect(() => {
+    const tachMax = scale.tach;
+    const speedMax = scale.speed;
     let raf = 0;
     let rpm = 0;
     let speed = 0;
@@ -109,12 +112,17 @@ export function Dashboard() {
       speed += (telemetry.speedKmh - speed) * 0.3;
       // A touch of needle shake at high revs, like an old gauge.
       const wobble = rpm > 1000 ? Math.sin(performance.now() / 23) * 0.6 : 0;
-      tachNeedle.current?.setAttribute('transform', `rotate(${angleFor(rpm / 1000, 8) + wobble} 100 100)`);
-      speedNeedle.current?.setAttribute('transform', `rotate(${angleFor(speed, 120)} 100 100)`);
+      tachNeedle.current?.setAttribute('transform', `rotate(${angleFor(rpm / 1000, tachMax) + wobble} 100 100)`);
+      speedNeedle.current?.setAttribute('transform', `rotate(${angleFor(speed, speedMax)} 100 100)`);
       if (speedDigits.current) speedDigits.current.textContent = String(Math.round(speed)).padStart(3, '0');
       if (telemetry.redline !== redline && redZone.current) {
         redline = telemetry.redline;
-        redZone.current.setAttribute('d', arcPath(80, angleFor(redline / 1000, 8), angleFor(8, 8)));
+        redZone.current.setAttribute('d', arcPath(80, angleFor(redline / 1000, tachMax), angleFor(tachMax, tachMax)));
+      }
+      // A different vehicle: redraw the dials with its ranges.
+      if (telemetry.tachMax !== tachMax || telemetry.speedMax !== speedMax) {
+        setScale({ tach: telemetry.tachMax, speed: telemetry.speedMax });
+        return;
       }
       if (telemetry.gear !== gear) {
         gear = telemetry.gear;
@@ -133,11 +141,19 @@ export function Dashboard() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [scale]);
 
   return (
     <div className="dashboard">
-      <Dial max={8} major={1} minor={0.5} label="RPM ×1000" needleRef={tachNeedle} redRef={redZone} />
+      <Dial
+        key={`t${scale.tach}`}
+        max={scale.tach}
+        major={scale.tach > 8 ? 2 : 1}
+        minor={scale.tach > 8 ? 1 : 0.5}
+        label="RPM ×1000"
+        needleRef={tachNeedle}
+        redRef={redZone}
+      />
 
       <div className="shifter">
         <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -168,7 +184,7 @@ export function Dashboard() {
         </div>
       </div>
 
-      <Dial max={120} major={20} minor={10} label="km/h" needleRef={speedNeedle}>
+      <Dial key={`s${scale.speed}`} max={scale.speed} major={20} minor={10} label="km/h" needleRef={speedNeedle}>
         <rect x="76" y="116" width="48" height="19" rx="3" className="odo" />
         <text ref={speedDigits} x="100" y="126" className="odo-digits">
           000

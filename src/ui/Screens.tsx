@@ -7,6 +7,7 @@ import { lastRunRank } from '../net/runs';
 import type { SaveData } from '../storage';
 import { SYNC_TEXT, useAccount } from './Account';
 import {
+  BikeIcon,
   CarIcon,
   CoinIcon,
   FlagIcon,
@@ -89,7 +90,7 @@ export function TitleScreen({
             <MapIcon size={16} /> {level.name}
           </span>
           <span className="car-chip">
-            <CarIcon /> {car.body.name}
+            {car.body.kind === 'bike' ? <BikeIcon /> : <CarIcon />} {car.body.name}
           </span>
         </div>
 
@@ -187,83 +188,88 @@ export function GameOver({
   onTitle: () => void;
   onAccount: () => void;
 }) {
-  const reason = REASONS[result.reason];
+  const reason =
+    result.bike && result.reason === 'flip' ? { title: 'Rider down!', icon: REASONS.flip.icon } : REASONS[result.reason];
   const { account } = useAccount();
   const ranked = useRunRank(result.levelId);
   return (
     <div className="overlay overlay-dim">
       <div className="card card-result">
-        <div className={`reason reason-${result.reason}`}>
-          {reason.icon}
-          <span>{reason.title}</span>
+        <div className="result-main">
+          <div className={`reason reason-${result.reason}`}>
+            {reason.icon}
+            <span>{reason.title}</span>
+          </div>
+
+          <div className="result-distance">
+            {result.distance.toLocaleString()}
+            <span className="unit">m</span>
+          </div>
+          <div className="result-stars" title={`Goals: ${result.goals.map((g) => `${g} m`).join(', ')}`}>
+            {result.goals.map((g, i) => (
+              <span key={g} className="result-star">
+                <StarIcon size={30} filled={i < result.stars} />
+                <small>{g.toLocaleString()} m</small>
+              </span>
+            ))}
+          </div>
+          {result.newBest ? (
+            <div className="ribbon">New best in {result.level}!</div>
+          ) : (
+            <div className="sub">
+              Best in {result.level}: {result.best.toLocaleString()} m
+            </div>
+          )}
+          {ranked?.newBest && ranked.rank !== null && (
+            <div className="rank-line">
+              <TrophyIcon size={20} /> #{ranked.rank.toLocaleString()} on the {result.level} leaderboard
+            </div>
+          )}
+          {!account && result.newBest && result.distance > 0 && (
+            <button className="btn btn-ghost btn-small rank-cta" onClick={onAccount}>
+              <UserIcon size={16} /> Sign in to put your runs on the leaderboard
+            </button>
+          )}
         </div>
 
-        <div className="result-distance">
-          {result.distance.toLocaleString()}
-          <span className="unit">m</span>
-        </div>
-        <div className="result-stars" title={`Goals: ${result.goals.map((g) => `${g} m`).join(', ')}`}>
-          {result.goals.map((g, i) => (
-            <span key={g} className="result-star">
-              <StarIcon size={30} filled={i < result.stars} />
-              <small>{g.toLocaleString()} m</small>
-            </span>
-          ))}
-        </div>
-        {result.newBest ? (
-          <div className="ribbon">New best in {result.level}!</div>
-        ) : (
-          <div className="sub">
-            Best in {result.level}: {result.best.toLocaleString()} m
+        <div className="result-side">
+          <div className="tally">
+            <div className="tally-row">
+              <span>Coins collected</span>
+              <span className="tally-value">
+                <CoinIcon size={18} /> {result.coins.toLocaleString()}
+              </span>
+            </div>
+            <div className="tally-row">
+              <span>
+                Stunt bonus
+                {result.flips > 0 && <em> · {result.flips} flip{result.flips > 1 ? 's' : ''}</em>}
+                {result.bestAir > 0 && <em> · {result.bestAir}s air</em>}
+              </span>
+              <span className="tally-value">
+                <CoinIcon size={18} /> {result.bonus.toLocaleString()}
+              </span>
+            </div>
+            <div className="tally-row tally-total">
+              <span>Total coins</span>
+              <span className="tally-value">
+                <CoinIcon size={18} /> {result.bank.toLocaleString()}
+              </span>
+            </div>
           </div>
-        )}
-        {ranked?.newBest && ranked.rank !== null && (
-          <div className="rank-line">
-            <TrophyIcon size={20} /> #{ranked.rank.toLocaleString()} on the {result.level} leaderboard
-          </div>
-        )}
-        {!account && result.newBest && result.distance > 0 && (
-          <button className="btn btn-ghost btn-small rank-cta" onClick={onAccount}>
-            <UserIcon size={16} /> Sign in to put your runs on the leaderboard
-          </button>
-        )}
+          <p className="sub teaser">Spend your coins in the garage on upgrades and new cars.</p>
 
-        <div className="tally">
-          <div className="tally-row">
-            <span>Coins collected</span>
-            <span className="tally-value">
-              <CoinIcon size={18} /> {result.coins.toLocaleString()}
-            </span>
-          </div>
-          <div className="tally-row">
-            <span>
-              Stunt bonus
-              {result.flips > 0 && <em> · {result.flips} flip{result.flips > 1 ? 's' : ''}</em>}
-              {result.bestAir > 0 && <em> · {result.bestAir}s air</em>}
-            </span>
-            <span className="tally-value">
-              <CoinIcon size={18} /> {result.bonus.toLocaleString()}
-            </span>
-          </div>
-          <div className="tally-row tally-total">
-            <span>Total coins</span>
-            <span className="tally-value">
-              <CoinIcon size={18} /> {result.bank.toLocaleString()}
-            </span>
-          </div>
-        </div>
-        <p className="sub teaser">Spend your coins in the garage on upgrades and new cars.</p>
-
-        <button className="btn btn-primary" onClick={onRetry} autoFocus>
-          <RestartIcon /> Drive again
-        </button>
-        <div className="btn-row btn-row-even">
-          <button className="btn" onClick={onGarage}>
-            <GarageIcon /> Garage
+          <button className="btn btn-primary" onClick={onRetry} autoFocus>
+            <RestartIcon /> Drive again
           </button>
-          <button className="btn btn-ghost" onClick={onTitle}>
-            <HomeIcon /> Menu
-          </button>
+          <div className="btn-row btn-row-even">
+            <button className="btn" onClick={onGarage}>
+              <GarageIcon /> Garage
+            </button>
+            <button className="btn btn-ghost" onClick={onTitle}>
+              <HomeIcon /> Menu
+            </button>
+          </div>
         </div>
       </div>
     </div>

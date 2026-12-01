@@ -1,7 +1,8 @@
-import type { CarBodyDef, Seg } from './carData';
+import { drawBikeBody, drawBikeLinks, drawBikeWheel } from './bikeDraw';
+import type { CarBodyDef, Seg, VehicleBody } from './carData';
 
 // Pure Canvas 2D drawing for car bodies and wheels, in meters (no Phaser).
-// Used both for the in-game textures and for the garage preview.
+// Used both for the in-game textures and for the garage preview. Motorcycles are drawn in bikeDraw.ts.
 
 const TAU = Math.PI * 2;
 type Pt = [number, number];
@@ -41,7 +42,7 @@ function line(ctx: CanvasRenderingContext2D, [y, x0, x1]: [number, number, numbe
   ctx.stroke();
 }
 
-function disc(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string): void {
+function disc(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string | CanvasGradient): void {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
   ctx.fillStyle = fill;
@@ -109,12 +110,25 @@ export function drawBody(ctx: CanvasRenderingContext2D, def: CarBodyDef): void {
     ctx.restore();
   }
   line(ctx, st.belt, 'rgba(230, 235, 242, 0.75)', 0.02);
+  if (st.trim) {
+    line(ctx, st.trim, '#24272d', 0.07);
+    line(ctx, [st.trim[0] - 0.022, st.trim[1], st.trim[2]], 'rgba(255, 255, 255, 0.22)', 0.012);
+  }
 
   ctx.strokeStyle = 'rgba(40, 20, 18, 0.5)';
   ctx.lineWidth = 0.018;
   for (const s of st.seams) {
     trace(ctx, s, false);
     ctx.stroke();
+  }
+
+  for (const [hx, hy] of st.hinges ?? []) {
+    ctx.beginPath();
+    ctx.roundRect(hx - 0.05, hy - 0.06, 0.1, 0.12, 0.02);
+    ctx.fillStyle = paint.dark;
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+    ctx.fillRect(hx - 0.03, hy - 0.04, 0.02, 0.08);
   }
 
   for (const [hx, hy] of st.handles) {
@@ -167,6 +181,26 @@ export function drawBody(ctx: CanvasRenderingContext2D, def: CarBodyDef): void {
     ctx.fill();
     ctx.lineWidth = 0.025;
     ctx.strokeStyle = '#1f1414';
+    ctx.stroke();
+  }
+
+  if (st.roundLight) {
+    const [rx, ry, rr] = st.roundLight;
+    disc(ctx, rx, ry, rr + 0.025, '#2b2f36');
+    const lg = ctx.createRadialGradient(rx - rr * 0.3, ry - rr * 0.3, 0, rx, ry, rr);
+    lg.addColorStop(0, '#ffffff');
+    lg.addColorStop(1, '#ffd966');
+    disc(ctx, rx, ry, rr, '#d9dee5');
+    disc(ctx, rx, ry, rr * 0.78, lg);
+  }
+  if (st.wingLamp) {
+    const [wx, wy] = st.wingLamp;
+    ctx.beginPath();
+    ctx.roundRect(wx - 0.09, wy - 0.07, 0.18, 0.08, 0.03);
+    ctx.fillStyle = '#ffae3d';
+    ctx.fill();
+    ctx.lineWidth = 0.015;
+    ctx.strokeStyle = '#3a2a10';
     ctx.stroke();
   }
 
@@ -308,8 +342,14 @@ export function drawUnder(ctx: CanvasRenderingContext2D, def: CarBodyDef): void 
   ctx.restore();
 }
 
-/** A wheel centred on (0, 0). */
-export function drawWheel(ctx: CanvasRenderingContext2D, r: number, accent: string): void {
+/** A car wheel centred on (0, 0). `rim` picks the spoke design. */
+export function drawWheel(
+  ctx: CanvasRenderingContext2D,
+  r: number,
+  accent: string,
+  rim: 'five' | 'multi' | 'twin' = 'five',
+  rimColor?: string,
+): void {
   disc(ctx, 0, 0, r, '#25272d');
 
   // Tread blocks
@@ -333,33 +373,67 @@ export function drawWheel(ctx: CanvasRenderingContext2D, r: number, accent: stri
   ctx.stroke();
 
   // Rim
-  const rim = r * 0.62;
+  const rr = r * 0.62;
   ctx.beginPath();
-  ctx.arc(0, 0, rim, 0, TAU);
-  const g = ctx.createLinearGradient(-rim, -rim, rim, rim);
-  g.addColorStop(0, '#f4f6f9');
-  g.addColorStop(1, '#8b939e');
+  ctx.arc(0, 0, rr, 0, TAU);
+  const g = ctx.createLinearGradient(-rr, -rr, rr, rr);
+  if (rimColor) {
+    g.addColorStop(0, '#7b828c');
+    g.addColorStop(1, rimColor);
+  } else {
+    g.addColorStop(0, '#f4f6f9');
+    g.addColorStop(1, '#8b939e');
+  }
   ctx.fillStyle = g;
   ctx.fill();
 
   // Spoke gaps (they show the wheel turning)
   ctx.fillStyle = '#2b2e35';
-  for (let k = 0; k < 5; k++) {
-    const a = (k / 5) * TAU + Math.PI / 5;
-    ctx.beginPath();
-    ctx.arc(0, 0, rim * 0.86, a - 0.36, a + 0.36);
-    ctx.arc(0, 0, rim * 0.36, a + 0.3, a - 0.3, true);
-    ctx.closePath();
-    ctx.fill();
+  if (rim === 'multi') {
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * TAU + Math.PI / 10;
+      ctx.beginPath();
+      ctx.arc(0, 0, rr * 0.88, a - 0.17, a + 0.17);
+      ctx.arc(0, 0, rr * 0.4, a + 0.12, a - 0.12, true);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (rim === 'twin') {
+    // Five pairs of spokes: a big gap between pairs, a thin slot inside each pair.
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * TAU + Math.PI / 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, rr * 0.88, a - 0.42, a + 0.42);
+      ctx.arc(0, 0, rr * 0.38, a + 0.3, a - 0.3, true);
+      ctx.closePath();
+      ctx.fill();
+    }
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * TAU;
+      ctx.beginPath();
+      ctx.arc(0, 0, rr * 0.82, a - 0.04, a + 0.04);
+      ctx.arc(0, 0, rr * 0.5, a + 0.03, a - 0.03, true);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else {
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * TAU + Math.PI / 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, rr * 0.86, a - 0.36, a + 0.36);
+      ctx.arc(0, 0, rr * 0.36, a + 0.3, a - 0.3, true);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   // Hub, nuts and a centre cap in the paint colour
-  disc(ctx, 0, 0, rim * 0.3, '#d3d8de');
+  disc(ctx, 0, 0, rr * 0.3, '#d3d8de');
   for (let k = 0; k < 5; k++) {
     const a = (k / 5) * TAU;
-    disc(ctx, Math.cos(a) * rim * 0.2, Math.sin(a) * rim * 0.2, rim * 0.05, '#7d8590');
+    disc(ctx, Math.cos(a) * rr * 0.2, Math.sin(a) * rr * 0.2, rr * 0.05, '#7d8590');
   }
-  disc(ctx, 0, 0, rim * 0.1, accent);
+  disc(ctx, 0, 0, rr * 0.1, accent);
 
   ctx.beginPath();
   ctx.arc(0, 0, r - 0.008, 0, TAU);
@@ -368,12 +442,17 @@ export function drawWheel(ctx: CanvasRenderingContext2D, r: number, accent: stri
   ctx.stroke();
 }
 
+/** Draws a car's wheel the way the game does (its rim design and colour). */
+export function drawCarWheel(ctx: CanvasRenderingContext2D, def: CarBodyDef): void {
+  drawWheel(ctx, def.wheelRadius, def.paint.base, def.style.rim, def.style.rimColor);
+}
+
 /**
- * Draws a whole car standing on the ground into a W x H canvas (garage preview).
- * All cars use the same scale, so bigger cars really look bigger.
+ * Draws a whole vehicle standing on the ground into a W x H canvas (garage preview).
+ * All vehicles use the same scale, so bigger ones really look bigger.
  */
-export function drawCarPreview(ctx: CanvasRenderingContext2D, def: CarBodyDef, W: number, H: number): void {
-  const s = Math.min(W / 6.4, H / 3.2);
+export function drawCarPreview(ctx: CanvasRenderingContext2D, def: VehicleBody, W: number, H: number): void {
+  const s = Math.min(W / 6.4, H / 3.2) * (def.kind === 'bike' ? 1.45 : 1);
   const groundY = H * 0.84;
   const { left, right } = def.art;
   const ox = W / 2 - ((left + right) / 2) * s;
@@ -386,6 +465,22 @@ export function drawCarPreview(ctx: CanvasRenderingContext2D, def: CarBodyDef, W
   ctx.fill();
   ctx.restore();
 
+  if (def.kind === 'bike') {
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.scale(s, s);
+    for (const w of [def.wheelRear, def.wheelFront]) {
+      ctx.save();
+      ctx.translate(w.x, w.y);
+      drawBikeWheel(ctx, def);
+      ctx.restore();
+    }
+    drawBikeLinks(ctx, def);
+    drawBikeBody(ctx, def);
+    ctx.restore();
+    return;
+  }
+
   ctx.save();
   ctx.translate(ox, oy);
   ctx.scale(s, s);
@@ -393,7 +488,7 @@ export function drawCarPreview(ctx: CanvasRenderingContext2D, def: CarBodyDef, W
   for (const w of [def.wheelRear, def.wheelFront]) {
     ctx.save();
     ctx.translate(w.x, w.y);
-    drawWheel(ctx, def.wheelRadius, def.paint.base);
+    drawCarWheel(ctx, def);
     ctx.restore();
   }
   ctx.restore();

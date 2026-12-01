@@ -25,6 +25,8 @@ export interface RaceProgress {
   level: string;
   /** Unlocked level ids. */
   levels: string[];
+  /** The level unlocked with the player's one free pick (null: not picked yet). The first level is free anyway. */
+  freeLevel: string | null;
   /** Best distance per level id, in meters. */
   levelBest: Record<string, number>;
 }

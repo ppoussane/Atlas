@@ -2,9 +2,10 @@
 
 A 2D physics driving game in the hill-climb genre, part of the Games platform in
 [JLB3Match](https://github.com/ppoussane/JLB3Match): its server hosts Road Atlas at `/race/`, next to Matchday at `/`,
-and both share player accounts. So far: six levels in six themes, four cars with upgrades, an automatic gearbox with a
-retro dashboard, start lights, coins, fuel, repair toolboxes, crash damage, stunt bonuses, accounts with cloud saves,
-and leaderboards. It installs on phones as an app.
+and both share player accounts. So far: eleven levels (five Iranian cities and the road to the north among them),
+eleven cars from three brands and six motorcycles from four, with upgrades, an automatic gearbox with a retro dashboard,
+start lights, coins, fuel, repair toolboxes, crash damage, stunt bonuses, changing weather, accounts with cloud saves,
+and leaderboards. It installs on phones as an app, and its menus fit a phone held sideways.
 
 ## The repository
 
@@ -47,28 +48,58 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
 
 ## What's in it
 
-- **Four cars**, each a class (physics) plus a body (look):
+- **Vehicles by brand**: the garage lists brands (Toyota, Mercedes-Benz, BMW for cars; Kawasaki, Honda, Ducati, Yamaha
+  for motorcycles), then each brand's models. Brand and model names only, no logos (the brands' licences are being
+  arranged; official artwork can replace the drawings later). Each model is a class (physics and price) plus a body (look):
 
-  | Car | Class | Price | Character |
+  | Brand | Model | Kind | Price | Character |
+  |---|---|---|---|---|
+  | Toyota | Corolla Cross Hybrid | crossover | starter | balanced, goes further on a tank |
+  | Toyota | Corolla | sedan | 1,500 | fast and stable, low and fragile, front-wheel drive |
+  | Toyota | RAV4 | compact SUV | 3,000 | a little more grip and strength than the starter |
+  | Toyota | Land Cruiser Prado | SUV | 5,000 | strong 4x4, high, tougher body |
+  | Toyota | Land Cruiser 300 | big SUV | 12,000 | huge power, fuel tank and armor, but heavy and slower |
+  | Mercedes-Benz | C-Class | sedan | 4,000 | rear-wheel drive, quick |
+  | Mercedes-Benz | GLE | SUV | 8,000 | heavy, strong and comfortable |
+  | Mercedes-Benz | G-Class | off-roader | 16,000 | the strongest climber, the most armor |
+  | BMW | 3 Series | sports sedan | 4,500 | rear-wheel drive, nimble |
+  | BMW | X5 | sports SUV | 7,500 | fast for its size |
+  | BMW | M4 Coupe | sports coupe | 14,000 | the fastest car |
+  | Kawasaki | KLX300 | trail bike | 2,500 | light, soft suspension, knobbly tyres, flips easily |
+  | Honda | CRF300L | trail bike | 2,800 | a touch faster and tougher than the KLX |
+  | Kawasaki | Ninja ZX-10RR | race bike | 11,000 | very fast, the toughest race bike |
+  | Honda | CBR1000RR-R Fireblade | race bike | 11,500 | very fast, balanced |
+  | Yamaha | YZF-R1M | race bike | 12,000 | very fast, the best control in the air |
+  | Ducati | Panigale V4 R | race bike | 13,000 | the fastest of all, the most fragile |
+
+  The first four cars had made-up names (Blue Jay, Red Fox, Moose, Mammoth). They are now the Corolla, Corolla Cross,
+  Prado and Land Cruiser 300 with the same physics; saves and leaderboards that hold the old ids are read as the new ones.
+- **Motorcycles** have a rider: trail riders in motocross gear, and race bikes ridden by a woman in one-piece leathers
+  (ponytail out of the helmet). The swingarm and fork move with the suspension. Bikes are light and flip easily;
+  hitting the ground with the rider hurts, and the run ends once the rider is down.
+- **Garage**: pick a brand, then a model; buy it with coins, pick the one you drive, and buy upgrades. Each vehicle has
+  its own upgrades: Engine, Tires, Suspension, Fuel tank and Body armor, 8 levels each, getting pricier per level.
+- **Levels** (3 stars each for goal distances). Jaddeye Shomal is free, and every player may unlock **one more level
+  of their choice for free**; the rest cost coins:
+
+  | Level | Background | Price | What's different |
   |---|---|---|---|
-  | Blue Jay | Sedan | 1,500 | fastest, very stable, low and fragile, front-wheel drive |
-  | Red Fox | Crossover | starter | balanced all-rounder |
-  | Moose | SUV | 5,000 | strong 4x4, high, tougher body |
-  | Mammoth | Big SUV | 12,000 | huge power, fuel tank and armor, but heavy and slower |
-
-- **Garage**: browse cars, buy them with coins, pick the one you drive, and buy upgrades. Each car has its own
-  upgrades: Engine, Tires, Suspension, Fuel tank and Body armor, 8 levels each, getting pricier per level.
-- **Levels** (unlocked with coins, 3 stars each for goal distances):
-
-  | Level | Theme | Unlock | What's different |
-  |---|---|---|---|
-  | Alpine Valley, Switzerland | mountain valley | free | rolling hills |
+  | Jaddeye Shomal, Iran | snowy mountains, green valleys | free | rolling hills |
+  | Tehran, Iran | the Alborz, the Milad Tower, the Azadi Tower; sunny | 1,000 | smooth highway |
+  | Rasht, Iran | the municipality's clock tower, Gilan houses | 1,800 | changing weather: rain, downpours, clouds, sun |
+  | Isfahan, Iran | the Si-o-se-pol, the Imam Mosque's dome; sunny | 2,500 | the road crosses old stone bridges |
+  | Shiraz, Iran | Persepolis, cypress gardens | 3,000 | flowers everywhere, cypresses and orange trees |
+  | Deylaman, Iran | green hills above a sea of clouds | 4,500 | the road keeps climbing, steep hills |
   | Tokyo, Japan | city at night | 800 | grippy asphalt, gentle roads |
   | Rio de Janeiro, Brazil | seaside | 2,000 | soft sand (less grip) |
   | Dubai, UAE | desert city | 3,500 | long, tall dunes |
   | Amazon Rainforest, Brazil | jungle | 5,000 | slippery mud, very bumpy |
   | Sky Islands | above the clouds | 8,000 | low gravity, big floaty jumps |
 
+  (Jaddeye Shomal was called Alpine Valley before; its id is still `alps`, so bests and leaderboards stay with it.)
+- **Weather** (Rasht): spells of light rain, downpours with thunder, clouds and sun follow each other, the same for every
+  run (they come from the level's seed and count from the green light). Rain falls over the scene, grey clouds roll in,
+  and a wet road has up to 24% less grip, drying slowly once the rain stops.
 - **Automatic 5-speed gearbox**: engine rpm comes from wheel speed and gear; it shifts up and down based on rpm,
   throttle, climbing and being in the air, with a short power cut while the clutch is open. Each shift has a
   clunk sound, and the engine's tone and a gearbox whine change with the gear.
@@ -93,6 +124,9 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
   server times each run from the start lights and refuses distances the car couldn't drive in that time. A new best
   shows its place on the game-over screen.
 - React menus and HUD over the Phaser canvas: title, garage, pause, game over, toasts, touch pedals, "rotate your phone" hint.
+  On short screens (a phone held sideways) the menus switch to compact layouts: levels become a row to swipe, the game
+  over card has two columns, the sign-in form goes side by side. Screens under about 350 px tall zoom the menus out
+  (`--ui-zoom`, set in `main.tsx`) instead of scrolling.
 - All art and sound are generated in code (Canvas 2D and Web Audio), so there are no asset files yet.
 
 ## Where things live
@@ -111,43 +145,51 @@ src/
   game/
     createGame.ts        Phaser setup (WebGL, falls back to Canvas)
     scenes/RaceScene.ts  game loop: physics, camera, pickups, damage, bonuses
-    world/track.ts       terrain from a seed + coin, fuel and repair layout
+    world/track.ts       terrain from a seed (hills, climbs, bridges) + coin, fuel and repair layout
     world/chunks.ts      streams 16 m chunks: ground physics, drawn hill, props, pickups
-    car/carData.ts       the four cars: CLASS (physics numbers) and BODY (geometry and look)
+    car/carData.ts       brands, the vehicle types (CLASS = physics, BODY = look), old car ids, lookups
+    car/models/          the models: toyota.ts, mercedes.ts, bmw.ts, bikes.ts
     car/upgrades.ts      upgrade list, prices, effects, garage stat bars
-    car/Car.ts           chassis + wheels + suspension + motor
+    car/Car.ts           chassis + wheels + suspension + motor (cars and bikes)
     car/gearbox.ts       automatic gearbox: rpm, torque curve, shift logic
     car/carDraw.ts       draws a car body and wheels from its data (game and garage)
-    car/carArt.ts        turns a car into game textures
+    car/bikeDraw.ts      draws a motorcycle and its rider, swingarm and fork
+    car/carArt.ts        turns a vehicle into game textures
     levels.ts            the level list (place, theme, track, price, star goals)
-    art/theme.ts         theme packs (sky, background layers, ground, props, gravity, grip)
-    art/backdrop.ts      sky, sun/moon, clouds, skylines, mountains, sea, islands (+ level thumbnails)
+    art/theme.ts         theme packs (sky, background layers, ground, props, gravity, grip, weather)
+    art/backdrop.ts      sky, sun/moon, clouds, skylines, mountains, sea, islands, villages (+ level thumbnails)
+    art/landmarks.ts     Azadi and Milad towers, Rasht's municipality, Si-o-se-pol, Naqsh-e Jahan, Persepolis
+    art/weather.ts       rain, storms and sunny spells; wet-road grip
     art/props.ts         scenery: lamps, buildings, palms, umbrellas, jungle trees, floating islands...
+    art/propsIran.ts     plane trees, cypresses, orange trees, roses, flower beds, Tehran blocks, Gilan houses
     art/textures.ts      coins, fuel can, toolbox, trees, signs, start lights, particles
     audio/sound.ts       synthesised engine and sound effects
 ```
 
 ### Tuning
 
-- **How each car drives and what it costs:** the `cls` block of each car in `src/game/car/carData.ts`
+- **How each vehicle drives and what it costs:** the `cls` block of each model in `src/game/car/models/`
   (price, torque, top speed, grip, suspension, air control, fuel, health).
 - **Upgrade prices and effects:** `upgradeCost` and `applyUpgrades` in `src/game/car/upgrades.ts`.
 - **Gears:** `GEAR_RATIOS`, shift points and clutch time in `src/game/car/gearbox.ts`; each car's `idleRpm` and
   `redline` in `carData.ts`.
 - **Fuel can and toolbox spacing:** the end of `layout()` in `src/game/world/track.ts`.
-- **Levels:** `LEVELS` in `src/game/levels.ts` (track seed, hill height, bumpiness, hill length, price, goals).
-- **The look and feel of a place:** the themes in `src/game/art/theme.ts` (colours, layers, props, gravity, grip).
+- **Levels:** `LEVELS` in `src/game/levels.ts` (track seed, hill height, bumpiness, hill length, climb, bridges, price,
+  goals).
+- **The look and feel of a place:** the themes in `src/game/art/theme.ts` (colours, layers, landmarks, props, gravity,
+  grip, weather odds and wet grip).
 
 ### Adding a level
 
 Add an entry to `LEVELS` in `src/game/levels.ts` with a name, place, one of the themes and track numbers.
-To make a new kind of place, add a theme in `theme.ts` (and any new props in `props.ts`).
+To make a new kind of place, add a theme in `theme.ts` (and any new props in `props.ts`, landmarks in `landmarks.ts`).
 
-### Adding a car
+### Adding a car or motorcycle
 
-Add an entry to `CARS` in `src/game/car/carData.ts`: a class (physics and price) and a body (wheel positions,
-collision outline and drawing data). It shows up in the garage automatically. The admin panel will later create
-these entries from an uploaded picture instead.
+Add a model to its brand's file in `src/game/car/models/` (a new brand also goes in `BRANDS` in `carData.ts`): a class
+(physics and price) and a body (wheel positions, collision outline and drawing data; a motorcycle uses the trail or
+race frame and picks its colours). It shows up in the garage automatically. The admin panel will later create these
+entries from an uploaded picture instead.
 
 ## Roadmap
 

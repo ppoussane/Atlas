@@ -1,7 +1,10 @@
 // A theme pack: everything that makes a place look and feel different.
 // Levels pick a theme; several levels can share one.
 
-export type LayerKind = 'mountains' | 'hills' | 'city' | 'canopy' | 'sea' | 'islands' | 'cloudsea' | 'stars';
+export type LayerKind = 'mountains' | 'hills' | 'city' | 'canopy' | 'sea' | 'islands' | 'cloudsea' | 'stars' | 'landmark' | 'village';
+
+/** Famous buildings drawn in the background of a city (see landmarks.ts). */
+export type LandmarkId = 'azadi' | 'milad' | 'rasht-hall' | 'sio-se-pol' | 'naqsh' | 'persepolis';
 
 export interface BackdropLayer {
   kind: LayerKind;
@@ -19,6 +22,10 @@ export interface BackdropLayer {
   windowChance?: number; // city: share of windows that are lit
   roofs?: ('flat' | 'antenna' | 'spire' | 'dome' | 'stepped')[]; // city
   accent?: string; // sea: wave highlights; islands: grass; city: neon signs
+  landmark?: LandmarkId; // landmark: which one
+  at?: number; // landmark: where it stands at the start, as a fraction of the screen width
+  cypress?: string; // hills: tall thin cypress trees on the ridge
+  houses?: string; // hills: little houses on the ridge (roof colour)
 }
 
 export type Surface = 'grass' | 'asphalt' | 'sand' | 'cloud';
@@ -32,6 +39,17 @@ export interface GroundStyle {
   layers: { from: number; to: number | null; color: number }[]; // underground bands, meters below the surface
   specks: number[]; // pebbles, shells...
   flowers?: number[];
+  flowerCount?: number; // most flowers per 16 m of ground (default 5)
+}
+
+/** Changing weather: how often each kind comes up, and how wet roads lose grip. */
+export interface WeatherSpec {
+  /** Relative chance of each spell of weather. */
+  odds: { sunny: number; cloudy: number; rain: number; storm: number };
+  /** The weather at the start lights. */
+  start: 'sunny' | 'cloudy' | 'rain' | 'storm';
+  /** Grip lost on a fully wet road (0.2 = 20% less). */
+  wetGrip: number;
 }
 
 export interface Theme {
@@ -44,14 +62,16 @@ export interface Theme {
   layers: BackdropLayer[];
   ground: GroundStyle;
   props: Record<string, number>; // prop texture -> how often it appears
+  propGap?: [number, number]; // meters between props (default 3 to 12)
   dust: 'dust' | 'sand' | 'mud' | 'cloudpuff' | 'smoke'; // particle texture kicked up by the wheels
   gravity: number; // m/s^2
   friction: number; // ground grip
+  weather?: WeatherSpec;
 }
 
 export const VALLEY: Theme = {
   id: 'valley',
-  name: 'Mountain valley',
+  name: 'Mountain road',
   sky: ['#2f8fdc', '#7cc6fa', '#d6f0ff', '#fdf6e3'],
   sun: { x: 0.8, y: 0.2, core: '#fffdf0', glow: 'rgba(255, 233, 160, 0.55)' },
   cloudCount: 7,
@@ -283,4 +303,193 @@ export const SKY: Theme = {
   dust: 'cloudpuff',
   gravity: 7,
   friction: 0.9,
+};
+
+// ---------------------------------------------------------------- Iran
+
+/** Tehran on a sunny day: the Alborz behind the city, the Azadi Tower and the Milad Tower. */
+export const TEHRAN: Theme = {
+  id: 'tehran',
+  name: 'Tehran',
+  sky: ['#2a88db', '#6cb8f1', '#cfe7f6', '#f3e9d4'],
+  sun: { x: 0.84, y: 0.17, core: '#fffdf0', glow: 'rgba(255, 236, 170, 0.6)' },
+  cloudCount: 2,
+  layers: [
+    { kind: 'mountains', top: '#cfd9e6', bottom: '#aebdd0', heightFrac: 0.4, baseFrac: 0.6, snow: true, px: 0.02, py: 0.01, seed: 1411 },
+    { kind: 'landmark', landmark: 'milad', top: '#b9c2cf', bottom: '#a7b0bd', heightFrac: 0.5, baseFrac: 0.66, at: 0.16, px: 0.028, py: 0.015, seed: 1412 },
+    {
+      kind: 'city',
+      top: '#c9c2b6',
+      bottom: '#b9b1a4',
+      heightFrac: 0.24,
+      baseFrac: 0.67,
+      windows: ['#e3ecf5', '#9fb6cc'],
+      windowChance: 0.3,
+      roofs: ['flat', 'antenna', 'flat', 'stepped'],
+      px: 0.033,
+      py: 0.018,
+      seed: 1413,
+    },
+    { kind: 'landmark', landmark: 'azadi', top: '#f2ece0', bottom: '#d8cfbd', heightFrac: 0.44, baseFrac: 0.72, at: 0.6, px: 0.045, py: 0.024, seed: 1414 },
+    { kind: 'hills', top: '#93c271', bottom: '#73a659', trees: '#4f8a45', heightFrac: 0.1, baseFrac: 0.76, px: 0.2, py: 0.09, seed: 1415 },
+  ],
+  ground: {
+    surface: 'asphalt',
+    top: 0x484b53,
+    topLight: 0x9ea4ae,
+    topDark: 0x2d2f35,
+    line: 0xf6f1e2,
+    layers: [
+      { from: 0.36, to: null, color: 0x9a8670 },
+      { from: 1.1, to: 1.35, color: 0x8a765f },
+      { from: 2.3, to: null, color: 0x7c6a55 },
+      { from: 4.2, to: null, color: 0x6c5b48 },
+    ],
+    specks: [0xb39f86, 0x6e5d4a],
+  },
+  props: { lamp: 3, chenar: 2, tbuilding: 1, bush: 2, cone: 1 },
+  dust: 'smoke',
+  gravity: 12,
+  friction: 1.02,
+};
+
+/** Rasht: green and wet. The weather changes as you drive: light rain, downpours, clouds and sunny spells. */
+export const RASHT: Theme = {
+  id: 'rasht',
+  name: 'Rasht',
+  sky: ['#5f88b4', '#97bbd8', '#d5e4ee', '#eef1ea'],
+  sun: { x: 0.76, y: 0.17, core: '#fffdf0', glow: 'rgba(255, 240, 190, 0.5)' },
+  cloudCount: 9,
+  cloudColors: ['#f3f6f9', '#b6c3d1'],
+  layers: [
+    { kind: 'mountains', top: '#86a89a', bottom: '#6e9184', heightFrac: 0.34, baseFrac: 0.62, px: 0.02, py: 0.01, seed: 1421 },
+    { kind: 'hills', top: '#6f9e74', bottom: '#5b8b62', trees: '#4a7d52', heightFrac: 0.2, baseFrac: 0.67, px: 0.03, py: 0.016, seed: 1422 },
+    { kind: 'landmark', landmark: 'rasht-hall', top: '#f6f2ea', bottom: '#ddd5c6', heightFrac: 0.42, baseFrac: 0.7, at: 0.6, px: 0.045, py: 0.024, seed: 1423 },
+    { kind: 'village', top: '#f3eee4', bottom: '#5f9a58', accent: '#c4633a', heightFrac: 0.13, baseFrac: 0.76, px: 0.09, py: 0.045, seed: 1424 },
+    { kind: 'hills', top: '#5ea457', bottom: '#4a8e47', trees: '#3a7638', heightFrac: 0.09, baseFrac: 0.79, px: 0.2, py: 0.09, seed: 1425 },
+  ],
+  ground: {
+    surface: 'asphalt',
+    top: 0x3d424a,
+    topLight: 0x8d97a5,
+    topDark: 0x24282e,
+    line: 0xf1ede0,
+    layers: [
+      { from: 0.36, to: null, color: 0x6b5a45 },
+      { from: 1.1, to: 1.35, color: 0x5c4c39 },
+      { from: 2.3, to: null, color: 0x524331 },
+      { from: 4.2, to: null, color: 0x463829 },
+    ],
+    specks: [0x7d6a52, 0x3f3226],
+  },
+  props: { lamp: 3, gilanhouse: 2, tree: 3, tree2: 2, bush: 2 },
+  dust: 'smoke',
+  gravity: 12,
+  friction: 1.0,
+  weather: { odds: { sunny: 2, cloudy: 3, rain: 5, storm: 2 }, start: 'rain', wetGrip: 0.24 },
+};
+
+/** Isfahan in the sun: the Si-o-se-pol over the river, domes and minarets behind it. The road crosses old stone bridges. */
+export const ISFAHAN: Theme = {
+  id: 'isfahan',
+  name: 'Isfahan',
+  sky: ['#2d8cdb', '#78c1f3', '#d7eefb', '#f8ebd0'],
+  sun: { x: 0.2, y: 0.18, core: '#fffdf0', glow: 'rgba(255, 233, 160, 0.6)' },
+  cloudCount: 2,
+  layers: [
+    { kind: 'mountains', top: '#cdb19b', bottom: '#b59985', heightFrac: 0.3, baseFrac: 0.6, px: 0.02, py: 0.01, seed: 1431 },
+    { kind: 'landmark', landmark: 'naqsh', top: '#d8c3a0', bottom: '#c4ad88', heightFrac: 0.42, baseFrac: 0.66, at: 0.22, px: 0.03, py: 0.016, seed: 1432 },
+    { kind: 'landmark', landmark: 'sio-se-pol', top: '#d9a868', bottom: '#b9874a', accent: '#5aa7c9', heightFrac: 0.24, baseFrac: 0.75, at: 0.64, px: 0.05, py: 0.026, seed: 1433 },
+    { kind: 'hills', top: '#9cc77a', bottom: '#7eab60', trees: '#5c8f48', heightFrac: 0.08, baseFrac: 0.79, px: 0.2, py: 0.09, seed: 1434 },
+  ],
+  ground: {
+    surface: 'grass',
+    top: 0x7dbb4a,
+    topLight: 0xb8e27a,
+    topDark: 0x528c36,
+    layers: [
+      { from: 0.26, to: null, color: 0xb0845a },
+      { from: 1.35, to: 1.7, color: 0x9c7149 },
+      { from: 2.6, to: null, color: 0x9c7149 },
+      { from: 3.55, to: 3.95, color: 0x83603d },
+      { from: 5.1, to: null, color: 0x83603d },
+    ],
+    specks: [0xc99a6c, 0x8a6440, 0xd9b48a],
+    flowers: [0xffffff, 0xffd84a, 0xff8fab],
+  },
+  props: { chenar: 3, cypress: 2, lamp: 1, bush: 2, rock: 1 },
+  dust: 'dust',
+  gravity: 12,
+  friction: 0.95,
+};
+
+/** Shiraz: gardens and flowers everywhere, cypresses and orange trees, and Persepolis on its terrace. */
+export const SHIRAZ: Theme = {
+  id: 'shiraz',
+  name: 'Shiraz',
+  sky: ['#3091de', '#7cc4f4', '#d8eefa', '#fbecda'],
+  sun: { x: 0.8, y: 0.2, core: '#fffdf0', glow: 'rgba(255, 230, 170, 0.6)' },
+  cloudCount: 3,
+  layers: [
+    { kind: 'mountains', top: '#c4a58c', bottom: '#ab8d76', heightFrac: 0.34, baseFrac: 0.6, px: 0.02, py: 0.01, seed: 1441 },
+    { kind: 'landmark', landmark: 'persepolis', top: '#d8c6a6', bottom: '#bfa886', heightFrac: 0.44, baseFrac: 0.72, at: 0.58, px: 0.035, py: 0.02, seed: 1442 },
+    { kind: 'hills', top: '#86c26a', bottom: '#6aa956', cypress: '#2f6b3a', heightFrac: 0.09, baseFrac: 0.77, px: 0.09, py: 0.045, seed: 1443 },
+    { kind: 'hills', top: '#74bf5b', bottom: '#5aa648', trees: '#3d8a3e', heightFrac: 0.09, baseFrac: 0.79, px: 0.2, py: 0.09, seed: 1444 },
+  ],
+  ground: {
+    surface: 'grass',
+    top: 0x5fb447,
+    topLight: 0x9fe06a,
+    topDark: 0x3a8a33,
+    layers: [
+      { from: 0.26, to: null, color: 0x9c6a3d },
+      { from: 1.35, to: 1.7, color: 0x86582f },
+      { from: 2.6, to: null, color: 0x86582f },
+      { from: 3.55, to: 3.95, color: 0x6d4625 },
+      { from: 5.1, to: null, color: 0x6d4625 },
+    ],
+    specks: [0xb47d48, 0x7a4c24, 0xc69060],
+    flowers: [0xe8325a, 0xff8fb1, 0xffffff, 0xffd23f, 0xa77bff, 0xff6b3d],
+    flowerCount: 16,
+  },
+  props: { cypress: 4, orangetree: 3, rosebush: 3, flowerbed: 2, tree: 1 },
+  propGap: [2, 7],
+  dust: 'dust',
+  gravity: 12,
+  friction: 0.92,
+};
+
+/** Deylaman, high in the hills of Gilan: green slopes above a sea of clouds, and the road keeps climbing. */
+export const DEYLAMAN: Theme = {
+  id: 'deylaman',
+  name: 'Deylaman',
+  sky: ['#4b97d5', '#8fc6ec', '#dcf0f8', '#f1f4ec'],
+  sun: { x: 0.7, y: 0.2, core: '#fffdf0', glow: 'rgba(255, 240, 190, 0.55)' },
+  cloudCount: 5,
+  layers: [
+    { kind: 'mountains', top: '#a3bdb5', bottom: '#8aa89e', heightFrac: 0.44, baseFrac: 0.58, px: 0.02, py: 0.01, seed: 1451 },
+    { kind: 'cloudsea', top: '#ffffff', bottom: '#e6eef3', heightFrac: 0.14, baseFrac: 0.64, px: 0.03, py: 0.015, seed: 1452 },
+    { kind: 'hills', top: '#7cbf6e', bottom: '#62a85a', trees: '#3f7f45', houses: '#c4633a', heightFrac: 0.26, baseFrac: 0.73, px: 0.07, py: 0.035, seed: 1453 },
+    { kind: 'hills', top: '#56a24f', bottom: '#448c42', trees: '#2f6f35', heightFrac: 0.13, baseFrac: 0.8, px: 0.2, py: 0.09, seed: 1454 },
+  ],
+  ground: {
+    surface: 'grass',
+    top: 0x58ab46,
+    topLight: 0x98d96c,
+    topDark: 0x357f31,
+    layers: [
+      { from: 0.26, to: null, color: 0x86603c },
+      { from: 1.35, to: 1.7, color: 0x725031 },
+      { from: 2.6, to: null, color: 0x725031 },
+      { from: 3.55, to: 3.95, color: 0x5c3f25 },
+      { from: 5.1, to: null, color: 0x5c3f25 },
+    ],
+    specks: [0x9a7550, 0x5f4128, 0x8a8a8a],
+    flowers: [0xffffff, 0xffe066, 0xb5a7ff, 0xff8fab],
+    flowerCount: 7,
+  },
+  props: { pine: 3, tree: 2, bush: 3, gilanhouse: 1, rock: 2 },
+  dust: 'dust',
+  gravity: 12,
+  friction: 0.95,
 };

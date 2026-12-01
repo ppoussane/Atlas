@@ -1,4 +1,4 @@
-import { CARS, STARTER_CAR } from '../game/car/carData';
+import { CARS, carId, STARTER_CAR } from '../game/car/carData';
 import { MAX_LEVEL, UPGRADES, type UpgradeId } from '../game/car/upgrades';
 import { FIRST_LEVEL, LEVELS } from '../game/levels';
 import type { RaceProgress } from './types';
@@ -21,6 +21,7 @@ export const freshProgress = (): RaceProgress => ({
   upgrades: {},
   level: FIRST_LEVEL,
   levels: [FIRST_LEVEL],
+  freeLevel: null,
   levelBest: {},
 });
 
@@ -31,24 +32,26 @@ const unique = (list: string[]): string[] => [...new Set(list)];
 
 /**
  * Any value as valid progress: unknown cars, levels and upgrades are dropped, numbers are clamped to whole
- * numbers in range, and the starter car and first level are always there.
+ * numbers in range, and the starter car and first level are always there. The first cars' old ids become the
+ * Toyotas they are now.
  */
 export function cleanProgress(raw: unknown): RaceProgress {
   const p = isObject(raw) ? raw : {};
-  const owned = unique([STARTER_CAR, ...strings(p.owned).filter((id) => CAR_IDS.has(id))]);
-  const levels = unique([FIRST_LEVEL, ...strings(p.levels).filter((id) => LEVEL_IDS.has(id))]);
+  const owned = unique([STARTER_CAR, ...strings(p.owned).map(carId).filter((id) => CAR_IDS.has(id))]);
+  const freeLevel = typeof p.freeLevel === 'string' && LEVEL_IDS.has(p.freeLevel) && p.freeLevel !== FIRST_LEVEL ? p.freeLevel : null;
+  const levels = unique([FIRST_LEVEL, ...strings(p.levels).filter((id) => LEVEL_IDS.has(id)), ...(freeLevel ? [freeLevel] : [])]);
 
   const upgrades: RaceProgress['upgrades'] = {};
   if (isObject(p.upgrades)) {
-    for (const carId of owned) {
-      const lv = p.upgrades[carId];
-      if (!isObject(lv)) continue;
-      const out: Partial<Record<UpgradeId, number>> = {};
-      for (const id of UPGRADE_IDS) {
-        const n = whole(lv[id], MAX_LEVEL);
-        if (n > 0) out[id] = n;
+    for (const [rawId, lv] of Object.entries(p.upgrades)) {
+      const id = carId(rawId);
+      if (!owned.includes(id) || !isObject(lv)) continue;
+      const out: Partial<Record<UpgradeId, number>> = { ...upgrades[id] };
+      for (const u of UPGRADE_IDS) {
+        const n = Math.max(whole(lv[u], MAX_LEVEL), out[u] ?? 0);
+        if (n > 0) out[u] = n;
       }
-      if (Object.keys(out).length > 0) upgrades[carId] = out;
+      if (Object.keys(out).length > 0) upgrades[id] = out;
     }
   }
 
@@ -60,13 +63,15 @@ export function cleanProgress(raw: unknown): RaceProgress {
     }
   }
 
+  const selected = typeof p.selected === 'string' ? carId(p.selected) : STARTER_CAR;
   return {
     bank: whole(p.bank, MAX_BANK),
-    selected: typeof p.selected === 'string' && owned.includes(p.selected) ? p.selected : STARTER_CAR,
+    selected: owned.includes(selected) ? selected : STARTER_CAR,
     owned,
     upgrades,
     level: typeof p.level === 'string' && levels.includes(p.level) ? p.level : FIRST_LEVEL,
     levels,
+    freeLevel,
     levelBest,
   };
 }
@@ -77,6 +82,7 @@ export function isFresh(p: RaceProgress): boolean {
     p.bank === 0 &&
     p.owned.length === 1 &&
     p.levels.length === 1 &&
+    p.freeLevel === null &&
     Object.keys(p.upgrades).length === 0 &&
     Object.keys(p.levelBest).length === 0
   );
@@ -95,17 +101,20 @@ export function sameProgress(a: RaceProgress, b: RaceProgress): boolean {
  * Everything from both copies: the cars and levels unlocked on either, the higher upgrade levels and best
  * distances, and `bank` coins. `main` supplies the selected car and level.
  */
-function combine(main: RaceProgress, other: RaceProgress, bank: number): RaceProgress {
+function combine(mainRaw: RaceProgress, otherRaw: RaceProgress, bank: number): RaceProgress {
+  // Clean both first, so copies from older versions (old car ids) line up.
+  const main = cleanProgress(mainRaw);
+  const other = cleanProgress(otherRaw);
   const upgrades: RaceProgress['upgrades'] = {};
-  for (const carId of unique([...Object.keys(main.upgrades), ...Object.keys(other.upgrades)])) {
-    const a = main.upgrades[carId] ?? {};
-    const b = other.upgrades[carId] ?? {};
+  for (const car of unique([...Object.keys(main.upgrades), ...Object.keys(other.upgrades)])) {
+    const a = main.upgrades[car] ?? {};
+    const b = other.upgrades[car] ?? {};
     const out: Partial<Record<UpgradeId, number>> = {};
     for (const id of UPGRADE_IDS) {
       const n = Math.max(a[id] ?? 0, b[id] ?? 0);
       if (n > 0) out[id] = n;
     }
-    upgrades[carId] = out;
+    upgrades[car] = out;
   }
   const levelBest: Record<string, number> = { ...other.levelBest };
   for (const [id, d] of Object.entries(main.levelBest)) levelBest[id] = Math.max(d, levelBest[id] ?? 0);
@@ -116,6 +125,8 @@ function combine(main: RaceProgress, other: RaceProgress, bank: number): RacePro
     upgrades,
     level: main.level,
     levels: unique([...main.levels, ...other.levels]),
+    // Picked on either device: the free pick is used. (Two different picks made offline both stay unlocked.)
+    freeLevel: main.freeLevel ?? other.freeLevel,
     levelBest,
   });
 }

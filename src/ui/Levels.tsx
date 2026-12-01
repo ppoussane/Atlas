@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sound } from '../game/audio/sound';
 import { LEVELS, getLevel, starsFor } from '../game/levels';
 import { selectLevel, unlockLevel } from '../progress';
 import { loadSave } from '../storage';
-import { CheckIcon, ChevronIcon, CoinIcon, LockIcon, MapIcon, PlayIcon, StarIcon } from './icons';
+import { CheckIcon, ChevronIcon, CoinIcon, GiftIcon, LockIcon, MapIcon, PlayIcon, StarIcon } from './icons';
 import { LevelPreview } from './LevelPreview';
 
 const DIFFICULTY = ['', 'Easy', 'Medium', 'Hard'];
@@ -11,7 +11,9 @@ const DIFFICULTY = ['', 'Easy', 'Medium', 'Hard'];
 export function Levels({ onBack, onDrive }: { onBack: () => void; onDrive: () => void }) {
   const [save, setSave] = useState(loadSave);
   const [walletKey, setWalletKey] = useState(0);
+  const grid = useRef<HTMLDivElement>(null);
   const current = getLevel(save.level);
+  const freePick = save.freeLevel === null && LEVELS.some((l) => !save.levels.includes(l.id));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -21,19 +23,29 @@ export function Levels({ onBack, onDrive }: { onBack: () => void; onDrive: () =>
     return () => window.removeEventListener('keydown', onKey);
   }, [onBack]);
 
+  // Start with the level being played in view.
+  useEffect(() => {
+    const box = grid.current;
+    const card = box?.querySelector<HTMLElement>('.level-card.selected');
+    if (box && card) {
+      box.scrollLeft = card.offsetLeft - box.clientWidth / 2 + card.clientWidth / 2;
+      box.scrollTop = card.offsetTop - box.clientHeight / 2 + card.clientHeight / 2;
+    }
+  }, []);
+
   const pick = (id: string) => {
     const next = selectLevel(id);
     if (next) setSave(next);
   };
 
-  const unlock = (id: string) => {
-    const next = unlockLevel(id);
+  const unlock = (id: string, free: boolean) => {
+    const next = unlockLevel(id, free);
     if (!next) {
       sound.play('denied');
       return;
     }
     setSave(next);
-    setWalletKey((k) => k + 1);
+    if (!free) setWalletKey((k) => k + 1);
     sound.play('buy');
   };
 
@@ -41,18 +53,24 @@ export function Levels({ onBack, onDrive }: { onBack: () => void; onDrive: () =>
     <div className="overlay overlay-garage">
       <div className="garage levels">
         <header className="garage-head">
-          <button className="btn btn-ghost btn-back" onClick={onBack}>
-            <ChevronIcon dir="left" /> Back
+          <button className="btn btn-ghost btn-back" onClick={onBack} aria-label="Back">
+            <ChevronIcon dir="left" /> <span className="back-label">Back</span>
           </button>
-          <h2>
-            <MapIcon /> Levels
-          </h2>
+          {freePick ? (
+            <p className="free-banner">
+              <GiftIcon size={20} /> Pick one level to unlock for free
+            </p>
+          ) : (
+            <h2>
+              <MapIcon /> Levels
+            </h2>
+          )}
           <div key={walletKey} className="wallet">
             <CoinIcon /> {save.bank.toLocaleString()}
           </div>
         </header>
 
-        <div className="level-grid">
+        <div className="level-grid" ref={grid}>
           {LEVELS.map((level) => {
             const unlocked = save.levels.includes(level.id);
             const best = save.levelBest[level.id] ?? 0;
@@ -82,6 +100,11 @@ export function Levels({ onBack, onDrive }: { onBack: () => void; onDrive: () =>
                       <CheckIcon /> Selected
                     </span>
                   )}
+                  {save.freeLevel === level.id && !selected && (
+                    <span className="stage-tag tag-free">
+                      <GiftIcon size={14} /> Free pick
+                    </span>
+                  )}
                   <span className={`level-diff diff-${level.difficulty}`}>{DIFFICULTY[level.difficulty]}</span>
                 </div>
                 <div className="level-body">
@@ -99,16 +122,30 @@ export function Levels({ onBack, onDrive }: { onBack: () => void; onDrive: () =>
                       <span className="muted">{best > 0 ? `Best ${best.toLocaleString()} m` : 'Not driven yet'}</span>
                     </div>
                   ) : (
-                    <button
-                      className="btn btn-buy btn-small"
-                      disabled={save.bank < level.price}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        unlock(level.id);
-                      }}
-                    >
-                      Unlock <CoinIcon size={16} /> {level.price.toLocaleString()}
-                    </button>
+                    <div className="level-buy">
+                      {freePick && (
+                        <button
+                          className="btn btn-free btn-small"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            unlock(level.id, true);
+                          }}
+                        >
+                          <GiftIcon size={16} /> Free
+                        </button>
+                      )}
+                      <button
+                        className="btn btn-buy btn-small"
+                        disabled={save.bank < level.price}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          unlock(level.id, false);
+                        }}
+                      >
+                        {freePick ? '' : 'Unlock '}
+                        <CoinIcon size={16} /> {level.price.toLocaleString()}
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -117,7 +154,9 @@ export function Levels({ onBack, onDrive }: { onBack: () => void; onDrive: () =>
         </div>
 
         <footer className="garage-foot">
-          <span className="foot-hint">Earn stars by reaching each level's goal distances.</span>
+          <span className="foot-hint">
+            {freePick ? 'Your free level is yours to keep. The others unlock with coins.' : "Earn stars by reaching each level's goal distances."}
+          </span>
           <button className="btn btn-primary btn-drive" onClick={onDrive}>
             <PlayIcon /> Drive in {current.name}
           </button>

@@ -249,3 +249,25 @@ export function PedalArt({ kind }: { kind: 'gas' | 'brake' }) {
     </svg>
   );
 }
+
+export function BikeIcon({ size = 18 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="5.5" cy="16" r="3.3" fill="none" stroke="currentColor" strokeWidth="2" />
+      <circle cx="18.5" cy="16" r="3.3" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M5.5 16l4-6h5.5l3.5 6M9.5 10l-1-2.5H11M15 10l1.5-3.5h2.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M9 10.5h7l-1.5 3h-4z" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function GiftIcon({ size = 18 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="9" width="18" height="4.5" rx="1.2" fill="currentColor" />
+      <rect x="4.5" y="13.5" width="15" height="7.5" rx="1.2" fill="currentColor" opacity="0.85" />
+      <path d="M12 9v12" stroke="rgba(0,0,0,0.3)" strokeWidth="2" />
+      <path d="M12 9c-1.5-4-6-4.5-6-2s3.5 2 6 2c2.5 0 6 .5 6-2s-4.5-2-6 2z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  );
+}

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { mulberry32 } from '../world/rng';
+import { drawLandmark, landmarkWidth } from './landmarks';
 import { pixelTexture } from './textures';
 import type { BackdropLayer, Theme } from './theme';
 
@@ -97,6 +98,53 @@ function drawRidgeLayer(ctx: CanvasRenderingContext2D, spec: BackdropLayer, tw: 
       for (let i = x - 1; i >= start; i--) ctx.lineTo(i, yAt(i) + (hs[i] - line) * h * 0.6 * (0.75 + 0.25 * Math.sin(i * 0.09)));
       ctx.closePath();
       ctx.fill();
+    }
+  }
+
+  if (spec.cypress) {
+    // Rows of tall, thin cypresses, as in a Persian garden.
+    const rand = mulberry32(spec.seed * 5 + 1);
+    ctx.fillStyle = spec.cypress;
+    for (let x = 6; x < tw; x += 6 + rand() * 16) {
+      if (rand() < 0.25) {
+        x += 30 + rand() * 40;
+        continue;
+      }
+      const ch = h * (0.16 + rand() * 0.12);
+      const cw = ch * 0.2;
+      wrapped(tw, x, cw * 2, (cx) => {
+        const cy = yAt(x) + ch * 0.12;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - ch);
+        ctx.quadraticCurveTo(cx + cw, cy - ch * 0.55, cx + cw * 0.5, cy);
+        ctx.lineTo(cx - cw * 0.5, cy);
+        ctx.quadraticCurveTo(cx - cw, cy - ch * 0.55, cx, cy - ch);
+        ctx.fill();
+      });
+    }
+  }
+
+  if (spec.houses) {
+    // Little houses with tiled roofs scattered on the slopes.
+    const rand = mulberry32(spec.seed * 11 + 7);
+    for (let x = 40; x < tw; x += 60 + rand() * 140) {
+      const hw = h * (0.05 + rand() * 0.03);
+      const hh = hw * 0.75;
+      wrapped(tw, x, hw * 2, (cx) => {
+        const cy = yAt(x) + hh * 0.35;
+        ctx.fillStyle = '#efe7d8';
+        ctx.fillRect(cx - hw / 2, cy - hh, hw, hh);
+        ctx.fillStyle = 'rgba(90, 60, 40, 0.55)';
+        ctx.fillRect(cx - hw * 0.2, cy - hh * 0.65, hw * 0.16, hh * 0.3);
+        ctx.fillStyle = spec.houses ?? '#c4633a';
+        ctx.beginPath();
+        ctx.moveTo(cx - hw * 0.68, cy - hh);
+        ctx.lineTo(cx - hw * 0.25, cy - hh * 1.75);
+        ctx.lineTo(cx + hw * 0.25, cy - hh * 1.75);
+        ctx.lineTo(cx + hw * 0.68, cy - hh);
+        ctx.closePath();
+        ctx.fill();
+      });
     }
   }
 
@@ -292,8 +340,85 @@ function drawStarsLayer(ctx: CanvasRenderingContext2D, spec: BackdropLayer, tw: 
   ctx.globalAlpha = 1;
 }
 
-export function drawLayer(ctx: CanvasRenderingContext2D, spec: BackdropLayer, tw: number, h: number): void {
+/** Gilan-style houses: whitewashed walls, wooden balconies and steep hipped roofs of red tiles, among trees. */
+function drawVillageLayer(ctx: CanvasRenderingContext2D, spec: BackdropLayer, tw: number, h: number): void {
+  const rand = mulberry32(spec.seed);
+  const roof = spec.accent ?? '#c4633a';
+  // Ground strip
+  ctx.fillStyle = spec.bottom;
+  ctx.fillRect(0, h * 0.82, tw, h * 0.18);
+  for (let x = 10; x < tw; ) {
+    const w = h * (0.32 + rand() * 0.22);
+    const wallH = w * (0.42 + rand() * 0.18);
+    const tree = rand() < 0.45;
+    const seed = Math.floor(rand() * 1e9);
+    wrapped(tw, x + w / 2, w, (cx) => {
+      const r = mulberry32(seed);
+      const base = h * 0.86;
+      if (tree) {
+        ctx.fillStyle = '#4a7d4c';
+        ctx.beginPath();
+        ctx.arc(cx - w * 0.62, base - wallH * 1.25, w * 0.24, 0, TAU);
+        ctx.arc(cx - w * 0.48, base - wallH * 1.55, w * 0.2, 0, TAU);
+        ctx.fill();
+        ctx.fillRect(cx - w * 0.58, base - wallH, w * 0.06, wallH);
+      }
+      // Walls and their shaded side
+      ctx.fillStyle = spec.top;
+      ctx.fillRect(cx - w / 2, base - wallH, w, wallH);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+      ctx.fillRect(cx + w * 0.22, base - wallH, w * 0.28, wallH);
+      // Wooden balcony (talar) on the upper floor
+      ctx.fillStyle = '#8a5a35';
+      ctx.fillRect(cx - w / 2, base - wallH * 0.56, w, wallH * 0.06);
+      for (let i = 0; i <= 6; i++) ctx.fillRect(cx - w / 2 + (i * w) / 6 - 1, base - wallH * 0.56, 2, wallH * 0.2);
+      // Windows and a door
+      ctx.fillStyle = '#5a6f7e';
+      for (const fx of [-0.3, 0.05, 0.3]) ctx.fillRect(cx + w * fx - w * 0.05, base - wallH * 0.92, w * 0.1, wallH * 0.24);
+      ctx.fillStyle = '#6b4428';
+      ctx.fillRect(cx - w * 0.08, base - wallH * 0.34, w * 0.16, wallH * 0.34);
+      // Steep hipped roof with tile rows
+      const eave = w * 0.12;
+      const peak = wallH * (0.75 + r() * 0.25);
+      ctx.fillStyle = roof;
+      ctx.beginPath();
+      ctx.moveTo(cx - w / 2 - eave, base - wallH);
+      ctx.lineTo(cx - w * 0.18, base - wallH - peak);
+      ctx.lineTo(cx + w * 0.18, base - wallH - peak);
+      ctx.lineTo(cx + w / 2 + eave, base - wallH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(80, 30, 15, 0.35)';
+      ctx.lineWidth = Math.max(1, h * 0.006);
+      for (let k = 1; k < 4; k++) {
+        const y = base - wallH - (peak * k) / 4;
+        const inset = ((w / 2 + eave - w * 0.18) * k) / 4;
+        ctx.beginPath();
+        ctx.moveTo(cx - w / 2 - eave + inset, y);
+        ctx.lineTo(cx + w / 2 + eave - inset, y);
+        ctx.stroke();
+      }
+    });
+    x += w + h * (0.08 + rand() * 0.5);
+  }
+}
+
+/** A landmark standing at `at` of the screen width when the level starts (transparent around it). */
+function drawLandmarkLayer(ctx: CanvasRenderingContext2D, spec: BackdropLayer, tw: number, h: number, screenW: number): void {
+  if (!spec.landmark) return;
+  const size = h * 0.97;
+  const width = landmarkWidth(spec.landmark) * size;
+  const cx = (spec.at ?? 0.5) * screenW;
+  wrapped(tw, cx, width / 2 + 4, (x) => drawLandmark(ctx, spec, x, h, size));
+}
+
+/** Draws a layer into a tw x h texture. `screenW` is the width of the screen it's shown on (landmarks use it). */
+export function drawLayer(ctx: CanvasRenderingContext2D, spec: BackdropLayer, tw: number, h: number, screenW = tw): void {
   switch (spec.kind) {
+    case 'landmark':
+      return drawLandmarkLayer(ctx, spec, tw, h, screenW);
+    case 'village':
+      return drawVillageLayer(ctx, spec, tw, h);
     case 'city':
       return drawCityLayer(ctx, spec, tw, h);
     case 'canopy':
@@ -376,6 +501,10 @@ export class Backdrop {
   private readonly objects: Phaser.GameObjects.GameObject[] = [];
   private layers: LiveLayer[] = [];
   private clouds: Cloud[] = [];
+  /** Grey rain clouds and the sun, for levels with weather. */
+  private stormClouds: Cloud[] = [];
+  private sun: Phaser.GameObjects.Image | null = null;
+  private overcast = 0;
   private W = 0;
   private H = 0;
 
@@ -397,7 +526,8 @@ export class Backdrop {
 
     pixelTexture(scene, 'bg-sun', 512, 512, (c) => drawSun(c, theme, 256, 256, 512));
     const sunSize = H * 0.62 * (theme.sun.size ?? 1);
-    this.add(scene.add.image(W * theme.sun.x, H * theme.sun.y, 'bg-sun').setDisplaySize(sunSize, sunSize));
+    this.sun = scene.add.image(W * theme.sun.x, H * theme.sun.y, 'bg-sun').setDisplaySize(sunSize, sunSize);
+    this.add(this.sun);
 
     const [light, shade] = theme.cloudColors ?? ['#ffffff', '#c4dcf0'];
     for (let i = 0; i < 3; i++) pixelTexture(scene, `bg-cloud-${i}`, 512, 200, (c) => drawCloud(c, 101 + i * 17, light, shade));
@@ -409,16 +539,29 @@ export class Backdrop {
       this.clouds.push({ img, x: rand() * (W + 600), y: H * (0.07 + rand() * 0.33), speed: 4 + rand() * 9, par: 0.015 + rand() * 0.03 });
     }
 
+    if (theme.weather) {
+      // Rain clouds, low and grey, that roll in with bad weather (see setOvercast).
+      for (let i = 0; i < 3; i++) pixelTexture(scene, `bg-cloud-dark-${i}`, 512, 200, (c) => drawCloud(c, 211 + i * 13, '#aab5c2', '#76828f'));
+      const r2 = mulberry32(91);
+      for (let i = 0; i < 9; i++) {
+        const scale = (H / 1100) * (1.0 + r2() * 0.9);
+        const img = scene.add.image(0, 0, `bg-cloud-dark-${i % 3}`).setScale(scale).setAlpha(0);
+        this.add(img);
+        this.stormClouds.push({ img, x: r2() * (W + 600), y: H * (0.02 + r2() * 0.3), speed: 10 + r2() * 14, par: 0.02 + r2() * 0.03 });
+      }
+    }
+
     theme.layers.forEach((spec, i) => {
       const h = Math.max(32, Math.round(H * spec.heightFrac));
-      const tw = 2048;
+      // A landmark's strip is wider than the screen, so it never shows twice at once.
+      const tw = spec.kind === 'landmark' ? Math.min(4096, Math.max(2048, Math.ceil(W * 1.35))) : 2048;
       const key = `bg-layer-${i}`;
-      pixelTexture(scene, key, tw, h, (c) => drawLayer(c, spec, tw, h));
+      pixelTexture(scene, key, tw, h, (c) => drawLayer(c, spec, tw, h, W));
       const baseY = H * spec.baseFrac;
       const tile = scene.add.tileSprite(0, baseY, W, h, key).setOrigin(0, 1);
       this.add(tile);
       // Solid layers get a filler below them, so vertical parallax never shows a gap.
-      const solid = spec.kind !== 'stars' && spec.kind !== 'islands';
+      const solid = spec.kind !== 'stars' && spec.kind !== 'islands' && spec.kind !== 'landmark';
       const fill = solid ? scene.add.rectangle(0, baseY - 1, W, H, hex(spec.bottom)).setOrigin(0, 0) : null;
       if (fill) this.add(fill);
       this.layers.push({ spec, tile, fill, baseY });
@@ -439,13 +582,22 @@ export class Backdrop {
       if (l.fill) l.fill.y = l.baseY + shift - 1;
     }
     const span = W + 600;
-    for (const c of this.clouds) {
+    for (const c of [...this.clouds, ...this.stormClouds]) {
       c.x -= c.speed * dt;
       const sx = c.x - worldX * scale * c.par;
       const wrappedX = (((sx % span) + span) % span) - 300;
       const shift = Phaser.Math.Clamp(-worldDy * scale * c.par, -H * 0.2, H * 0.2);
       c.img.setPosition(wrappedX, c.y + shift);
     }
+  }
+
+  /** Bad weather (0..1): grey clouds roll in and the sun fades. */
+  setOvercast(v: number): void {
+    if (Math.abs(v - this.overcast) < 0.002) return;
+    this.overcast = v;
+    this.sun?.setAlpha(1 - v * 0.92);
+    for (const c of this.stormClouds) c.img.setAlpha(v * 0.97);
+    for (const c of this.clouds) c.img.setAlpha(0.95 * (1 - v * 0.5));
   }
 
   private add(obj: Phaser.GameObjects.GameObject): void {
@@ -458,6 +610,9 @@ export class Backdrop {
     this.objects.length = 0;
     this.layers = [];
     this.clouds = [];
+    this.stormClouds = [];
+    this.sun = null;
+    this.overcast = -1;
   }
 
   destroy(): void {
@@ -476,10 +631,11 @@ export function drawThemePreview(ctx: CanvasRenderingContext2D, theme: Theme, W:
     layer.height = h;
     const lctx = layer.getContext('2d');
     if (!lctx) continue;
-    drawLayer(lctx, spec, layer.width, h);
+    // The layer is squeezed to 0.75 of its width below, so landmarks get drawn that much wider apart.
+    drawLayer(lctx, spec, layer.width, h, W / 0.75);
     const baseY = H * spec.baseFrac;
     ctx.drawImage(layer, -W * 0.1, baseY - h, layer.width * 0.75, h);
-    if (spec.kind !== 'stars' && spec.kind !== 'islands') {
+    if (spec.kind !== 'stars' && spec.kind !== 'islands' && spec.kind !== 'landmark') {
       ctx.fillStyle = spec.bottom;
       ctx.fillRect(0, baseY - 0.5, W, H - baseY + 1);
     }

@@ -9,8 +9,9 @@ import { Backdrop } from '../art/backdrop';
 import { makePropTextures } from '../art/props';
 import { makeWorldTextures } from '../art/textures';
 import type { Theme } from '../art/theme';
+import { Weather } from '../art/weather';
 import { Car, type CarPart } from '../car/Car';
-import { getCar, type CarBodyDef, type CarClass } from '../car/carData';
+import { getCar, type CarClass, type VehicleBody } from '../car/carData';
 import { applyUpgrades } from '../car/upgrades';
 import { getLevel, starsFor, type LevelDef } from '../levels';
 import { ChunkManager, type LiveCoin, type LivePickup } from '../world/chunks';
@@ -39,6 +40,7 @@ function freshRun(cls: CarClass) {
     flips: 0,
     bestAir: 0,
     flipTimer: 0,
+    fallTimer: 0,
     stallTimer: 0,
     noProgress: 0,
     lowFuelWarned: false,
@@ -62,6 +64,8 @@ export class RaceScene extends Phaser.Scene {
   private chunks!: ChunkManager;
   private car!: Car;
   private backdrop!: Backdrop;
+  private weather: Weather | null = null;
+  private skyCam: Phaser.Cameras.Scene2D.Camera | null = null;
   private bgCam!: Phaser.Cameras.Scene2D.Camera;
   private cam!: Phaser.Cameras.Scene2D.Camera;
   private fxBack!: Phaser.GameObjects.Layer;
@@ -73,7 +77,7 @@ export class RaceScene extends Phaser.Scene {
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
 
   private save: SaveData = loadSave();
-  private body: CarBodyDef = getCar(this.save.selected).body;
+  private body: VehicleBody = getCar(this.save.selected).body;
   private cls: CarClass = getCar(this.save.selected).cls;
   private run = freshRun(this.cls);
   private touch = { gas: false, brake: false };
@@ -148,10 +152,32 @@ export class RaceScene extends Phaser.Scene {
     this.backdrop = new Backdrop(this, bg, this.theme);
     this.backdrop.build(W, H);
 
+    // Weather (rain, storms) is drawn over everything by a third, unzoomed camera.
+    this.weather = null;
+    this.skyCam = null;
+    if (this.theme.weather) {
+      const sky = this.add.layer();
+      this.skyCam = this.cameras.add(0, 0, W, H, false, 'weather');
+      this.skyCam.ignore([bg, props, ground, items, this.fxBack, carLayer, this.fxFront]);
+      this.bgCam.ignore(sky);
+      this.cam.ignore(sky);
+      const weather = new Weather(this, sky, this.theme.weather, this.level.track.seed);
+      weather.build(W, H);
+      weather.onChange = (s) => {
+        if (this.mode !== 'playing') return;
+        if (s === 'storm') this.toast('Downpour! The road is slippery', 'info');
+        else if (s === 'sunny') this.toast('The sun is out', 'info');
+      };
+      weather.onThunder = () => sound.play('thunder');
+      this.weather = weather;
+    }
+
     this.world = new World({ gravity: new Vec2(0, this.theme.gravity) });
     this.world.on('begin-contact', (c) => this.onContact(c, 1));
     this.world.on('end-contact', (c) => this.onContact(c, -1));
     this.world.on('post-solve', (c, imp) => this.onImpact(c, imp));
+    // Wet roads: the tyres' grip follows the weather.
+    if (this.theme.weather) this.world.on('pre-solve', (c) => this.wetGrip(c));
 
     this.track = new Track(this.level.track);
     const best = this.levelBest;
@@ -186,6 +212,8 @@ export class RaceScene extends Phaser.Scene {
       if (this.mode === 'playing') sound.play(dir > 0 ? 'shiftUp' : 'shiftDown');
     };
     telemetry.redline = this.cls.redline;
+    telemetry.tachMax = this.cls.redline > 8000 ? 16 : 8;
+    telemetry.speedMax = this.cls.topSpeed * 3.6 > 112 ? 160 : 120;
 
     this.makeEmitters();
 
@@ -213,6 +241,8 @@ export class RaceScene extends Phaser.Scene {
       this.offs.forEach((off) => off());
       this.scale.off('resize', this.onResize, this);
       sound.setEngine(false, 900, 0);
+      sound.setRain(0);
+      this.weather?.destroy();
     });
 
     this.updateCamera(0, true);
@@ -226,6 +256,17 @@ export class RaceScene extends Phaser.Scene {
       (window as unknown as Record<string, unknown>).__race = {
         setInput: (gas: boolean, brake: boolean) => Object.assign(this.touch, { gas, brake }),
         setRun: (patch: Partial<ReturnType<typeof freshRun>>) => Object.assign(this.run, patch),
+        teleport: (x: number) => {
+          this.car.teleport(x, this.track.groundY(x));
+          this.run.maxX = Math.max(this.run.maxX, x);
+          this.updateCamera(0, true);
+        },
+        bridges: () => this.track.bridges.slice(0, 5).map((b) => [Math.round(b.x0), Math.round(b.x1)]),
+        weather: (sky: 'sunny' | 'cloudy' | 'rain' | 'storm') => {
+          this.weather?.debugSet(sky);
+          if (this.weather) this.backdrop.setOvercast(this.weather.cloud);
+          return this.weather ? { sky: this.weather.sky, grip: +this.weather.grip.toFixed(2) } : null;
+        },
         loop: () => ({ time: this.game.loop.time, raw: this.game.loop.rawDelta, frame: this.game.loop.frame }),
         /** Returns a texture as a data URL, to eyeball generated art. */
         texture: (key: string) => (this.textures.get(key).getSourceImage() as HTMLCanvasElement).toDataURL(),
@@ -279,12 +320,19 @@ export class RaceScene extends Phaser.Scene {
     this.chunks.animate(time);
     if (this.mode !== 'paused') this.emitFx(dt);
     this.backdrop.update(this.camX, this.camY - this.startCamY, this.baseZoom, this.mode === 'paused' ? 0 : real);
+    if (this.weather) {
+      this.weather.update(this.mode === 'paused' ? 0 : real, this.mode === 'playing');
+      this.backdrop.setOvercast(this.weather.cloud);
+      sound.setRain(this.mode === 'playing' || this.mode === 'countdown' ? this.weather.rain : 0);
+    }
 
     // Engine voice and dashboard.
     const car = this.car;
     const gearNum = car.gearLabel === 'R' || car.gearLabel === 'N' ? 0 : Number(car.gearLabel);
     const engineOn = this.mode === 'playing' || this.mode === 'countdown';
-    sound.setEngine(engineOn, car.rpm, car.throttle, this.cls.enginePitch, gearNum, car.gearbox.shifting);
+    // Motorcycles rev much higher: the engine sound works on the same scale as a car's, at a higher pitch.
+    const soundRpm = car.rpm * Math.min(1, 7000 / this.cls.redline);
+    sound.setEngine(engineOn, soundRpm, car.throttle, this.cls.enginePitch, gearNum, car.gearbox.shifting);
     telemetry.rpm = engineOn || this.mode === 'paused' ? car.rpm : 0;
     telemetry.speedKmh = Math.abs(car.forwardSpeed) * 3.6;
     telemetry.gear = car.gearLabel;
@@ -383,6 +431,12 @@ export class RaceScene extends Phaser.Scene {
     this.car.contacts[part] = Math.max(0, this.car.contacts[part] + delta);
   }
 
+  private wetGrip(c: Contact): void {
+    const part = this.carGround(c);
+    if ((part !== 'rear' && part !== 'front') || !this.weather) return;
+    c.setFriction(Math.sqrt(c.getFixtureA().getFriction() * c.getFixtureB().getFriction()) * this.weather.grip);
+  }
+
   private onImpact(c: Contact, imp: ContactImpulse): void {
     const part = this.carGround(c);
     if (!part || !this.car) return;
@@ -464,6 +518,12 @@ export class RaceScene extends Phaser.Scene {
       const resting = car.contacts.cabin + car.contacts.body > 0 && Math.abs(car.speed) < 2.5;
       run.flipTimer = upsideDown && resting ? run.flipTimer + dt : Math.max(0, run.flipTimer - dt * 2);
       if (run.flipTimer > 1.6) this.endRun('flip');
+      // A motorcycle can't be driven on from its side: the run ends once the rider is down on the ground.
+      if (car.def.kind === 'bike') {
+        const down = car.contacts.cabin > 0 && Math.cos(angle) < 0.4 && Math.abs(car.speed) < 3;
+        run.fallTimer = down ? run.fallTimer + dt : Math.max(0, run.fallTimer - dt * 2);
+        if (run.fallTimer > 0.8) this.endRun('flip');
+      }
 
       const stopped = run.fuel <= 0 && Math.abs(car.speed) < 0.35 && !car.airborne;
       run.stallTimer = stopped ? run.stallTimer + dt : 0;
@@ -519,6 +579,7 @@ export class RaceScene extends Phaser.Scene {
       reason,
       levelId: this.level.id,
       carId: this.cls.id,
+      bike: this.body.kind === 'bike',
       level: this.level.name,
       stars: starsFor(this.level, distance),
       goals: this.level.goals,
@@ -758,12 +819,16 @@ export class RaceScene extends Phaser.Scene {
     const H = size.height;
     this.bgCam.setSize(W, H);
     this.cam.setSize(W, H);
+    this.skyCam?.setSize(W, H);
+    this.weather?.resize(W, H);
     this.baseZoom = this.fitZoom(W, H);
     this.backdrop.build(W, H);
   }
 
   private fitZoom(W: number, H: number): number {
-    return Math.min(H / (VIEW_MIN_H * PPM), W / (VIEW_MIN_W * PPM));
+    // Motorcycles are small: frame them a little closer.
+    const closer = this.body.kind === 'bike' ? 1.18 : 1;
+    return Math.min(H / (VIEW_MIN_H * PPM), W / (VIEW_MIN_W * PPM)) * closer;
   }
 
   /** Best distance on this level. */

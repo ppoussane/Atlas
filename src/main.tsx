@@ -7,6 +7,19 @@ import { App } from './App';
 import { startRunReporting } from './net/runs';
 import { startSync } from './net/sync';
 
+/**
+ * Menus are designed to fit a phone held sideways (at least about 350 px tall and 680 wide). On smaller
+ * screens they zoom out a little instead of scrolling.
+ */
+function fitMenus(): void {
+  const h = window.innerHeight;
+  const w = window.innerWidth;
+  const zoom = h < 560 ? Math.min(1, h / 350, w / 680) : 1;
+  document.documentElement.style.setProperty('--ui-zoom', String(Math.max(0.68, Math.round(zoom * 1000) / 1000)));
+}
+fitMenus();
+window.addEventListener('resize', fitMenus);
+
 // The game draws text onto canvases, so wait for the font before starting.
 async function boot() {
   try {

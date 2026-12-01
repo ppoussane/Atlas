@@ -1,8 +1,10 @@
-import { CITY_NIGHT, DESERT_CITY, JUNGLE, SEASIDE, SKY, VALLEY, type Theme } from './art/theme';
+import { CITY_NIGHT, DESERT_CITY, DEYLAMAN, ISFAHAN, JUNGLE, RASHT, SEASIDE, SHIRAZ, SKY, TEHRAN, VALLEY, type Theme } from './art/theme';
 import type { TrackSpec } from './world/track';
 
 // Levels: a place, a theme pack, and a track. A level is just data, so adding
 // cities is a matter of adding entries here (later: from the admin panel).
+// The first level is free, and every player may unlock one more level of their choice for free
+// (see unlockLevel in progress.ts); the rest cost coins.
 
 export interface LevelDef {
   id: string;
@@ -16,7 +18,14 @@ export interface LevelDef {
   goals: [number, number, number]; // distances for 1, 2 and 3 stars
 }
 
-const track = (seed: number, hillHeight: number, bumpiness: number, rampLength: number, wavelength: number): TrackSpec => ({
+const track = (
+  seed: number,
+  hillHeight: number,
+  bumpiness: number,
+  rampLength: number,
+  wavelength: number,
+  extra: Partial<TrackSpec> = {},
+): TrackSpec => ({
   seed,
   hillHeight,
   bumpiness,
@@ -24,19 +33,76 @@ const track = (seed: number, hillHeight: number, bumpiness: number, rampLength: 
   wavelength,
   flatStart: 14,
   length: 20000,
+  ...extra,
 });
 
 export const LEVELS: LevelDef[] = [
   {
+    // The id is the first level's from before it was renamed, so saves and leaderboards stay with it.
     id: 'alps',
-    name: 'Alpine Valley',
-    place: 'Switzerland',
+    name: 'Jaddeye Shomal',
+    place: 'Iran',
     theme: VALLEY,
     price: 0,
     difficulty: 1,
-    feature: 'Rolling hills',
+    feature: 'Mountain road',
     track: track(20261128, 1, 1, 1200, 1),
     goals: [500, 1000, 2000],
+  },
+  {
+    id: 'tehran',
+    name: 'Tehran',
+    place: 'Iran',
+    theme: TEHRAN,
+    price: 1000,
+    difficulty: 1,
+    feature: 'Smooth highway',
+    track: track(1401, 0.7, 0.35, 1400, 1.25),
+    goals: [600, 1200, 2400],
+  },
+  {
+    id: 'rasht',
+    name: 'Rasht',
+    place: 'Iran',
+    theme: RASHT,
+    price: 1800,
+    difficulty: 2,
+    feature: 'Rain, then sun',
+    track: track(1402, 0.85, 0.7, 1200, 1.05),
+    goals: [500, 1000, 2000],
+  },
+  {
+    id: 'isfahan',
+    name: 'Isfahan',
+    place: 'Iran',
+    theme: ISFAHAN,
+    price: 2500,
+    difficulty: 2,
+    feature: 'Old stone bridges',
+    track: track(1403, 0.9, 0.45, 1100, 1.2, { bridges: true }),
+    goals: [500, 1000, 2000],
+  },
+  {
+    id: 'shiraz',
+    name: 'Shiraz',
+    place: 'Iran',
+    theme: SHIRAZ,
+    price: 3000,
+    difficulty: 2,
+    feature: 'Flower gardens',
+    track: track(1404, 0.95, 0.6, 1000, 1.0),
+    goals: [450, 900, 1800],
+  },
+  {
+    id: 'deylaman',
+    name: 'Deylaman',
+    place: 'Iran',
+    theme: DEYLAMAN,
+    price: 4500,
+    difficulty: 3,
+    feature: 'Climb the hills',
+    track: track(1405, 1.2, 0.9, 700, 0.8, { climb: 0.075 }),
+    goals: [350, 700, 1400],
   },
   {
     id: 'tokyo',

@@ -7,10 +7,19 @@ import { MAX_LEVEL, upgradeCost, type UpgradeId } from './game/car/upgrades';
 import { getLevel } from './game/levels';
 import { levelsFor, loadSave, writeSave, type SaveData } from './storage';
 
-export function unlockLevel(levelId: string): SaveData | null {
+/**
+ * Unlocks a level and makes it the one being played: with coins, or as the player's one free pick (`free`),
+ * which works on any locked level until it's used.
+ */
+export function unlockLevel(levelId: string, free = false): SaveData | null {
   const save = loadSave();
   const level = getLevel(levelId);
-  if (save.levels.includes(level.id) || save.bank < level.price) return null;
+  if (save.levels.includes(level.id)) return null;
+  if (free) {
+    if (save.freeLevel !== null) return null;
+    return writeSave({ levels: [...save.levels, level.id], level: level.id, freeLevel: level.id });
+  }
+  if (save.bank < level.price) return null;
   return writeSave({ bank: save.bank - level.price, levels: [...save.levels, level.id], level: level.id });
 }
 

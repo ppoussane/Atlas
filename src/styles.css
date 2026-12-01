@@ -675,7 +675,7 @@ kbd {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px) and (orientation: portrait) {
   .overlay-title {
     justify-content: center;
     padding-right: 16px;
@@ -2225,5 +2225,629 @@ kbd {
 @keyframes blink {
   50% {
     opacity: 0.35;
+  }
+}
+
+/* ------------------------------------------------- garage: brands and models */
+
+.garage-head-tabs {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.garage-head-tabs .garage-title {
+  white-space: nowrap;
+}
+
+.brand-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 2px 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.brand-tabs::-webkit-scrollbar,
+.model-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.brand-group {
+  display: grid;
+  flex: none;
+  place-items: center;
+  padding: 0 2px 0 8px;
+  color: var(--ink-soft);
+}
+
+.brand-group:first-child {
+  padding-left: 0;
+}
+
+.brand-tab {
+  position: relative;
+  flex: none;
+  padding: 8px 15px;
+  border: none;
+  border-radius: 999px;
+  font: 600 16px/1 var(--font);
+  white-space: nowrap;
+  color: var(--ink);
+  background: rgba(30, 60, 100, 0.07);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.brand-tab.on {
+  color: #fff;
+  background: var(--brand);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22);
+}
+
+.brand-tab:focus-visible,
+.model-chip:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.brand-owned {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2fb145;
+  box-shadow: 0 0 0 2px #f6f8fb;
+}
+
+.brand-tab.on .brand-owned {
+  display: none;
+}
+
+.model-strip {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 10px 18px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.model-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  font: 600 15px/1.1 var(--font);
+  white-space: nowrap;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(10, 30, 60, 0.1);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.model-chip.on {
+  border-color: var(--primary);
+}
+
+.model-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  color: #8a5a00;
+}
+
+.model-tag.tag-use {
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fff;
+  background: #2fb145;
+}
+
+.car-name {
+  text-align: center;
+}
+
+.car-brand {
+  font-weight: 700;
+}
+
+.car-title {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.showroom {
+  overflow: hidden;
+}
+
+.showroom-action {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.showroom-action .btn-drive {
+  padding: 11px 26px;
+}
+
+.btn-drive-other {
+  font-size: 15px;
+}
+
+.showroom .need {
+  text-align: center;
+}
+
+/* Upgrades share the height of their column, so all five always show. */
+.upgrades {
+  overflow: hidden;
+}
+
+.upgrade {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 74px;
+}
+
+@media (max-width: 1100px) {
+  .garage-head-tabs .garage-title {
+    display: none;
+  }
+  .garage-head-tabs {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+
+/* --------------------------------------------- short screens (phones held sideways) */
+
+@media (max-height: 560px) {
+  .garage-head-tabs {
+    gap: 8px;
+  }
+  .brand-tab {
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+  .model-strip {
+    gap: 6px;
+    padding: 6px 12px 0;
+  }
+  .model-chip {
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 13px;
+  }
+  .model-tag {
+    font-size: 12px;
+  }
+  .model-tag.tag-use {
+    width: 17px;
+    height: 17px;
+  }
+  .garage-body {
+    padding: 6px 12px 10px;
+  }
+  .showroom-action .btn-drive {
+    padding: 8px 20px;
+    font-size: 16px;
+  }
+  .btn-drive-other {
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+  .showroom .need {
+    font-size: 11px;
+  }
+}
+
+@media (max-height: 430px) {
+  .overlay-garage {
+    padding: calc(6px + var(--st)) calc(8px + var(--sr)) calc(6px + var(--sb)) calc(8px + var(--sl));
+  }
+  .garage {
+    border-radius: 16px;
+  }
+  .btn-back {
+    padding: 4px 6px;
+  }
+  .back-label {
+    display: none;
+  }
+  .brand-tabs {
+    padding: 2px 2px 4px;
+  }
+  .brand-tab {
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+  .wallet {
+    font-size: 15px;
+  }
+  .wallet svg {
+    width: 20px;
+    height: 20px;
+  }
+  .garage-body {
+    gap: 10px;
+    padding: 5px 10px 8px;
+  }
+  .showroom {
+    gap: 4px;
+  }
+  .stage {
+    min-height: 64px;
+    border-radius: 14px;
+  }
+  .stage-nav {
+    width: 30px;
+    height: 30px;
+  }
+  .stage-nav.prev {
+    left: 6px;
+  }
+  .stage-nav.next {
+    right: 6px;
+  }
+  .car-name {
+    font-size: 16px;
+  }
+  .car-class {
+    font-size: 11px;
+  }
+  .stats {
+    gap: 2px 8px;
+    font-size: 11px;
+  }
+  .stat-bar {
+    height: 6px;
+  }
+  .showroom-action {
+    gap: 8px;
+  }
+  .showroom-action .btn {
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+  .showroom-action .btn-drive {
+    padding: 6px 18px;
+    font-size: 15px;
+  }
+  .upgrades {
+    gap: 4px;
+  }
+  .upgrades h3 {
+    font-size: 13px;
+  }
+  .upgrade {
+    gap: 8px;
+    padding: 3px 8px;
+    border-radius: 12px;
+  }
+  .upgrade-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+  .upgrade-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+  .upgrade-name {
+    font-size: 13px;
+  }
+  .pips {
+    margin-top: 2px;
+  }
+  .pip {
+    width: 9px;
+    height: 4px;
+  }
+  .btn-upgrade {
+    min-width: 70px;
+    padding: 4px 8px;
+    font-size: 13px;
+    box-shadow: 0 3px 0 #1f8a33;
+  }
+}
+
+/* ------------------------------------------------- levels: free pick, buttons */
+
+.free-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #1f8a33;
+}
+
+.tag-free {
+  color: #fff;
+  background: linear-gradient(180deg, #a77bff, #7a4fe8);
+}
+
+.level-buy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.btn-free {
+  color: #fff;
+  background: linear-gradient(180deg, #5fd36f, #2fb145);
+  box-shadow: 0 4px 0 #1f8a33;
+}
+
+.btn-free:active {
+  box-shadow: 0 1px 0 #1f8a33;
+}
+
+/* Cards keep their size; the grid scrolls when there are more than fit. */
+.level-grid {
+  grid-auto-rows: max-content;
+}
+
+.level-card {
+  flex: none;
+}
+
+/* ------------------------------------------------- game over: two columns when short */
+
+.result-main,
+.result-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ------------------------------------------------- short screens: menus fit without scrolling */
+
+@media (max-height: 560px) {
+  /* Levels become one row of cards you swipe through. */
+  .level-grid {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-template-rows: minmax(0, 1fr);
+    grid-auto-columns: clamp(170px, 27vw, 250px);
+    grid-auto-rows: auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    gap: 10px;
+    padding: 8px 12px;
+  }
+  .level-card {
+    min-height: 0;
+    scroll-snap-align: center;
+  }
+  .level-thumb {
+    flex: 1 1 auto;
+    min-height: 60px;
+    aspect-ratio: auto;
+  }
+  .level-body {
+    flex: none;
+  }
+  .level-buy .btn-small {
+    padding: 5px 9px;
+    font-size: 13px;
+  }
+  .free-banner {
+    font-size: 15px;
+  }
+
+  .card-result {
+    flex-direction: row;
+    align-items: center;
+    gap: 20px;
+    width: min(740px, 96vw);
+  }
+  .card-result > .result-main,
+  .card-result > .result-side {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 8px;
+  }
+}
+
+@media (max-height: 460px) {
+  .overlay {
+    padding: calc(8px + var(--st)) calc(10px + var(--sr)) calc(8px + var(--sb)) calc(10px + var(--sl));
+  }
+  .title-card,
+  .card {
+    gap: 7px;
+    padding: 12px 18px;
+    max-height: 100%;
+  }
+  .title-card {
+    width: min(380px, 48vw);
+  }
+  .logo {
+    flex-direction: row;
+    gap: 10px;
+    align-items: baseline;
+  }
+  .logo-a,
+  .logo-b {
+    font-size: 30px;
+    text-shadow: 0 3px 0 var(--primary-dark);
+  }
+  .logo-b {
+    text-shadow: 0 3px 0 var(--blue-dark);
+  }
+  .tagline {
+    font-size: 14px;
+  }
+  .stat {
+    padding: 5px 10px;
+    border-radius: 12px;
+  }
+  .stat-label {
+    font-size: 12px;
+  }
+  .stat-value {
+    font-size: 17px;
+  }
+  .chip-row .car-chip {
+    padding: 3px 9px;
+    font-size: 12px;
+  }
+  .btn {
+    padding: 8px 12px;
+    font-size: 15px;
+    border-radius: 13px;
+  }
+  .btn-big {
+    padding: 9px 14px;
+    font-size: 17px;
+  }
+  .hint {
+    display: none !important;
+  }
+  .card h2 {
+    font-size: 21px;
+  }
+  .card-result {
+    gap: 14px;
+  }
+  .result-distance {
+    font-size: 40px;
+  }
+  .reason {
+    padding: 4px 12px;
+    font-size: 17px;
+  }
+  .reason svg {
+    width: 22px;
+    height: 22px;
+  }
+  .ribbon {
+    padding: 2px 12px;
+    font-size: 14px;
+  }
+  .tally {
+    padding: 2px 12px;
+  }
+  .tally-row {
+    padding: 4px 0;
+    font-size: 14px;
+  }
+  .teaser {
+    display: none;
+  }
+  .level-name {
+    font-size: 15px;
+  }
+  .level-place {
+    font-size: 11px;
+  }
+  .level-body {
+    padding: 5px 9px 7px;
+  }
+  .level-progress {
+    font-size: 11px;
+  }
+  .level-diff,
+  .level-thumb .stage-tag {
+    top: 5px;
+    padding: 1px 7px;
+    font-size: 11px;
+  }
+  .level-thumb .stage-tag {
+    left: 6px;
+  }
+  .levels .garage-foot {
+    padding: 5px 10px 7px;
+  }
+  .levels .btn-drive {
+    padding: 7px 16px;
+    font-size: 15px;
+  }
+}
+
+/* The sign-in form goes side by side on short screens, so the button stays in view. */
+@media (max-height: 460px) {
+  .card-account:has(.account-form) {
+    width: min(640px, 94vw);
+  }
+  .account-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px 14px;
+    align-items: end;
+  }
+  .account-form > * {
+    grid-column: 1 / -1;
+  }
+  .account-form > .field {
+    grid-column: auto;
+  }
+  .account-form h2 {
+    font-size: 20px;
+  }
+  .account-form > .sub {
+    font-size: 12px;
+  }
+  .segmented button {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  .field {
+    font-size: 12px;
+  }
+  .card-head {
+    margin: -8px -10px -6px;
+  }
+  .card h2.account-name {
+    font-size: 22px;
+  }
+  .card-account .sub {
+    font-size: 12px;
+  }
+}
+
+/* Very small screens: the menus are laid out for at least 360 px of height, so on anything shorter they zoom out
+   to fit (--ui-zoom is set in main.tsx from the window size). */
+.title-card,
+.card,
+.garage,
+.title-corner {
+  zoom: var(--ui-zoom, 1);
+}
+
+/* Tablets and other tall touch screens: two rows of level cards to swipe through, so nothing scrolls up and down. */
+@media (hover: none) and (pointer: coarse) and (min-height: 561px) {
+  .level-grid {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-auto-columns: clamp(200px, 30vw, 300px);
+    grid-auto-rows: auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+  }
+  .level-card {
+    min-height: 0;
+    scroll-snap-align: start;
+  }
+  .level-thumb {
+    flex: 1 1 auto;
+    min-height: 60px;
+    aspect-ratio: auto;
   }
 }
