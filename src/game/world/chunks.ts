@@ -6,7 +6,7 @@ import { IRAN_FIXED_PROPS } from '../art/propsIran';
 import { ORIGINS } from '../art/textures';
 import type { Theme } from '../art/theme';
 import { hashSeed, mulberry32 } from './rng';
-import { deck, type Bridge, type CoinSpot, type PickupSpot, type Track } from './track';
+import { BUMP_HALF, deck, type Bridge, type CoinSpot, type DirtPatch, type PickupSpot, type Track } from './track';
 
 // Streams the track in 16 m chunks: each chunk owns its physics ground, its
 // drawn hill, and the props and pickups standing on it. Chunks are built just
@@ -153,12 +153,17 @@ export class ChunkManager {
     const x1 = x0 + CHUNK_M;
     const objects: Phaser.GameObjects.GameObject[] = [];
 
-    // Physics ground. Ghost vertices let wheels roll across chunk seams smoothly.
-    const verts: Vec2[] = [];
-    for (let x = x0; x <= x1 + 1e-6; x += PHYS_STEP) verts.push(new Vec2(x, this.track.groundY(x)));
-    const shape = new Chain(verts, false);
-    shape.setPrevVertex(new Vec2(x0 - PHYS_STEP, this.track.groundY(x0 - PHYS_STEP)));
-    shape.setNextVertex(new Vec2(x1 + PHYS_STEP, this.track.groundY(x1 + PHYS_STEP)));
+    // Physics ground. Ghost vertices (the neighbours' vertices next to the seams) let wheels roll across smoothly.
+    const xs = this.track.groundXs(x0 - PHYS_STEP, x1 + PHYS_STEP, PHYS_STEP);
+    const inside = xs.filter((x) => x >= x0 - 1e-9 && x <= x1 + 1e-9);
+    const prev = xs[xs.indexOf(inside[0]) - 1];
+    const next = xs[xs.indexOf(inside[inside.length - 1]) + 1];
+    const shape = new Chain(
+      inside.map((x) => new Vec2(x, this.track.groundY(x))),
+      false,
+    );
+    shape.setPrevVertex(new Vec2(prev, this.track.groundY(prev)));
+    shape.setNextVertex(new Vec2(next, this.track.groundY(next)));
     const body = this.world.createBody({ type: 'static' });
     body.createFixture({ shape, friction: this.theme.friction, userData: 'ground' });
 
@@ -339,6 +344,9 @@ export class ChunkManager {
       }
     }
 
+    for (const patch of track.dirtIn(a, b)) this.drawDirt(patch, a, b, x0, x1, objects);
+    for (const c of track.bumpsIn(a, b)) this.drawBump(c, a, b, objects);
+
     // A few flowers (lots in a garden city), on stalks.
     if (g.flowers) {
       const flowers = Math.floor(rand() * (g.flowerCount ?? 5));
@@ -360,6 +368,79 @@ export class ChunkManager {
     }
 
     for (const bridge of track.bridgesIn(a, b)) this.drawBridge(bridge, a, b, objects);
+  }
+
+  /**
+   * The part of a mud patch over [a, b]: a wet, lumpy layer on the road, clods on top and splashes down the road's
+   * side. Its shape comes from x alone, so a patch that crosses a chunk seam joins up; loose bits belong to the chunk
+   * [x0, x1) they're in.
+   */
+  private drawDirt(patch: DirtPatch, a: number, b: number, x0: number, x1: number, objects: Phaser.GameObjects.GameObject[]): void {
+    const track = this.track;
+    const l = Math.max(a, patch.x0);
+    const r = Math.min(b, patch.x1);
+    if (r <= l) return;
+    const rand = mulberry32(hashSeed(track.spec.seed ^ 0x51a7, Math.round(patch.x0 * 10)));
+    const ph1 = rand() * Math.PI * 2;
+    const ph2 = rand() * Math.PI * 2;
+    // Thick in the middle, thin at the ends.
+    const body = (x: number) => {
+      const t = Math.min(1, Math.min(x - patch.x0, patch.x1 - x) / 0.9);
+      return t * t * (3 - 2 * t);
+    };
+    const lump = (x: number) => 0.045 + 0.035 * (0.5 + 0.5 * Math.sin(x * 4.3 + ph1)) + 0.03 * Math.max(0, Math.sin(x * 1.7 + ph2));
+    const xs: number[] = [];
+    for (let x = l; x < r; x += 0.06) xs.push(x);
+    xs.push(r);
+    const poly = (top: (x: number) => number, bottom: (x: number) => number, color: number, alpha = 1) => {
+      const p: number[] = [];
+      for (const x of xs) p.push(x * PPM, top(x) * PPM);
+      for (let i = xs.length - 1; i >= 0; i--) p.push(xs[i] * PPM, bottom(xs[i]) * PPM);
+      const shape = this.scene.add.polygon(0, 0, p, color, alpha).setOrigin(0, 0);
+      this.layers.ground.add(shape);
+      objects.push(shape);
+    };
+    const top = (x: number) => track.bedY(x) - 0.02 - body(x) * lump(x);
+    poly(top, (x) => track.bedY(x) + 0.05 + 0.07 * body(x), 0x6b4a2b);
+    poly(top, (x) => top(x) + 0.03 * body(x), 0x93714a); // the wet shine on top
+    // Clods on top, and splashes down the side of the road.
+    const bits: [number, number, number, number, number][] = [];
+    for (let i = 0; i < (patch.x1 - patch.x0) * 1.6; i++) {
+      const x = patch.x0 + 0.2 + rand() * (patch.x1 - patch.x0 - 0.4);
+      bits.push([x, -0.02 - lump(x) * body(x) * 0.85, 0.07 + rand() * 0.06, 0.04 + rand() * 0.03, 0x4f3721]);
+    }
+    for (let i = 0; i < (patch.x1 - patch.x0) * 2.2; i++) {
+      const x = patch.x0 - 0.6 + rand() * (patch.x1 - patch.x0 + 1.2);
+      const depth = 0.1 + rand() * rand() * 0.2;
+      bits.push([x, depth, 0.05 + rand() * 0.09, 0.035 + rand() * 0.04, 0x7a5634]);
+    }
+    for (const [x, dy, w, h, color] of bits) {
+      if (x < x0 || x >= x1) continue;
+      const e = this.scene.add.ellipse(x * PPM, (track.bedY(x) + dy) * PPM, w * PPM, h * PPM, color);
+      e.setSmoothness(10);
+      this.layers.ground.add(e);
+      objects.push(e);
+    }
+  }
+
+  /** The part of a speed bump over [a, b]: yellow and black stripes painted over the hump. */
+  private drawBump(c: number, a: number, b: number, objects: Phaser.GameObjects.GameObject[]): void {
+    const track = this.track;
+    const stripes = 6;
+    const w = (2 * BUMP_HALF) / stripes;
+    for (let j = 0; j < stripes; j++) {
+      const s0 = Math.max(a, c - BUMP_HALF + j * w);
+      const s1 = Math.min(b, c - BUMP_HALF + (j + 1) * w);
+      if (s1 <= s0) continue;
+      const p: number[] = [];
+      for (let x = s0; x < s1; x += 0.04) p.push(x * PPM, (track.bedY(x) - 0.02) * PPM);
+      p.push(s1 * PPM, (track.bedY(s1) - 0.02) * PPM);
+      for (let x = s1; x > s0; x -= 0.04) p.push(x * PPM, (track.bedY(x) + 0.15) * PPM);
+      p.push(s0 * PPM, (track.bedY(s0) + 0.15) * PPM);
+      const shape = this.scene.add.polygon(0, 0, p, j % 2 === 0 ? 0xf2c12e : 0x25282e).setOrigin(0, 0);
+      this.layers.ground.add(shape);
+      objects.push(shape);
+    }
   }
 
   /**
@@ -502,6 +583,12 @@ export class ChunkManager {
         .setResolution(Math.max(1, this.texScale));
       this.layers.props.add(label);
       objects.push(label);
+    }
+
+    // A warning sign before each speed bump.
+    for (const c of track.bumpsIn(x0 + 12, x1 + 16)) {
+      const sx = c - 14;
+      if (sx >= x0 && sx < x1) this.image(this.layers.props, 'bumpsign', sx, track.groundY(sx) + 0.1, objects);
     }
 
     if (this.bestX > 20 && this.bestX >= x0 && this.bestX < x1) {

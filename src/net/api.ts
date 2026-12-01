@@ -1,6 +1,7 @@
 import { currentAccount, type Account } from './session';
 import type {
   RaceBoard,
+  RacePerks,
   RaceProgress,
   RaceRunFinish,
   RaceRunResult,
@@ -78,5 +79,6 @@ export const api = {
     call<RaceSaveResponse>('PUT', '/race/save', { progress, revision }, { keepalive }),
   startRun: (start: RaceRunStart): Promise<RaceRunStarted> => call<RaceRunStarted>('POST', '/race/runs', start, { timeoutMs: 5000 }),
   finishRun: (runId: number, finish: RaceRunFinish): Promise<RaceRunResult> => call<RaceRunResult>('POST', `/race/runs/${runId}/finish`, finish),
+  perks: (): Promise<RacePerks> => call<RacePerks>('GET', '/race/perks', undefined, { timeoutMs: 5000 }),
   leaderboard: (levelId: string): Promise<RaceBoard> => call<RaceBoard>('GET', `/race/leaderboard/${encodeURIComponent(levelId)}?limit=50`),
 };

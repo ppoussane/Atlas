@@ -1,4 +1,4 @@
-import { Noise1D, mulberry32 } from './rng';
+import { hashSeed, Noise1D, mulberry32 } from './rng';
 
 /**
  * A track is fully described by a seed plus a few numbers, so a level can be
@@ -22,7 +22,25 @@ export interface TrackSpec {
   climb?: number;
   /** Old stone bridges over river valleys every few hundred meters. */
   bridges?: boolean;
+  /** Patches of mud on the road, about one every hundred meters or so: the tyres slip on them. */
+  dirt?: boolean;
+  /** A speed bump every this many meters, just past the distance sign. */
+  speedBumps?: number;
 }
+
+/** Speed bumps: half their length and their height (meters), and how far past the distance sign they sit. */
+export const BUMP_HALF = 1.0;
+export const BUMP_HEIGHT = 0.17;
+const BUMP_AFTER = 4;
+
+/** A patch of mud on the road, from x0 to x1 (meters). */
+export interface DirtPatch {
+  x0: number;
+  x1: number;
+}
+
+/** Each stretch of this many meters has at most one mud patch. */
+const DIRT_EVERY = 130;
 
 /** A stone bridge: a deck from bank to bank over a river valley, held up by arches. */
 export interface Bridge {
@@ -76,6 +94,7 @@ export class Track {
   private readonly small: Noise1D;
   private readonly long: Noise1D;
   private readonly long0: number;
+  private readonly dirtCache = new Map<number, DirtPatch | null>();
 
   constructor(readonly spec: TrackSpec) {
     const s = spec.seed;
@@ -103,16 +122,96 @@ export class Track {
     return fade * (big + mid + small + long) + climb;
   }
 
-  /** Ground height in meters at world x (positive = up): the hills, or a bridge deck. This is what you drive on. */
+  /** Ground height in meters at world x (positive = up): the hills (with any speed bump), or a bridge deck. This is what you drive on. */
   height(x: number): number {
     const b = this.bridgeAt(x);
-    return b ? deck(b, x) : this.natural(x);
+    return b ? deck(b, x) : this.natural(x) + this.bump(x);
+  }
+
+  /** How much a speed bump raises the road at x (meters), 0 away from them. */
+  bump(x: number): number {
+    const every = this.spec.speedBumps;
+    if (!every) return 0;
+    const c = this.bumpCentre(Math.round((x - BUMP_AFTER) / every));
+    if (c === null) return 0;
+    const d = Math.abs(x - c) / BUMP_HALF;
+    return d >= 1 ? 0 : BUMP_HEIGHT * Math.cos((d * Math.PI) / 2) ** 2;
+  }
+
+  /** The middle of the k-th speed bump (just past the k-th distance sign it's spaced by), or null if there is none. */
+  private bumpCentre(k: number): number | null {
+    const every = this.spec.speedBumps;
+    if (!every || k < 1) return null;
+    const c = k * every + BUMP_AFTER;
+    return this.bridgeAt(c) ? null : c;
+  }
+
+  /** Middles of the speed bumps that reach into [x0, x1]. */
+  bumpsIn(x0: number, x1: number): number[] {
+    const every = this.spec.speedBumps;
+    if (!every) return [];
+    const out: number[] = [];
+    for (let k = Math.ceil((x0 - BUMP_AFTER - BUMP_HALF) / every); k * every + BUMP_AFTER - BUMP_HALF <= x1; k++) {
+      const c = this.bumpCentre(k);
+      if (c !== null) out.push(c);
+    }
+    return out;
+  }
+
+  /**
+   * Where the physics ground gets its vertices in [x0, x1]: every `step` meters, and four times closer over speed
+   * bumps so they come out round. All on one fixed grid, so neighbouring chunks agree at their seams.
+   */
+  groundXs(x0: number, x1: number, step: number): number[] {
+    const fine = step / 4;
+    const bumps = this.bumpsIn(x0 - step, x1 + step);
+    const out: number[] = [];
+    for (let i = Math.ceil(x0 / fine - 1e-9); i * fine <= x1 + 1e-9; i++) {
+      const x = i * fine;
+      if (i % 4 === 0 || bumps.some((c) => Math.abs(x - c) <= BUMP_HALF + fine)) out.push(x);
+    }
+    return out;
+  }
+
+  /** The mud patch in the stretch [i, i + 1) x DIRT_EVERY, if there is one. */
+  private dirtPatch(i: number): DirtPatch | null {
+    if (!this.spec.dirt || i < 1) return null;
+    const cached = this.dirtCache.get(i);
+    if (cached !== undefined) return cached;
+    const rand = mulberry32(hashSeed(this.spec.seed ^ 0x6d0d, i));
+    let patch: DirtPatch | null = null;
+    if (rand() < 0.75) {
+      const x0 = i * DIRT_EVERY + 8 + rand() * (DIRT_EVERY - 36);
+      const x1 = x0 + 4 + rand() * 9;
+      // Never on a speed bump or a bridge, and not on the first stretch of road.
+      if (x0 > this.spec.flatStart + 40 && this.bumpsIn(x0 - 10, x1 + 10).length === 0 && this.bridgesIn(x0 - 5, x1 + 5).length === 0) {
+        patch = { x0, x1 };
+      }
+    }
+    this.dirtCache.set(i, patch);
+    return patch;
+  }
+
+  /** Mud patches that overlap [x0, x1]. */
+  dirtIn(x0: number, x1: number): DirtPatch[] {
+    const out: DirtPatch[] = [];
+    for (let i = Math.floor(x0 / DIRT_EVERY); i <= Math.floor(x1 / DIRT_EVERY); i++) {
+      const p = this.dirtPatch(i);
+      if (p && p.x1 >= x0 && p.x0 <= x1) out.push(p);
+    }
+    return out;
+  }
+
+  /** Whether the road at x is muddy. */
+  dirtAt(x: number): boolean {
+    const p = this.dirtPatch(Math.floor(x / DIRT_EVERY));
+    return p !== null && x >= p.x0 && x <= p.x1;
   }
 
   /** The ground as drawn: under a bridge, the valley with a river channel cut into it (meters, up). */
   bed(x: number): number {
     const b = this.bridgeAt(x);
-    if (!b) return this.natural(x);
+    if (!b) return this.natural(x) + this.bump(x);
     const t = (x - b.x0) / (b.x1 - b.x0);
     return Math.min(this.natural(x), deck(b, x) - 0.6 * Math.sin(Math.PI * t)) - b.depth * Math.pow(Math.sin(Math.PI * t), 3);
   }

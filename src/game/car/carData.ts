@@ -35,6 +35,12 @@ export interface CarClass {
   fuelIdle: number; // per second just running
   health: number;
   bodyHitScale: number; // multiplier on damage from body (not roof) hits
+  /** Forward gear ratios, 1st first (default: the cars' five speeds). */
+  gears?: number[];
+  /** Seconds with the clutch open on each shift (default 0.22; a race bike's quickshifter is much quicker). */
+  shiftTime?: number;
+  /** Grip on mud compared with clean road (default 0.55; knobbly tyres do better, road tyres worse). */
+  mudGrip?: number;
 }
 
 /** Path segments in meters: move, line, quadratic curve. */

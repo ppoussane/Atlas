@@ -43,7 +43,8 @@ export function onProgressReload(fn: () => void): () => void {
   return () => reloadListeners.delete(fn);
 }
 
-function reloaded(): void {
+/** Tells the menus that the progress on this device changed from outside them. */
+export function reloaded(): void {
   for (const l of [...reloadListeners]) l();
 }
 

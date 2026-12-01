@@ -9,6 +9,10 @@ export const telemetry = {
   tachMax: 8,
   speedMax: 120,
   speedKmh: 0,
+  /** Which instruments: the car's dials and shifter, or a motorcycle's screen (trail LCD or race TFT). */
+  cluster: 'car' as 'car' | 'trail' | 'race',
+  /** Forward gears in the gearbox. */
+  gears: 5,
   gear: 'N',
   shifting: false,
 };

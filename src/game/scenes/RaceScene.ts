@@ -25,6 +25,8 @@ const HUD_INTERVAL = 1 / 12;
 const LIGHT_TIMES = [0.45, 1.1, 1.75];
 const GREEN_TIME = 2.4;
 const GATE_X = 6;
+/** Grip on mud compared with clean road, for vehicles that don't say (CarClass.mudGrip). */
+const MUD_GRIP = 0.55;
 
 function freshRun(cls: CarClass) {
   return {
@@ -72,6 +74,7 @@ export class RaceScene extends Phaser.Scene {
   private fxFront!: Phaser.GameObjects.Layer;
   private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
   private smoke!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private mud!: Phaser.GameObjects.Particles.ParticleEmitter;
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
   private twinkles!: Phaser.GameObjects.Particles.ParticleEmitter;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -176,8 +179,8 @@ export class RaceScene extends Phaser.Scene {
     this.world.on('begin-contact', (c) => this.onContact(c, 1));
     this.world.on('end-contact', (c) => this.onContact(c, -1));
     this.world.on('post-solve', (c, imp) => this.onImpact(c, imp));
-    // Wet roads: the tyres' grip follows the weather.
-    if (this.theme.weather) this.world.on('pre-solve', (c) => this.wetGrip(c));
+    // Wet roads and mud: the tyres grip less.
+    if (this.theme.weather || this.level.track.dirt) this.world.on('pre-solve', (c) => this.roadGrip(c));
 
     this.track = new Track(this.level.track);
     const best = this.levelBest;
@@ -214,6 +217,8 @@ export class RaceScene extends Phaser.Scene {
     telemetry.redline = this.cls.redline;
     telemetry.tachMax = this.cls.redline > 8000 ? 16 : 8;
     telemetry.speedMax = this.cls.topSpeed * 3.6 > 112 ? 160 : 120;
+    telemetry.cluster = this.body.kind === 'bike' ? this.body.bike.type : 'car';
+    telemetry.gears = this.car.gearbox.count;
 
     this.makeEmitters();
 
@@ -262,6 +267,8 @@ export class RaceScene extends Phaser.Scene {
           this.updateCamera(0, true);
         },
         bridges: () => this.track.bridges.slice(0, 5).map((b) => [Math.round(b.x0), Math.round(b.x1)]),
+        bumps: () => this.track.bumpsIn(0, 3000),
+        dirt: () => this.track.dirtIn(0, 3000).map((d) => [+d.x0.toFixed(1), +d.x1.toFixed(1)]),
         weather: (sky: 'sunny' | 'cloudy' | 'rain' | 'storm') => {
           this.weather?.debugSet(sky);
           if (this.weather) this.backdrop.setOvercast(this.weather.cloud);
@@ -431,10 +438,15 @@ export class RaceScene extends Phaser.Scene {
     this.car.contacts[part] = Math.max(0, this.car.contacts[part] + delta);
   }
 
-  private wetGrip(c: Contact): void {
+  /** A tyre's grip on the road: less while it's wet, and less again on mud (knobbly tyres cope best). */
+  private roadGrip(c: Contact): void {
     const part = this.carGround(c);
-    if ((part !== 'rear' && part !== 'front') || !this.weather) return;
-    c.setFriction(Math.sqrt(c.getFixtureA().getFriction() * c.getFixtureB().getFriction()) * this.weather.grip);
+    if ((part !== 'rear' && part !== 'front') || !this.car) return;
+    const wheel = part === 'rear' ? this.car.wheelRear : this.car.wheelFront;
+    let grip = this.weather ? this.weather.grip : 1;
+    if (this.track.dirtAt(wheel.getPosition().x)) grip *= this.cls.mudGrip ?? MUD_GRIP;
+    // Set every step: a contact keeps its friction until it's set again.
+    c.setFriction(Math.sqrt(c.getFixtureA().getFriction() * c.getFixtureB().getFriction()) * grip);
   }
 
   private onImpact(c: Contact, imp: ContactImpulse): void {
@@ -709,6 +721,16 @@ export class RaceScene extends Phaser.Scene {
       alpha: { start: 0.55, end: 0 },
       gravityY: 160,
     });
+    // Mud thrown up by the tyres: heavier than dust, it falls back quickly.
+    this.mud = this.add.particles(0, 0, 'mud', {
+      emitting: false,
+      lifespan: { min: 300, max: 700 },
+      speedX: { min: -230, max: -40 },
+      speedY: { min: -230, max: -70 },
+      scale: { start: 0.2, end: 0.45 },
+      alpha: { start: 0.95, end: 0 },
+      gravityY: 560,
+    });
     this.smoke = this.add.particles(0, 0, 'smoke', {
       emitting: false,
       lifespan: { min: 600, max: 1000 },
@@ -733,7 +755,7 @@ export class RaceScene extends Phaser.Scene {
       rotate: { min: 0, max: 360 },
       scale: { start: 0.45, end: 0 },
     });
-    this.fxBack.add([this.dust, this.smoke]);
+    this.fxBack.add([this.dust, this.mud, this.smoke]);
     this.fxFront.add([this.sparks, this.twinkles]);
   }
 
@@ -756,7 +778,8 @@ export class RaceScene extends Phaser.Scene {
         const n = Math.floor(this.fxAcc[tag]);
         this.fxAcc[tag] -= n;
         const p = w.getPosition();
-        this.dust.emitParticleAt(p.x * PPM, (p.y + r * 0.85) * PPM, n);
+        if (this.track.dirtAt(p.x)) this.mud.emitParticleAt(p.x * PPM, (p.y + r * 0.85) * PPM, n + 1);
+        else this.dust.emitParticleAt(p.x * PPM, (p.y + r * 0.85) * PPM, n);
       }
     }
     if (this.mode !== 'over' || this.run.result?.reason !== 'fuel') {

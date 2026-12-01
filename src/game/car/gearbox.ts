@@ -8,6 +8,8 @@ export interface GearboxSpec {
   redline: number; // rpm
   topSpeed: number; // m/s at the redline in top gear
   wheelRadius: number; // m
+  /** Seconds with the clutch open on each shift (default SHIFT_TIME). */
+  shiftTime?: number;
 }
 
 export interface GearboxInput {
@@ -21,6 +23,8 @@ export interface GearboxInput {
 }
 
 export const GEAR_RATIOS = [3.3, 2.15, 1.55, 1.18, 0.95];
+/** Motorcycles: six closer gears, with the same 1st, 2nd and top gear as the cars (same launch and top speed). */
+export const BIKE_GEAR_RATIOS = [3.3, 2.15, 1.65, 1.33, 1.1, 0.95];
 const SHIFT_TIME = 0.22; // seconds with the clutch open
 const SHIFT_COOLDOWN = 0.5; // seconds before the next shift
 
@@ -92,10 +96,12 @@ export class Gearbox {
       if (s.stopped && s.throttle < 0.05) this.gear = 1;
       // Shift points move with the throttle: gentle driving shifts early, flat out shifts late.
       // Climbing holds lower gears longer. No shifting in the air.
+      // Engines that rev past 7000 (motorcycles) shift at the same share of their range as the cars.
       if (!s.airborne && this.cooldown === 0 && this.shiftTimer === 0) {
+        const k = Math.max(1, redline / 7000);
         const wheelRpm = this.rpmFor(s.wheelOmega);
-        const up = Math.min(redline - 150, lerp(3300, redline - 250, s.throttle) + (s.uphill ? 450 : 0));
-        const down = lerp(1300, 2600, s.throttle) + (s.uphill ? 600 : 0);
+        const up = Math.min(redline - 150, lerp(3300 * k, redline - 250, s.throttle) + (s.uphill ? 450 * k : 0));
+        const down = (lerp(1300, 2600, s.throttle) + (s.uphill ? 600 : 0)) * k;
         if (wheelRpm > up && this.gear < this.count) this.shift(1);
         else if (wheelRpm < down && this.gear > 1) this.shift(-1);
       }
@@ -115,7 +121,7 @@ export class Gearbox {
 
   private shift(dir: 1 | -1): void {
     this.gear += dir;
-    this.shiftTimer = SHIFT_TIME;
+    this.shiftTimer = this.spec.shiftTime ?? SHIFT_TIME;
     this.cooldown = SHIFT_COOLDOWN;
     this.onShift?.(dir, this.gear);
   }

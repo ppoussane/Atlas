@@ -7,6 +7,7 @@
 // POST /api/race/runs            RaceRunStart    -> RaceRunStarted
 // POST /api/race/runs/:id/finish RaceRunFinish   -> RaceRunResult      (422 implausible_run)
 // GET  /api/race/leaderboard/:levelId?limit=50   -> RaceBoard
+// GET  /api/race/perks                          -> RacePerks
 //
 // Signed-in requests send `Authorization: Bearer <token>`. Errors are JSON { error, message }.
 
@@ -92,4 +93,10 @@ export interface RaceBoard {
   rows: RaceBoardRow[];
   /** The signed-in player's row, also when it is below the listed rows; null before their first counted run. */
   me: RaceBoardRow | null;
+}
+
+/** Extras while the games are being tested: an admin signed in to the admin panel (its cookie) gets plenty of coins. */
+export interface RacePerks {
+  /** Coins the wallet is topped up to when the game starts; 0 for everyone else. */
+  testCoins: number;
 }

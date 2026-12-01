@@ -1520,6 +1520,187 @@ kbd {
   transform: scale(1.15);
 }
 
+/* A motorcycle's screen: an LCD on the trail bikes, a colour TFT on the race bikes. */
+.bike-dash {
+  display: block;
+  width: clamp(230px, 31vw, 360px);
+  height: auto;
+}
+
+.bike-dash .housing {
+  fill: #101216;
+  stroke: #9aa1ab;
+  stroke-width: 3;
+}
+
+.bike-dash.trail .housing {
+  stroke: #3a3f47;
+}
+
+.bike-dash .seg {
+  opacity: 0.12;
+}
+
+.bike-dash .seg.on {
+  opacity: 1;
+}
+
+.bike-dash.race .seg-low {
+  fill: #6fd8ff;
+}
+
+.bike-dash.race .seg-amber {
+  fill: #ffb02e;
+}
+
+.bike-dash.race .seg-red {
+  fill: #ff3b30;
+}
+
+.bike-dash.trail .seg {
+  fill: #1c281e;
+  opacity: 0.1;
+}
+
+.bike-dash.trail .seg.on {
+  opacity: 1;
+}
+
+.bike-dash.trail .seg-red {
+  fill: #6e1d14;
+}
+
+.bike-dash .red-mark {
+  fill: none;
+  stroke: #8a2418;
+  stroke-width: 2.5;
+}
+
+.bike-dash .rev-num {
+  font: 600 12px Fredoka, sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: #8ea3b8;
+}
+
+.bike-dash .dash-label {
+  font: 600 10px Fredoka, sans-serif;
+  letter-spacing: 1px;
+  fill: #7e91a6;
+}
+
+.bike-dash .dash-label.unit {
+  text-anchor: end;
+}
+
+.bike-dash .seq {
+  font: 700 15px Fredoka, sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: #46515e;
+}
+
+.bike-dash .seq.on {
+  fill: #ffb02e;
+}
+
+.bike-dash .seq-n.on {
+  fill: #5fe07a;
+}
+
+.bike-dash .gear {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.08s;
+}
+
+.bike-dash .gear.shifting {
+  transform: scale(1.08);
+}
+
+.bike-dash .gear-box {
+  fill: #0b0e13;
+  stroke: #ffb02e;
+  stroke-width: 2.5;
+}
+
+.bike-dash .gear-digit {
+  font: 700 60px Fredoka, sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: #ffb02e;
+}
+
+.bike-dash .gear[data-gear='N'] .gear-box {
+  stroke: #5fe07a;
+}
+
+.bike-dash .gear[data-gear='N'] .gear-digit {
+  fill: #5fe07a;
+}
+
+.bike-dash .gear[data-gear='R'] .gear-box {
+  stroke: #ff5a4a;
+}
+
+.bike-dash .gear[data-gear='R'] .gear-digit {
+  fill: #ff5a4a;
+}
+
+.bike-dash .gear.flash .gear-box {
+  fill: #ff3b30;
+  stroke: #ffe1dc;
+}
+
+.bike-dash .gear.flash .gear-digit {
+  fill: #ffffff;
+}
+
+.bike-dash .speed {
+  font: 700 46px Fredoka, sans-serif;
+  text-anchor: end;
+  dominant-baseline: central;
+  fill: #f4f7fb;
+}
+
+/* The LCD: dark segments on a grey-green screen. */
+.bike-dash.trail .rev-num,
+.bike-dash.trail .dash-label {
+  fill: #3d4b3b;
+}
+
+.bike-dash.trail .seq {
+  fill: #8a9982;
+}
+
+.bike-dash.trail .seq.on,
+.bike-dash.trail .seq-n.on {
+  fill: #111a12;
+}
+
+.bike-dash.trail .gear-box,
+.bike-dash.trail .gear[data-gear='N'] .gear-box,
+.bike-dash.trail .gear[data-gear='R'] .gear-box {
+  fill: none;
+  stroke: #1c281e;
+}
+
+.bike-dash.trail .gear-digit,
+.bike-dash.trail .gear[data-gear='N'] .gear-digit,
+.bike-dash.trail .gear[data-gear='R'] .gear-digit,
+.bike-dash.trail .speed {
+  fill: #111a12;
+}
+
+.bike-dash.trail .gear.flash .gear-box {
+  fill: #1c281e;
+  stroke: #1c281e;
+}
+
+.bike-dash.trail .gear.flash .gear-digit {
+  fill: #b8c5ac;
+}
+
 /* --------------------------------------------------------- start lights */
 
 .start-lights {
@@ -1783,6 +1964,9 @@ kbd {
   .dial {
     width: clamp(84px, 12vw, 120px);
     height: clamp(84px, 12vw, 120px);
+  }
+  .bike-dash {
+    width: clamp(200px, 29vw, 290px);
   }
 }
 

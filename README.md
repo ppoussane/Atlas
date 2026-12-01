@@ -3,7 +3,7 @@
 A 2D physics driving game in the hill-climb genre, part of the Games platform in
 [JLB3Match](https://github.com/ppoussane/JLB3Match): its server hosts Road Atlas at `/race/`, next to Matchday at `/`,
 and both share player accounts. So far: eleven levels (five Iranian cities and the road to the north among them),
-eleven cars from three brands and six motorcycles from four, with upgrades, an automatic gearbox with a retro dashboard,
+eleven cars from three brands and six motorcycles from four, with upgrades, an automatic gearbox with a retro dashboard (a handlebar screen on the motorcycles),
 start lights, coins, fuel, repair toolboxes, crash damage, stunt bonuses, changing weather, accounts with cloud saves,
 and leaderboards. It installs on phones as an app, and its menus fit a phone held sideways.
 
@@ -86,7 +86,7 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
   |---|---|---|---|
   | Jaddeye Shomal, Iran | snowy mountains, green valleys | free | rolling hills |
   | Tehran, Iran | the Alborz, the Milad Tower, the Azadi Tower; sunny | 1,000 | smooth highway |
-  | Rasht, Iran | the municipality's clock tower, Gilan houses | 1,800 | changing weather: rain, downpours, clouds, sun |
+  | Rasht, Iran | the municipality's clock tower, Gilan houses | 1,800 | changing weather (rain, downpours, clouds, sun), mud on the road, a speed bump every 500 m |
   | Isfahan, Iran | the Si-o-se-pol, the Imam Mosque's dome; sunny | 2,500 | the road crosses old stone bridges |
   | Shiraz, Iran | Persepolis, cypress gardens | 3,000 | flowers everywhere, cypresses and orange trees |
   | Deylaman, Iran | green hills above a sea of clouds | 4,500 | the road keeps climbing, steep hills |
@@ -100,11 +100,21 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
 - **Weather** (Rasht): spells of light rain, downpours with thunder, clouds and sun follow each other, the same for every
   run (they come from the level's seed and count from the green light). Rain falls over the scene, grey clouds roll in,
   and a wet road has up to 24% less grip, drying slowly once the rain stops.
-- **Automatic 5-speed gearbox**: engine rpm comes from wheel speed and gear; it shifts up and down based on rpm,
-  throttle, climbing and being in the air, with a short power cut while the clutch is open. Each shift has a
-  clunk sound, and the engine's tone and a gearbox whine change with the gear.
-- **Retro dashboard**: analog tachometer (with each car's redline), speedometer with an odometer readout, and an
+- **Mud and speed bumps** (Rasht): patches of mud a few meters long, about one every 130 m, throw mud from the tyres
+  and grip less (45% less; knobbly trail-bike tyres only 15%, a race bike's road tyres 55%). A speed bump sits just past
+  every 500 m sign, painted yellow and black, with a warning sign before it.
+- **Automatic gearbox**: engine rpm comes from wheel speed and gear; it shifts up and down based on rpm,
+  throttle, climbing and being in the air, with a short power cut while the clutch is open. Cars have 5 speeds;
+  motorcycles have a sequential 6-speed with quicker shifts (the race bikes' quickshifter quickest) and shift at the
+  same share of their higher rev range. Each shift has a clunk sound, and the engine's tone and a gearbox whine change
+  with the gear.
+- **Retro dashboard** (cars): analog tachometer (with each car's redline), speedometer with an odometer readout, and an
   H-pattern shifter showing the current gear (N, R, 1-5).
+- **Handlebar screen** (motorcycles): an LCD on the trail bikes, a colour TFT on the race bikes. A rev bar (rising
+  towards the redline on the race bikes), the gear in a big box and in the sequential order 1 N 2 3 4 5 6, the speed,
+  and a shift light: the gear flashes just before the next upshift.
+- **Testing coins**: while the games are admin-only, an admin signed in to the admin panel finds their wallet topped up
+  to 10,000,000 coins when the game starts (`GET /api/race/perks`), to try every vehicle, upgrade and level.
 - **Start lights**: three lights turn red one by one, then all three go green and the car can go. You can rev
   the engine while you wait.
 - **Repair toolboxes** (blue) on the track restore the car to full health, like fuel cans refill the tank.
@@ -139,7 +149,7 @@ src/
   progress.ts            garage and level actions: buy/select car, buy upgrade, unlock/select level
   net/                   accounts: types.ts (the API, shared with the server), progress.ts (cleaning and merging
                          saves, shared with the server), session.ts (sign-in shared with Matchday), sync.ts (cloud
-                         saves), runs.ts (leaderboard runs), api.ts
+                         saves), runs.ts (leaderboard runs), perks.ts (an admin's testing coins), api.ts
   telemetry.ts           live rpm, speed and gear for the dashboard
   App.tsx, ui/           menus, HUD, pedals, garage, level select, dashboard, start lights, account, leaderboard
   game/
@@ -171,11 +181,12 @@ src/
 - **How each vehicle drives and what it costs:** the `cls` block of each model in `src/game/car/models/`
   (price, torque, top speed, grip, suspension, air control, fuel, health).
 - **Upgrade prices and effects:** `upgradeCost` and `applyUpgrades` in `src/game/car/upgrades.ts`.
-- **Gears:** `GEAR_RATIOS`, shift points and clutch time in `src/game/car/gearbox.ts`; each car's `idleRpm` and
-  `redline` in `carData.ts`.
+- **Gears:** `GEAR_RATIOS`, `BIKE_GEAR_RATIOS`, shift points and clutch time in `src/game/car/gearbox.ts`; each
+  vehicle's `idleRpm`, `redline`, `gears` and `shiftTime` in its `cls` block.
 - **Fuel can and toolbox spacing:** the end of `layout()` in `src/game/world/track.ts`.
-- **Levels:** `LEVELS` in `src/game/levels.ts` (track seed, hill height, bumpiness, hill length, climb, bridges, price,
-  goals).
+- **Levels:** `LEVELS` in `src/game/levels.ts` (track seed, hill height, bumpiness, hill length, climb, bridges, mud,
+  speed bumps, price, goals). Mud and bump sizes: `DIRT_EVERY`, `BUMP_HALF` and `BUMP_HEIGHT` in `track.ts`; mud grip:
+  `MUD_GRIP` in `RaceScene.ts` and each vehicle's `mudGrip`.
 - **The look and feel of a place:** the themes in `src/game/art/theme.ts` (colours, layers, landmarks, props, gravity,
   grip, weather odds and wet grip).
 

@@ -67,8 +67,8 @@ export const LEVELS: LevelDef[] = [
     theme: RASHT,
     price: 1800,
     difficulty: 2,
-    feature: 'Rain, then sun',
-    track: track(1402, 0.85, 0.7, 1200, 1.05),
+    feature: 'Rain, mud and speed bumps',
+    track: track(1402, 0.85, 0.7, 1200, 1.05, { dirt: true, speedBumps: 500 }),
     goals: [500, 1000, 2000],
   },
   {

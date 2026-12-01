@@ -1,4 +1,5 @@
 import type { BikeBodyDef, BikeStyle, CarClass, CarModel, RiderStyle } from '../carData';
+import { BIKE_GEAR_RATIOS } from '../gearbox';
 
 // Motorcycles: trail bikes (Kawasaki, Honda) and race bikes in the style of the MotoGP grid (Kawasaki, Honda,
 // Ducati, Yamaha). Each kind shares one frame geometry; the models differ in physics and colours. Trail riders
@@ -83,6 +84,9 @@ const TRAIL_CLASS: Omit<CarClass, 'id' | 'name'> = {
   fuelIdle: 0.25,
   health: 60,
   bodyHitScale: 0.8,
+  gears: BIKE_GEAR_RATIOS,
+  shiftTime: 0.14,
+  mudGrip: 0.85,
 };
 
 /** Physics shared by the race bikes: very fast, stiff, road tyres (less grip on dirt), and fragile. */
@@ -111,6 +115,9 @@ const RACE_CLASS: Omit<CarClass, 'id' | 'name'> = {
   fuelIdle: 0.3,
   health: 55,
   bodyHitScale: 1.1,
+  gears: BIKE_GEAR_RATIOS,
+  shiftTime: 0.07, // quickshifter
+  mudGrip: 0.45, // road tyres
 };
 
 const trailRider = (suit: string, suit2: string, stripe: string, helmet: string, helmet2: string): RiderStyle => ({

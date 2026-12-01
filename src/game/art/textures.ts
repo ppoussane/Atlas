@@ -351,6 +351,35 @@ function drawSign(ctx: CanvasRenderingContext2D): void {
   circle(ctx, 0.6, -1.76, 0.025, '#8b5a2b');
 }
 
+/** A warning sign before a speed bump: a red triangle with a hump on it. */
+function drawBumpSign(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#8f969f';
+  ctx.fillRect(-0.035, -1.5, 0.07, 1.55);
+  const tri = (h: number, y: number, color: string) => {
+    ctx.beginPath();
+    ctx.moveTo(0, y - h);
+    ctx.lineTo(h * 0.577, y);
+    ctx.lineTo(-h * 0.577, y);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  ctx.lineJoin = 'round';
+  tri(0.86, -1.3, '#d7261e');
+  tri(0.62, -1.38, '#ffffff');
+  // The hump.
+  ctx.beginPath();
+  ctx.moveTo(-0.24, -1.47);
+  ctx.lineTo(-0.15, -1.47);
+  ctx.quadraticCurveTo(0, -1.69, 0.15, -1.47);
+  ctx.lineTo(0.24, -1.47);
+  ctx.lineTo(0.24, -1.43);
+  ctx.lineTo(-0.24, -1.43);
+  ctx.closePath();
+  ctx.fillStyle = '#16181c';
+  ctx.fill();
+}
+
 function drawFlag(ctx: CanvasRenderingContext2D, color: string, edge: string, text: string): void {
   ctx.fillStyle = '#eceff3';
   ctx.fillRect(-0.035, -2.6, 0.07, 2.65);
@@ -509,6 +538,7 @@ export function makeWorldTextures(scene: Phaser.Scene, s: number): void {
   });
   meterTexture(scene, 'rock', 1.5, 0.8, 0.75, 0.72, s, drawRock);
   meterTexture(scene, 'sign', 1.6, 2.0, 0.8, 1.95, s, drawSign);
+  meterTexture(scene, 'bumpsign', 1.1, 2.3, 0.55, 2.22, s, drawBumpSign);
   meterTexture(scene, 'flag-best', 1.4, 2.8, 0.1, 2.74, s, (c) => drawFlag(c, '#ffcc29', '#a77a00', 'BEST'));
   meterTexture(scene, 'gate', 5.2, 3.6, 2.6, 3.42, s, drawGate);
   meterTexture(scene, 'fence', 3.4, 1.4, 1.7, 1.32, s, drawFence);

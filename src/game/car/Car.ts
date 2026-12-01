@@ -110,11 +110,12 @@ export class Car {
     this.jointFront = joint(this.wheelFront, fk ? new Vec2(fk.ux, fk.uy) : new Vec2(0, 1));
 
     this.gearbox = new Gearbox({
-      ratios: GEAR_RATIOS,
+      ratios: cls.gears ?? GEAR_RATIOS,
       idle: cls.idleRpm,
       redline: cls.redline,
       topSpeed: cls.topSpeed,
       wheelRadius: def.wheelRadius,
+      shiftTime: cls.shiftTime,
     });
 
     const tex = makeCarTextures(scene, def, texScale);
