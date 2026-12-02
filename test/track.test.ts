@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { getLevel } from '../src/game/levels';
-import { BUMP_HALF, BUMP_HEIGHT, Track, type TrackSpec } from '../src/game/world/track';
+import { getLevel, LEVELS } from '../src/game/levels';
+import { BUMP_HALF, BUMP_HEIGHT, difficultyAt, STAGES, Track, type TrackSpec } from '../src/game/world/track';
 
 const spec = (extra: Partial<TrackSpec> = {}): TrackSpec => ({
   seed: 1402,
   hillHeight: 0.85,
   bumpiness: 0.7,
-  rampLength: 1200,
   flatStart: 14,
   length: 6000,
   wavelength: 1.05,
@@ -71,5 +70,35 @@ describe('mud', () => {
     const rasht = getLevel('rasht').track;
     expect(rasht.dirt).toBe(true);
     expect(rasht.speedBumps).toBe(500);
+  });
+});
+
+describe('difficulty', () => {
+  /** The steepest 10% of the road between a and b (meters). */
+  const steep = (track: Track, a: number, b: number) => {
+    const slopes: number[] = [];
+    for (let x = a; x < b; x += 0.5) slopes.push(Math.abs(track.natural(x + 0.5) - track.natural(x - 0.5)));
+    slopes.sort((p, q) => p - q);
+    return slopes[Math.floor(slopes.length * 0.9)];
+  };
+
+  it('starts easy on every level and gets harder stage by stage', () => {
+    expect(difficultyAt(0)).toBe(0);
+    for (let s = 0; s < 9000; s += 50) expect(difficultyAt(s + 50)).toBeGreaterThanOrEqual(difficultyAt(s));
+    for (const level of LEVELS) {
+      const track = new Track({ ...level.track, length: 100 });
+      const easy = steep(track, 20, 450);
+      const medium = steep(track, 450, 1200);
+      const hard = steep(track, 1200, 2500);
+      const harder = steep(track, 2500, 4500);
+      expect(easy, level.id).toBeLessThan(0.3);
+      expect(medium, level.id).toBeGreaterThan(easy);
+      expect(hard, level.id).toBeGreaterThan(medium);
+      expect(harder, level.id).toBeGreaterThan(easy * 1.6);
+    }
+  });
+
+  it('names its stages', () => {
+    expect(STAGES.map((s) => s.name).slice(0, 4)).toEqual(['Easy', 'Medium', 'Hard', 'Harder']);
   });
 });

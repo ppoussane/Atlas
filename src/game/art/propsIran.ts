@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { mulberry32 } from '../world/rng';
 import { meterTexture } from './textures';
 
-// Scenery for the Iranian levels: plane trees (chenar), cypresses, orange trees, roses and flower beds,
-// Tehran apartment blocks and Gilan houses. Drawn in meters with (0, 0) where the prop stands on the ground.
+// Scenery for the Iranian levels: plane trees (chenar), cypresses, orange trees, Judas trees (arghavan) in bloom,
+// roses, flowering bushes and flower beds, Tehran apartment blocks and Gilan houses. Drawn in meters with (0, 0)
+// where the prop stands on the ground.
 
 const TAU = Math.PI * 2;
 type Ctx = CanvasRenderingContext2D;
@@ -13,6 +14,9 @@ export const IRAN_PROP_INFO: Record<string, { sink: number; steep?: boolean; sca
   cypress: { sink: 0.2, scale: [0.8, 1.25] },
   orangetree: { sink: 0.2, scale: [0.85, 1.15] },
   rosebush: { sink: 0.14, steep: true, scale: [0.85, 1.2] },
+  arghavan: { sink: 0.22, scale: [0.85, 1.15] },
+  arghavan2: { sink: 0.2, scale: [0.85, 1.15] },
+  bloombush: { sink: 0.14, steep: true, scale: [0.85, 1.25] },
   flowerbed: { sink: 0.12, scale: [0.9, 1.15] },
   tbuilding: { sink: 0.3, scale: [0.85, 1.0] },
   gilanhouse: { sink: 0.3, scale: [0.9, 1.1] },
@@ -162,6 +166,85 @@ function drawRoseBush(ctx: Ctx): void {
   }
 }
 
+/**
+ * A Judas tree (arghavan) in full bloom: dark stems leaning apart under a dome of magenta-purple blossom, which
+ * comes out before the leaves. `spread` is the crown's half width, `height` the tree's height (meters).
+ */
+function drawJudasTree(ctx: Ctx, seed: number, spread: number, height: number): void {
+  const rand = mulberry32(seed);
+  const crownY = -height * 0.7;
+  // Stems: two or three dark, slightly crooked trunks forking up into the crown.
+  const stems: [number, number, number][] = [
+    [-0.08, -spread * 0.42, 0.11],
+    [0.09, spread * 0.38, 0.1],
+    [0, spread * 0.05, 0.09],
+  ];
+  for (const [base, top, wTop] of stems) {
+    const ty = crownY + height * 0.08;
+    const mx = base + (top - base) * 0.35 + (rand() - 0.5) * 0.25;
+    ctx.beginPath();
+    ctx.moveTo(base - 0.14, 0.05);
+    ctx.quadraticCurveTo(mx - 0.1, (ty + 0.05) / 2, top - wTop, ty);
+    ctx.lineTo(top + wTop, ty);
+    ctx.quadraticCurveTo(mx + 0.12, (ty + 0.05) / 2, base + 0.14, 0.05);
+    ctx.closePath();
+    ctx.fillStyle = '#4b3a36';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(base - 0.1, 0.05);
+    ctx.quadraticCurveTo(mx - 0.07, (ty + 0.05) / 2, top - wTop * 0.6, ty);
+    ctx.lineTo(top - wTop * 0.1, ty);
+    ctx.quadraticCurveTo(mx - 0.01, (ty + 0.05) / 2, base - 0.02, 0.05);
+    ctx.closePath();
+    ctx.fillStyle = '#6a5650';
+    ctx.fill();
+  }
+  // The crown: clumps of blossom in a broad dome, darker underneath and lighter on top.
+  const clumps: [number, number, number][] = [];
+  for (let i = 0; i < 30; i++) {
+    const a = rand() * Math.PI;
+    const d = Math.sqrt(rand());
+    const x = Math.cos(a) * spread * d * 0.92;
+    const y = crownY - Math.sin(a) * height * 0.24 * d + height * 0.05;
+    clumps.push([x, y, 0.3 + rand() * 0.28]);
+  }
+  clumps.sort((p, q) => q[1] - p[1]);
+  for (const [x, y, r] of clumps) disc(ctx, x + 0.05, y + 0.07, r, '#6e2862');
+  for (const [x, y, r] of clumps) disc(ctx, x, y, r * 0.92, '#9c3d8a');
+  for (const [x, y, r] of clumps) disc(ctx, x - r * 0.15, y - r * 0.2, r * 0.6, '#bf58a6');
+  for (const [x, y, r] of clumps) if (y < crownY) disc(ctx, x - r * 0.3, y - r * 0.38, r * 0.28, '#df86c6');
+  // Single flowers dotted over it.
+  for (let i = 0; i < 140; i++) {
+    const a = rand() * Math.PI;
+    const d = Math.sqrt(rand());
+    const x = Math.cos(a) * spread * d;
+    const y = crownY - Math.sin(a) * height * 0.28 * d + height * 0.06;
+    disc(ctx, x, y, 0.035 + rand() * 0.03, rand() < 0.7 ? '#f0b3dd' : '#fbe1f2');
+  }
+}
+
+/** A bush covered in small purple, pink and white flowers. */
+function drawBloomBush(ctx: Ctx): void {
+  blobs(
+    ctx,
+    [
+      [-0.42, -0.34, 0.34],
+      [0.08, -0.5, 0.42],
+      [0.5, -0.32, 0.3],
+    ],
+    '#2f7a34',
+    '#43963f',
+    '#69b554',
+  );
+  const rand = mulberry32(9);
+  const colors = ['#b1449b', '#d873b8', '#ffffff', '#9c6ad6', '#e9a2d4'];
+  for (let i = 0; i < 26; i++) {
+    const x = -0.68 + rand() * 1.32;
+    const y = -0.18 - rand() * 0.72 * (1 - Math.abs(x) * 0.5);
+    disc(ctx, x, y, 0.055 + rand() * 0.03, colors[Math.floor(rand() * colors.length)]);
+  }
+}
+
 /** A flower bed edged with stone, packed with colours. */
 function drawFlowerBed(ctx: Ctx): void {
   ctx.fillStyle = '#6b4a2c';
@@ -300,6 +383,9 @@ export function makeIranPropTextures(scene: Phaser.Scene, s: number): void {
   meterTexture(scene, 'cypress', 1.4, 6.3, 0.7, 6.2, s, drawCypress);
   meterTexture(scene, 'orangetree', 3.2, 3.6, 1.6, 3.5, s, drawOrangeTree);
   meterTexture(scene, 'rosebush', 1.8, 1.1, 0.9, 1.02, s, drawRoseBush);
+  meterTexture(scene, 'arghavan', 5.2, 5.6, 2.6, 5.5, s, (c) => drawJudasTree(c, 71, 2.2, 4.6));
+  meterTexture(scene, 'arghavan2', 4.0, 4.6, 2.0, 4.5, s, (c) => drawJudasTree(c, 113, 1.6, 3.8));
+  meterTexture(scene, 'bloombush', 1.8, 1.1, 0.9, 1.02, s, drawBloomBush);
   meterTexture(scene, 'flowerbed', 2.6, 0.8, 1.3, 0.72, s, drawFlowerBed);
   meterTexture(scene, 'tbuilding', 4.8, 8.8, 2.4, 8.5, s, drawTehranBuilding);
   meterTexture(scene, 'gilanhouse', 5.2, 5.2, 2.6, 5.1, s, drawGilanHouse);

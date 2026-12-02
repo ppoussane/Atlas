@@ -6,8 +6,6 @@ import { loadSave } from '../storage';
 import { CheckIcon, ChevronIcon, CoinIcon, GiftIcon, LockIcon, MapIcon, PlayIcon, StarIcon } from './icons';
 import { LevelPreview } from './LevelPreview';
 
-const DIFFICULTY = ['', 'Easy', 'Medium', 'Hard'];
-
 export function Levels({ onBack, onDrive }: { onBack: () => void; onDrive: () => void }) {
   const [save, setSave] = useState(loadSave);
   const [walletKey, setWalletKey] = useState(0);
@@ -105,7 +103,6 @@ export function Levels({ onBack, onDrive }: { onBack: () => void; onDrive: () =>
                       <GiftIcon size={14} /> Free pick
                     </span>
                   )}
-                  <span className={`level-diff diff-${level.difficulty}`}>{DIFFICULTY[level.difficulty]}</span>
                 </div>
                 <div className="level-body">
                   <div className="level-name">{level.name}</div>

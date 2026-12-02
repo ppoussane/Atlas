@@ -9,6 +9,18 @@ import { GEAR_RATIOS, Gearbox } from './gearbox';
 
 export type CarPart = 'body' | 'cabin' | 'rear' | 'front';
 
+/**
+ * Motorcycle electronics, as on real modern bikes: once the front wheel is up, the power fades out between these
+ * angles (radians of nose-up against the road), and sooner while the nose is still rising.
+ */
+const WHEELIE_FROM = 0.3;
+const WHEELIE_CUT = 0.72;
+/**
+ * In the air a rider leans the bike into a steady turn (radians per second) and holds it still when nothing is
+ * pressed. A light bike pushed as hard as a car would spin out of reach; this way the upgrades only make it answer sooner.
+ */
+const BIKE_SPIN = 3.2;
+
 interface Pose {
   x: number;
   y: number;
@@ -167,8 +179,9 @@ export class Car {
   /**
    * Applies driver input for one physics step.
    * `held` = waiting at the start lights: the engine revs but the wheels stay braked.
+   * `ground` = the road's angle under the rear wheel (radians, same sense as the chassis angle: uphill is negative).
    */
-  drive(gas: boolean, brake: boolean, canDrive: boolean, dt: number, held = false): void {
+  drive(gas: boolean, brake: boolean, canDrive: boolean, dt: number, held = false, ground = 0): void {
     const { cls, gearbox } = this;
     const r = this.def.wheelRadius;
     const v = this.chassis.getLinearVelocity();
@@ -204,7 +217,7 @@ export class Car {
       torque = cls.brakeTorque; // wait at the lights
     } else if (gas && canDrive) {
       speed = gearbox.maxWheelSpeed();
-      torque = cls.torque * gearbox.torqueFactor();
+      torque = cls.torque * gearbox.torqueFactor() * this.wheelieControl(a - ground, airborne);
       split = cls.rearShare;
     } else if (brake) {
       if (forward > 1.2) {
@@ -224,8 +237,25 @@ export class Car {
     // Tilt control in the air: gas leans back, brake leans forward.
     if (airborne && canDrive && !held) {
       const dir = gas ? -1 : brake ? 1 : 0;
-      if (dir !== 0) this.chassis.applyTorque(dir * cls.airTorque, true);
+      if (this.def.kind === 'bike') {
+        const err = dir * BIKE_SPIN - this.chassis.getAngularVelocity();
+        const push = err * this.chassis.getInertia() * 8;
+        this.chassis.applyTorque(Math.max(-cls.airTorque, Math.min(cls.airTorque, push)), true);
+      } else if (dir !== 0) {
+        this.chassis.applyTorque(dir * cls.airTorque, true);
+      }
     }
+  }
+
+  /**
+   * Share of the engine's power that reaches the road (0..1). Cars always get all of it; a motorcycle on its back
+   * wheel gets less the higher its nose is against the road, and less again while the nose is still rising.
+   */
+  private wheelieControl(pitch: number, airborne: boolean): number {
+    if (this.def.kind !== 'bike' || airborne || this.contacts.front > 0 || this.contacts.rear === 0) return 1;
+    const rising = Math.max(0, -this.chassis.getAngularVelocity() - 1.2) * 0.12;
+    const t = (-pitch - WHEELIE_FROM) / (WHEELIE_CUT - WHEELIE_FROM) + rising;
+    return t <= 0 ? 1 : t >= 1 ? 0 : 1 - t * t * (3 - 2 * t);
   }
 
   /** Remembers the current pose, before the next physics step. */

@@ -1,68 +1,166 @@
 import { drawBikeBody, drawBikeLinks, drawBikeWheel } from './bikeDraw';
-import type { CarBodyDef, Seg, VehicleBody } from './carData';
+import type { CarBodyDef, LampKind, Path, RimKind, VehicleBody } from './carData';
 
 // Pure Canvas 2D drawing for car bodies and wheels, in meters (no Phaser).
 // Used both for the in-game textures and for the garage preview. Motorcycles are drawn in bikeDraw.ts.
 
 const TAU = Math.PI * 2;
-type Pt = [number, number];
+type Ctx = CanvasRenderingContext2D;
 
-function trace(ctx: CanvasRenderingContext2D, segs: Seg[], close: boolean): void {
-  ctx.beginPath();
-  for (const s of segs) {
-    if (s[0] === 'M') ctx.moveTo(s[1], s[2]);
-    else if (s[0] === 'L') ctx.lineTo(s[1], s[2]);
-    else ctx.quadraticCurveTo(s[1], s[2], s[3], s[4]);
+/**
+ * Traces a path through its knots: straight lines between corners, Catmull-Rom curves through smooth knots
+ * (see Knot). Starts a new path unless `begin` is false.
+ */
+export function tracePath(ctx: Ctx, path: Path, closed = true, begin = true): void {
+  const n = path.length;
+  if (begin) ctx.beginPath();
+  if (n === 0) return;
+  const at = (i: number) => path[closed ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i))];
+  const tangent = (i: number): [number, number] => {
+    const s = at(i)[2] ?? 0;
+    if (!s || (!closed && (i <= 0 || i >= n - 1))) return [0, 0];
+    const a = at(i - 1);
+    const b = at(i + 1);
+    return [((b[0] - a[0]) * s) / 6, ((b[1] - a[1]) * s) / 6];
+  };
+  ctx.moveTo(path[0][0], path[0][1]);
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const p = at(i);
+    const q = at(i + 1);
+    const t0 = tangent(i);
+    const t1 = tangent(i + 1);
+    if (t0[0] === 0 && t0[1] === 0 && t1[0] === 0 && t1[1] === 0) ctx.lineTo(q[0], q[1]);
+    else ctx.bezierCurveTo(p[0] + t0[0], p[1] + t0[1], q[0] - t1[0], q[1] - t1[1], q[0], q[1]);
   }
-  if (close) ctx.closePath();
+  if (closed) ctx.closePath();
 }
 
-function poly(ctx: CanvasRenderingContext2D, pts: Pt[]): void {
-  ctx.beginPath();
-  pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-  ctx.closePath();
-}
-
-function box(pts: Pt[]) {
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
+function bounds(path: Path) {
+  const xs = path.map((p) => p[0]);
+  const ys = path.map((p) => p[1]);
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
 }
 
-function segPoints(segs: Seg[]): Pt[] {
-  return segs.map((s) => (s[0] === 'Q' ? [s[3], s[4]] : [s[1], s[2]]));
+function fillPath(ctx: Ctx, path: Path, fill: string | CanvasGradient): void {
+  tracePath(ctx, path);
+  ctx.fillStyle = fill;
+  ctx.fill();
 }
 
-function line(ctx: CanvasRenderingContext2D, [y, x0, x1]: [number, number, number], color: string, width: number): void {
+function strokePath(ctx: Ctx, path: Path, color: string, width: number, closed = false): void {
+  tracePath(ctx, path, closed);
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
-  ctx.beginPath();
-  ctx.moveTo(x0, y);
-  ctx.lineTo(x1, y);
   ctx.stroke();
 }
 
-function disc(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string | CanvasGradient): void {
+function disc(ctx: Ctx, x: number, y: number, r: number, fill: string | CanvasGradient): void {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
   ctx.fillStyle = fill;
   ctx.fill();
 }
 
+/** A sharp character line: lit along its top, with a soft shadow under it. */
+function crease(ctx: Ctx, path: Path): void {
+  ctx.save();
+  ctx.translate(0, 0.014);
+  strokePath(ctx, path, 'rgba(0, 0, 0, 0.16)', 0.032);
+  ctx.translate(0, -0.024);
+  strokePath(ctx, path, 'rgba(255, 255, 255, 0.34)', 0.02);
+  ctx.restore();
+}
+
+/** Window glass: dark and tinted, lighter low down, with a reflection streak. */
+function glass(ctx: Ctx, path: Path): void {
+  const b = bounds(path);
+  const g = ctx.createLinearGradient(0, b.minY, 0, b.maxY);
+  g.addColorStop(0, '#1b2636');
+  g.addColorStop(1, '#4a6884');
+  fillPath(ctx, path, g);
+  ctx.save();
+  tracePath(ctx, path);
+  ctx.clip();
+  const w = b.maxX - b.minX;
+  const h = b.maxY - b.minY;
+  ctx.beginPath();
+  ctx.moveTo(b.minX + w * 0.12, b.maxY + 0.02);
+  ctx.lineTo(b.minX + w * 0.12 + h * 0.5, b.maxY + 0.02);
+  ctx.lineTo(b.minX + w * 0.12 + h * 1.6, b.minY - 0.02);
+  ctx.lineTo(b.minX + w * 0.12 + h * 1.1, b.minY - 0.02);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.fill();
+  // The sky along the top edge.
+  const sky = ctx.createLinearGradient(0, b.minY, 0, b.minY + Math.min(0.12, h * 0.35));
+  sky.addColorStop(0, 'rgba(170, 205, 235, 0.32)');
+  sky.addColorStop(1, 'rgba(170, 205, 235, 0)');
+  ctx.fillStyle = sky;
+  ctx.fillRect(b.minX, b.minY, w, h);
+  ctx.restore();
+}
+
+const LAMP: Record<LampKind, [string, string, string]> = {
+  // fill top, fill bottom, edge
+  head: ['#f7f9fc', '#c9d3df', '#3c4350'],
+  drl: ['#ffffff', '#eef6ff', '#8fa3b8'],
+  tail: ['#ff5a4a', '#b5121c', '#4a0c10'],
+  amber: ['#ffc25a', '#ff8a1c', '#6b3a08'],
+  fog: ['#fbfdff', '#d6dee8', '#3c4350'],
+  dark: ['#3a404b', '#1f232a', '#121418'],
+  reflector: ['#c42a2a', '#7d1212', '#3a0808'],
+};
+
+function lamp(ctx: Ctx, path: Path, kind: LampKind): void {
+  const b = bounds(path);
+  const [top, bottom, edge] = LAMP[kind];
+  const g = ctx.createLinearGradient(0, b.minY, 0, b.maxY);
+  g.addColorStop(0, top);
+  g.addColorStop(1, bottom);
+  fillPath(ctx, path, g);
+  ctx.lineWidth = 0.014;
+  ctx.strokeStyle = edge;
+  ctx.stroke();
+  if (kind === 'tail' || kind === 'head') {
+    // A gloss highlight along the top of the lens.
+    ctx.save();
+    tracePath(ctx, path);
+    ctx.clip();
+    ctx.fillStyle = kind === 'tail' ? 'rgba(255, 210, 200, 0.45)' : 'rgba(255, 255, 255, 0.7)';
+    ctx.fillRect(b.minX, b.minY, b.maxX - b.minX, Math.min(0.03, (b.maxY - b.minY) * 0.3));
+    ctx.restore();
+  }
+}
+
+/** The arch opening around a wheel centred on (0, 0). */
+function archShape(ctx: Ctx, def: CarBodyDef, x: number, y: number): void {
+  const p = def.style.arch?.path;
+  if (!p) {
+    ctx.beginPath();
+    ctx.arc(x, y, def.archRadius, 0, TAU);
+    return;
+  }
+  tracePath(
+    ctx,
+    p.map(([px, py, s]) => [px + x, py + y, s]),
+  );
+}
+
 /** The painted body with its wheel arches cut out. Draw on its own canvas (arches use destination-out). */
-export function drawBody(ctx: CanvasRenderingContext2D, def: CarBodyDef): void {
+export function drawBody(ctx: Ctx, def: CarBodyDef): void {
   const st = def.style;
   const { paint } = def;
-  const outline = () => trace(ctx, st.outline, true);
-  const ob = box(segPoints(st.outline));
+  const outline = () => tracePath(ctx, st.outline);
+  const ob = bounds(st.outline);
+  const wheels = [def.wheelRear, def.wheelFront];
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  // Paint
+  // Paint: light along the shoulders, darker low down.
   outline();
   const g = ctx.createLinearGradient(0, ob.minY, 0, ob.maxY);
   g.addColorStop(0, paint.light);
-  g.addColorStop(0.45, paint.base);
+  g.addColorStop(0.4, paint.base);
   g.addColorStop(1, paint.dark);
   ctx.fillStyle = g;
   ctx.fill();
@@ -71,118 +169,64 @@ export function drawBody(ctx: CanvasRenderingContext2D, def: CarBodyDef): void {
   outline();
   ctx.clip();
 
-  if (st.cladding !== undefined) {
-    ctx.fillStyle = '#3a3f48';
-    ctx.fillRect(ob.minX - 0.2, st.cladding, ob.maxX - ob.minX + 0.4, ob.maxY - st.cladding + 0.2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-    ctx.fillRect(ob.minX - 0.2, st.cladding, ob.maxX - ob.minX + 0.4, 0.02);
-  }
-  line(ctx, st.shoulder, 'rgba(255, 255, 255, 0.3)', 0.035);
-  line(ctx, st.crease, 'rgba(255, 255, 255, 0.12)', 0.035);
+  if (st.roof) fillPath(ctx, st.roof.path, st.roof.color);
+  for (const p of st.shade ?? []) fillPath(ctx, p, 'rgba(12, 18, 30, 0.14)');
+  for (const p of st.shine ?? []) fillPath(ctx, p, 'rgba(255, 255, 255, 0.16)');
+  for (const p of st.creases) crease(ctx, p);
 
-  ctx.fillStyle = '#1a1d24';
-  for (const [x, y, w, h] of st.pillars) ctx.fillRect(x, y, w, h);
-
-  for (const w of st.windows) {
-    const b = box(w);
-    poly(ctx, w);
-    const gg = ctx.createLinearGradient(0, b.minY, 0, b.maxY);
-    gg.addColorStop(0, '#1c2838');
-    gg.addColorStop(1, '#46627f');
-    ctx.fillStyle = gg;
-    ctx.fill();
-    ctx.lineWidth = 0.03;
-    ctx.strokeStyle = '#16181d';
-    ctx.stroke();
-    // A diagonal reflection streak.
-    ctx.save();
-    poly(ctx, w);
-    ctx.clip();
-    const ww = b.maxX - b.minX;
-    ctx.beginPath();
-    ctx.moveTo(b.minX + ww * 0.1, b.maxY + 0.02);
-    ctx.lineTo(b.minX + ww * 0.3, b.maxY + 0.02);
-    ctx.lineTo(b.minX + ww * 0.72, b.minY - 0.02);
-    ctx.lineTo(b.minX + ww * 0.52, b.minY - 0.02);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-    ctx.fill();
-    ctx.restore();
-  }
-  line(ctx, st.belt, 'rgba(230, 235, 242, 0.75)', 0.02);
-  if (st.trim) {
-    line(ctx, st.trim, '#24272d', 0.07);
-    line(ctx, [st.trim[0] - 0.022, st.trim[1], st.trim[2]], 'rgba(255, 255, 255, 0.22)', 0.012);
-  }
-
-  ctx.strokeStyle = 'rgba(40, 20, 18, 0.5)';
-  ctx.lineWidth = 0.018;
-  for (const s of st.seams) {
-    trace(ctx, s, false);
+  // Black plastic: sills and bumper corners, and cladding round the arches.
+  for (const p of st.trims ?? []) {
+    fillPath(ctx, p, '#2b2f36');
+    ctx.lineWidth = 0.012;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
     ctx.stroke();
   }
-
-  for (const [hx, hy] of st.hinges ?? []) {
-    ctx.beginPath();
-    ctx.roundRect(hx - 0.05, hy - 0.06, 0.1, 0.12, 0.02);
-    ctx.fillStyle = paint.dark;
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
-    ctx.fillRect(hx - 0.03, hy - 0.04, 0.02, 0.08);
+  const clad = st.arch?.cladding;
+  if (clad) {
+    for (const w of wheels) {
+      archShape(ctx, def, w.x, w.y);
+      ctx.lineWidth = clad * 2;
+      ctx.strokeStyle = '#2b2f36';
+      ctx.stroke();
+    }
   }
 
-  for (const [hx, hy] of st.handles) {
-    ctx.beginPath();
-    ctx.roundRect(hx, hy, 0.2, 0.05, 0.025);
-    ctx.fillStyle = '#2e2422';
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.fillRect(hx + 0.03, hy + 0.005, 0.14, 0.012);
-  }
+  // The glasshouse: a strip round it, its black frames and pillars, then the glass.
+  if (st.dloTrim) for (const p of st.dlo) strokePath(ctx, p, st.dloTrim, 0.06, true);
+  for (const p of st.dlo) fillPath(ctx, p, '#15181e');
+  for (const p of st.glass) glass(ctx, p);
 
-  ctx.beginPath();
-  ctx.arc(st.fuelCap[0], st.fuelCap[1], 0.06, 0, TAU);
-  ctx.strokeStyle = 'rgba(40, 20, 18, 0.45)';
-  ctx.stroke();
+  for (const p of st.seams) strokePath(ctx, p, 'rgba(30, 18, 16, 0.5)', 0.016);
+  if (st.fuelDoor) strokePath(ctx, st.fuelDoor, 'rgba(30, 18, 16, 0.45)', 0.014, true);
 
-  const [gx, gy, gw, gh] = st.grille;
-  ctx.beginPath();
-  ctx.roundRect(gx, gy, gw, gh, 0.03);
-  ctx.fillStyle = '#1d2026';
-  ctx.fill();
-  if (gh > 0.15) {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
-    for (let y = gy + 0.06; y < gy + gh - 0.03; y += 0.08) ctx.fillRect(gx + 0.03, y, gw - 0.06, 0.02);
-  }
-  disc(ctx, st.fogLight[0], st.fogLight[1], 0.035, '#fff2b8');
-  ctx.restore();
-
-  // Lights
-  poly(ctx, st.headlight);
-  const hb = box(st.headlight);
-  const hl = ctx.createLinearGradient(hb.minX, hb.minY, hb.maxX, hb.maxY);
-  hl.addColorStop(0, '#fffdf0');
-  hl.addColorStop(1, '#ffd966');
-  ctx.fillStyle = hl;
-  ctx.fill();
-  ctx.lineWidth = 0.015;
-  ctx.strokeStyle = '#6e5a26';
-  ctx.stroke();
-  poly(ctx, st.taillight);
-  ctx.fillStyle = '#ff3b30';
-  ctx.fill();
-  const tb = box(st.taillight);
-  ctx.fillStyle = 'rgba(255, 190, 180, 0.8)';
-  ctx.fillRect(tb.minX + 0.025, tb.minY + 0.025, 0.05, 0.05);
-
-  if (st.spoiler) {
-    poly(ctx, st.spoiler);
-    ctx.fillStyle = paint.dark;
-    ctx.fill();
-    ctx.lineWidth = 0.025;
-    ctx.strokeStyle = '#1f1414';
+  for (const p of st.openings ?? []) {
+    fillPath(ctx, p, '#1a1d23');
+    ctx.lineWidth = 0.012;
+    ctx.strokeStyle = '#0d0f12';
     ctx.stroke();
   }
+  for (const p of st.chrome ?? []) {
+    strokePath(ctx, p, '#7e8794', 0.034);
+    strokePath(ctx, p, '#eef2f6', 0.02);
+  }
+
+  for (const [hx, hy, hw] of st.handles) {
+    ctx.beginPath();
+    ctx.ellipse(hx + hw / 2, hy + 0.012, hw * 0.42, 0.034, 0, 0, TAU);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(hx, hy - 0.022, hw, 0.044, 0.022);
+    ctx.fillStyle = st.handleColor ?? paint.base;
+    ctx.fill();
+    ctx.lineWidth = 0.012;
+    ctx.strokeStyle = 'rgba(20, 14, 12, 0.55)';
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.fillRect(hx + 0.03, hy - 0.016, hw - 0.06, 0.01);
+  }
+
+  for (const l of st.lamps) lamp(ctx, l.path, l.kind);
 
   if (st.roundLight) {
     const [rx, ry, rr] = st.roundLight;
@@ -193,6 +237,17 @@ export function drawBody(ctx: CanvasRenderingContext2D, def: CarBodyDef): void {
     disc(ctx, rx, ry, rr, '#d9dee5');
     disc(ctx, rx, ry, rr * 0.78, lg);
   }
+
+  for (const [hx, hy] of st.hinges ?? []) {
+    ctx.beginPath();
+    ctx.roundRect(hx - 0.05, hy - 0.06, 0.1, 0.12, 0.02);
+    ctx.fillStyle = paint.dark;
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+    ctx.fillRect(hx - 0.03, hy - 0.04, 0.02, 0.08);
+  }
+  ctx.restore();
+
   if (st.wingLamp) {
     const [wx, wy] = st.wingLamp;
     ctx.beginPath();
@@ -204,45 +259,46 @@ export function drawBody(ctx: CanvasRenderingContext2D, def: CarBodyDef): void {
     ctx.stroke();
   }
 
-  // Side mirror
-  const [mx, my] = st.mirror;
-  ctx.beginPath();
-  ctx.moveTo(mx, my);
-  ctx.quadraticCurveTo(mx + 0.1, my - 0.15, mx + 0.23, my - 0.05);
-  ctx.lineTo(mx + 0.15, my + 0.04);
-  ctx.closePath();
-  ctx.fillStyle = paint.base;
-  ctx.fill();
-  ctx.lineWidth = 0.02;
-  ctx.strokeStyle = '#1f1414';
-  ctx.stroke();
-
-  if (st.roofRails) {
-    const [x0, x1, y] = st.roofRails;
-    ctx.fillStyle = '#23262c';
-    ctx.beginPath();
-    ctx.roundRect(x0, y, x1 - x0, 0.05, 0.02);
-    ctx.fill();
-    ctx.fillRect(x0 + 0.04, y + 0.03, 0.07, 0.07);
-    ctx.fillRect(x1 - 0.1, y + 0.02, 0.07, 0.07);
-  }
-  if (st.roofRack) {
-    const [x0, x1, y] = st.roofRack;
-    ctx.strokeStyle = '#23262c';
-    ctx.lineWidth = 0.045;
-    ctx.beginPath();
-    ctx.moveTo(x0, y);
-    ctx.lineTo(x1, y);
-    ctx.moveTo(x0 + 0.05, y - 0.14);
-    ctx.lineTo(x1 - 0.05, y - 0.14);
-    const step = (x1 - x0) / 6;
-    for (let i = 0; i <= 6; i++) {
-      const x = x0 + i * step;
-      ctx.moveTo(x, y + 0.06);
-      ctx.lineTo(x, i === 0 || i === 6 ? y : y - 0.14);
-    }
+  if (st.spoiler) {
+    fillPath(ctx, st.spoiler, paint.dark);
+    ctx.lineWidth = 0.022;
+    ctx.strokeStyle = '#1f1414';
     ctx.stroke();
   }
+
+  if (st.roofRails) {
+    const { path, color = '#2a2e35' } = st.roofRails;
+    const first = path[0];
+    const last = path[path.length - 1];
+    ctx.fillStyle = color;
+    for (const [fx, fy] of [first, last]) {
+      ctx.beginPath();
+      ctx.roundRect(fx - 0.05, fy - 0.02, 0.1, 0.09, 0.02);
+      ctx.fill();
+    }
+    strokePath(ctx, path, color, 0.055);
+    ctx.save();
+    ctx.translate(0, -0.014);
+    strokePath(ctx, path, 'rgba(255, 255, 255, 0.28)', 0.012);
+    ctx.restore();
+  }
+
+  // The door mirror stands out over the window line.
+  const m = st.mirror;
+  if (m.stalk) {
+    fillPath(ctx, m.stalk, '#20242b');
+    ctx.lineWidth = 0.014;
+    ctx.strokeStyle = '#0f1114';
+    ctx.stroke();
+  }
+  const mb = bounds(m.head);
+  const mg = ctx.createLinearGradient(0, mb.minY, 0, mb.maxY);
+  mg.addColorStop(0, m.color ? m.color : paint.light);
+  mg.addColorStop(1, m.color ? m.color : paint.base);
+  fillPath(ctx, m.head, mg);
+  ctx.lineWidth = 0.018;
+  ctx.strokeStyle = '#1f1716';
+  ctx.stroke();
 
   // Outline
   outline();
@@ -250,27 +306,24 @@ export function drawBody(ctx: CanvasRenderingContext2D, def: CarBodyDef): void {
   ctx.strokeStyle = '#2a1614';
   ctx.stroke();
 
-  // Cut the wheel arches out, then trim them.
+  // Cut the wheel arches out, then trim their edges.
   ctx.globalCompositeOperation = 'destination-out';
-  for (const w of [def.wheelRear, def.wheelFront]) {
-    ctx.beginPath();
-    ctx.arc(w.x, w.y, def.archRadius, 0, TAU);
+  for (const w of wheels) {
+    archShape(ctx, def, w.x, w.y);
     ctx.fill();
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.save();
   outline();
   ctx.clip();
-  for (const w of [def.wheelRear, def.wheelFront]) {
-    ctx.beginPath();
-    ctx.arc(w.x, w.y, def.archRadius + 0.035, 0, TAU);
-    ctx.lineWidth = 0.075;
-    ctx.strokeStyle = '#2b2f36';
+  for (const w of wheels) {
+    archShape(ctx, def, w.x, w.y);
+    ctx.lineWidth = 0.05;
+    ctx.strokeStyle = clad ? '#1d2026' : '#2b2f36';
     ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(w.x, w.y, def.archRadius + 0.004, 0, TAU);
-    ctx.lineWidth = 0.02;
-    ctx.strokeStyle = '#121418';
+    archShape(ctx, def, w.x, w.y);
+    ctx.lineWidth = 0.016;
+    ctx.strokeStyle = '#101216';
     ctx.stroke();
   }
   ctx.restore();
@@ -282,40 +335,26 @@ export function drawBody(ctx: CanvasRenderingContext2D, def: CarBodyDef): void {
     ctx.roundRect(x0, y, x1 - x0, 0.07, 0.03);
     ctx.fillStyle = '#2b2f36';
     ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
     ctx.fillRect(x0 + 0.04, y + 0.012, x1 - x0 - 0.08, 0.015);
   }
-  if (st.bullBar) {
-    const [bx, y0, y1] = st.bullBar;
-    ctx.strokeStyle = '#2b2f36';
-    ctx.lineWidth = 0.075;
-    ctx.beginPath();
-    ctx.moveTo(bx - 0.17, y0);
-    ctx.lineTo(bx, y0 + 0.05);
-    ctx.lineTo(bx, y1);
-    ctx.lineTo(bx - 0.18, y1 + 0.02);
-    ctx.moveTo(bx, (y0 + y1) / 2);
-    ctx.lineTo(bx - 0.16, (y0 + y1) / 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-    ctx.lineWidth = 0.02;
-    ctx.beginPath();
-    ctx.moveTo(bx - 0.015, y0 + 0.08);
-    ctx.lineTo(bx - 0.015, y1 - 0.03);
-    ctx.stroke();
-  }
   if (st.spare) {
-    const [sx, sy, sr] = st.spare;
-    disc(ctx, sx, sy, sr, '#25272d');
-    ctx.lineWidth = 0.02;
-    ctx.strokeStyle = '#111215';
-    ctx.stroke();
-    disc(ctx, sx, sy, sr * 0.74, paint.dark);
-    disc(ctx, sx, sy, sr * 0.64, paint.base);
+    const { x, y, r, cover } = st.spare;
+    disc(ctx, x, y, r, '#25272d');
+    const cg = ctx.createLinearGradient(x, y - r, x, y + r);
+    cg.addColorStop(0, '#ffffff');
+    cg.addColorStop(0.35, cover);
+    cg.addColorStop(1, '#5d636c');
+    disc(ctx, x, y, r * 0.93, cg);
     ctx.beginPath();
-    ctx.arc(sx, sy, sr * 0.32, 0, TAU);
+    ctx.arc(x, y, r * 0.93, 0, TAU);
+    ctx.lineWidth = 0.02;
+    ctx.strokeStyle = '#1b1d22';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.62, 0, TAU);
     ctx.lineWidth = 0.03;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.strokeStyle = 'rgba(30, 34, 40, 0.55)';
     ctx.stroke();
   }
 }
@@ -324,9 +363,9 @@ export function drawBody(ctx: CanvasRenderingContext2D, def: CarBodyDef): void {
  * Dark inner arches and underbody, drawn behind the wheels. Everything stays inside the body outline:
  * the arches are bigger than the tyres, so unclipped they showed as dark rings below the car.
  */
-export function drawUnder(ctx: CanvasRenderingContext2D, def: CarBodyDef): void {
+export function drawUnder(ctx: Ctx, def: CarBodyDef): void {
   ctx.save();
-  trace(ctx, def.style.outline, true);
+  tracePath(ctx, def.style.outline);
   ctx.fillStyle = '#17191e';
   ctx.fill();
   ctx.clip();
@@ -334,22 +373,60 @@ export function drawUnder(ctx: CanvasRenderingContext2D, def: CarBodyDef): void 
     const g = ctx.createRadialGradient(w.x, w.y, 0.05, w.x, w.y, def.archRadius);
     g.addColorStop(0, '#050506');
     g.addColorStop(1, '#2a2d33');
-    ctx.beginPath();
-    ctx.arc(w.x, w.y, def.archRadius, 0, TAU);
+    archShape(ctx, def, w.x, w.y);
     ctx.fillStyle = g;
     ctx.fill();
   }
   ctx.restore();
 }
 
-/** A car wheel centred on (0, 0). `rim` picks the spoke design. */
-export function drawWheel(
-  ctx: CanvasRenderingContext2D,
-  r: number,
-  accent: string,
-  rim: 'five' | 'multi' | 'twin' = 'five',
-  rimColor?: string,
-): void {
+/** Cuts the spaces between a rim's spokes, for a rim of radius rr. */
+function spokeGaps(ctx: Ctx, rr: number, rim: RimKind): void {
+  const sector = (a: number, half: number, r0: number, r1: number, inner = half * 0.8) => {
+    ctx.beginPath();
+    ctx.arc(0, 0, rr * r1, a - half, a + half);
+    ctx.arc(0, 0, rr * r0, a + inner, a - inner, true);
+    ctx.closePath();
+    ctx.fill();
+  };
+  switch (rim) {
+    case 'multi':
+      for (let k = 0; k < 10; k++) sector((k / 10) * TAU + Math.PI / 10, 0.17, 0.4, 0.88, 0.12);
+      break;
+    case 'twin':
+      // Five pairs of spokes: a big gap between pairs, a thin slot inside each pair.
+      for (let k = 0; k < 5; k++) sector((k / 5) * TAU + Math.PI / 5, 0.42, 0.38, 0.88, 0.3);
+      for (let k = 0; k < 5; k++) sector((k / 5) * TAU, 0.04, 0.5, 0.82, 0.03);
+      break;
+    case 'six':
+      for (let k = 0; k < 6; k++) sector((k / 6) * TAU + Math.PI / 6, 0.33, 0.4, 0.86, 0.22);
+      break;
+    case 'ten':
+      for (let k = 0; k < 10; k++) sector((k / 10) * TAU + Math.PI / 10, 0.2, 0.42, 0.88, 0.1);
+      break;
+    case 'y':
+      // Five spokes that fork near the rim.
+      for (let k = 0; k < 5; k++) sector((k / 5) * TAU + Math.PI / 5, 0.36, 0.36, 0.88, 0.26);
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * TAU;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * rr * 0.56, Math.sin(a) * rr * 0.56);
+        ctx.arc(0, 0, rr * 0.86, a - 0.13, a + 0.13);
+        ctx.closePath();
+        ctx.fill();
+      }
+      break;
+    case 'mesh':
+      for (let k = 0; k < 10; k++) sector((k / 10) * TAU + Math.PI / 10, 0.13, 0.62, 0.88, 0.09);
+      for (let k = 0; k < 10; k++) sector((k / 10) * TAU, 0.11, 0.36, 0.6, 0.06);
+      break;
+    default:
+      for (let k = 0; k < 5; k++) sector((k / 5) * TAU + Math.PI / 5, 0.36, 0.36, 0.86, 0.3);
+  }
+}
+
+/** A car wheel centred on (0, 0). `rim` picks the spoke design; `rimSize` is the rim's share of the radius. */
+export function drawWheel(ctx: Ctx, r: number, accent: string, rim: RimKind = 'five', rimColor?: string, rimSize = 0.62): void {
   disc(ctx, 0, 0, r, '#25272d');
 
   // Tread blocks
@@ -365,20 +442,21 @@ export function drawWheel(
   }
 
   // Sidewall
-  disc(ctx, 0, 0, r * 0.8, '#2f3239');
+  const rr = r * rimSize;
+  disc(ctx, 0, 0, Math.max(rr + 0.02, r - 0.065), '#2f3239');
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.74, Math.PI * 1.05, Math.PI * 1.65);
+  ctx.arc(0, 0, (rr + r - 0.065) / 2, Math.PI * 1.05, Math.PI * 1.65);
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-  ctx.lineWidth = 0.03;
+  ctx.lineWidth = 0.025;
   ctx.stroke();
 
   // Rim
-  const rr = r * 0.62;
   ctx.beginPath();
   ctx.arc(0, 0, rr, 0, TAU);
   const g = ctx.createLinearGradient(-rr, -rr, rr, rr);
   if (rimColor) {
-    g.addColorStop(0, '#7b828c');
+    g.addColorStop(0, '#8a919b');
+    g.addColorStop(0.5, rimColor);
     g.addColorStop(1, rimColor);
   } else {
     g.addColorStop(0, '#f4f6f9');
@@ -386,54 +464,23 @@ export function drawWheel(
   }
   ctx.fillStyle = g;
   ctx.fill();
+  ctx.beginPath();
+  ctx.arc(0, 0, rr - 0.008, 0, TAU);
+  ctx.lineWidth = 0.014;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.stroke();
 
   // Spoke gaps (they show the wheel turning)
-  ctx.fillStyle = '#2b2e35';
-  if (rim === 'multi') {
-    for (let k = 0; k < 10; k++) {
-      const a = (k / 10) * TAU + Math.PI / 10;
-      ctx.beginPath();
-      ctx.arc(0, 0, rr * 0.88, a - 0.17, a + 0.17);
-      ctx.arc(0, 0, rr * 0.4, a + 0.12, a - 0.12, true);
-      ctx.closePath();
-      ctx.fill();
-    }
-  } else if (rim === 'twin') {
-    // Five pairs of spokes: a big gap between pairs, a thin slot inside each pair.
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * TAU + Math.PI / 5;
-      ctx.beginPath();
-      ctx.arc(0, 0, rr * 0.88, a - 0.42, a + 0.42);
-      ctx.arc(0, 0, rr * 0.38, a + 0.3, a - 0.3, true);
-      ctx.closePath();
-      ctx.fill();
-    }
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * TAU;
-      ctx.beginPath();
-      ctx.arc(0, 0, rr * 0.82, a - 0.04, a + 0.04);
-      ctx.arc(0, 0, rr * 0.5, a + 0.03, a - 0.03, true);
-      ctx.closePath();
-      ctx.fill();
-    }
-  } else {
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * TAU + Math.PI / 5;
-      ctx.beginPath();
-      ctx.arc(0, 0, rr * 0.86, a - 0.36, a + 0.36);
-      ctx.arc(0, 0, rr * 0.36, a + 0.3, a - 0.3, true);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
+  ctx.fillStyle = '#23262c';
+  spokeGaps(ctx, rr, rim);
 
-  // Hub, nuts and a centre cap in the paint colour
-  disc(ctx, 0, 0, rr * 0.3, '#d3d8de');
+  // Hub, nuts and a plain centre cap
+  disc(ctx, 0, 0, rr * 0.27, rimColor ? '#3a3f47' : '#d3d8de');
   for (let k = 0; k < 5; k++) {
     const a = (k / 5) * TAU;
-    disc(ctx, Math.cos(a) * rr * 0.2, Math.sin(a) * rr * 0.2, rr * 0.05, '#7d8590');
+    disc(ctx, Math.cos(a) * rr * 0.18, Math.sin(a) * rr * 0.18, rr * 0.045, '#7d8590');
   }
-  disc(ctx, 0, 0, rr * 0.1, accent);
+  disc(ctx, 0, 0, rr * 0.09, accent);
 
   ctx.beginPath();
   ctx.arc(0, 0, r - 0.008, 0, TAU);
@@ -442,16 +489,17 @@ export function drawWheel(
   ctx.stroke();
 }
 
-/** Draws a car's wheel the way the game does (its rim design and colour). */
-export function drawCarWheel(ctx: CanvasRenderingContext2D, def: CarBodyDef): void {
-  drawWheel(ctx, def.wheelRadius, def.paint.base, def.style.rim, def.style.rimColor);
+/** Draws a car's wheel the way the game does (its rim design, colour and size). */
+export function drawCarWheel(ctx: Ctx, def: CarBodyDef): void {
+  const st = def.style;
+  drawWheel(ctx, def.wheelRadius, '#2a2e35', st.rim, st.rimColor, st.rimSize);
 }
 
 /**
  * Draws a whole vehicle standing on the ground into a W x H canvas (garage preview).
  * All vehicles use the same scale, so bigger ones really look bigger.
  */
-export function drawCarPreview(ctx: CanvasRenderingContext2D, def: VehicleBody, W: number, H: number): void {
+export function drawCarPreview(ctx: Ctx, def: VehicleBody, W: number, H: number): void {
   const s = Math.min(W / 6.4, H / 3.2) * (def.kind === 'bike' ? 1.45 : 1);
   const groundY = H * 0.84;
   const { left, right } = def.art;

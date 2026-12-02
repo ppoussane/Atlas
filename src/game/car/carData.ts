@@ -43,46 +43,78 @@ export interface CarClass {
   mudGrip?: number;
 }
 
-/** Path segments in meters: move, line, quadratic curve. */
-export type Seg = ['M', number, number] | ['L', number, number] | ['Q', number, number, number, number];
 export type Pt = [number, number];
-type Line = [y: number, x0: number, x1: number];
 
-/** Everything needed to draw a car body. Coordinates in meters, y down, car facing right. */
+/**
+ * A point on a drawn path, in meters: [x, y] is a corner, [x, y, s] a point the path runs smoothly through
+ * (s = how round: 1 is a normal curve, less is tighter).
+ */
+export type Knot = [x: number, y: number, smooth?: number];
+export type Path = Knot[];
+
+/** Lamp lenses as seen from the side. */
+export type LampKind = 'head' | 'drl' | 'tail' | 'amber' | 'fog' | 'dark' | 'reflector';
+
+/** Wheel designs: five spokes, many thin spokes, five pairs, six, ten, five Y-spokes, a cross-spoke mesh. */
+export type RimKind = 'five' | 'multi' | 'twin' | 'six' | 'ten' | 'y' | 'mesh';
+
+/**
+ * Everything needed to draw a car body from the side. Coordinates in meters, y down, car facing right; the shapes
+ * were traced over photos of the real cars, lined up on the wheels.
+ */
 export interface BodyStyle {
-  outline: Seg[];
-  windows: Pt[][];
-  pillars: [x: number, y: number, w: number, h: number][];
-  belt: Line; // chrome strip under the windows
-  shoulder: Line; // highlight along the shoulder
-  crease: Line; // faint lower highlight
-  seams: Seg[][];
-  handles: Pt[];
-  cladding?: number; // y where the dark lower trim starts
-  headlight: Pt[];
-  taillight: Pt[];
-  mirror: Pt;
-  grille: [x: number, y: number, w: number, h: number];
-  fogLight: Pt;
-  fuelCap: Pt;
-  roofRails?: [x0: number, x1: number, y: number];
-  roofRack?: [x0: number, x1: number, y: number];
-  spoiler?: Pt[];
-  spare?: [x: number, y: number, r: number];
-  bullBar?: [x: number, yTop: number, yBottom: number];
+  /** The silhouette (closed). */
+  outline: Path;
+  /** The glasshouse's black parts (window frames, black pillars), drawn under the glass. */
+  dlo: Path[];
+  /** Window glass. */
+  glass: Path[];
+  /** A strip round the glasshouse, e.g. chrome. */
+  dloTrim?: string;
+  /** A roof panel in another colour, e.g. carbon fibre. */
+  roof?: { path: Path; color: string };
+  /** Shading on the body side: darker (e.g. a concave lower door) and lighter areas. */
+  shade?: Path[];
+  shine?: Path[];
+  /** Character lines (open): a sharp edge catching the light, with a shadow under it. */
+  creases: Path[];
+  /** Panel gaps (open): doors, bonnet, boot lid, bumpers. */
+  seams: Path[];
+  /** Door handles: left end (x, y of its middle) and length. */
+  handles: [x: number, y: number, w: number][];
+  /** Handle colour (default: the paint). */
+  handleColor?: string;
+  /** Black plastic: sills, bumper corners, cladding (closed). */
+  trims?: Path[];
+  /** Grilles, intakes and vents seen from the side (dark, closed). */
+  openings?: Path[];
+  /** Thin bright strips (open), e.g. chrome. */
+  chrome?: Path[];
+  lamps: { path: Path; kind: LampKind }[];
+  /** The door mirror: its head (in `color`, default the paint) and the stalk it stands on. */
+  mirror: { head: Path; stalk?: Path; color?: string };
+  fuelDoor?: Path;
+  /**
+   * Wheel arches: the opening's shape around each wheel centre (default a circle of archRadius), and black
+   * cladding of this width round it.
+   */
+  arch?: { path?: Path; cladding?: number };
+  roofRails?: { path: Path; color?: string };
+  spoiler?: Path;
+  /** A spare wheel on the tailgate, under a hard cover. */
+  spare?: { x: number; y: number; r: number; cover: string };
   sideStep?: [x0: number, x1: number, y: number];
-  /** Round headlight instead of the `headlight` shape (x, y, radius), e.g. on a classic off-roader. */
+  /** A round headlamp (x, y, radius), e.g. on a classic off-roader. */
   roundLight?: [x: number, y: number, r: number];
   /** Indicator lamp on top of the front wing. */
   wingLamp?: Pt;
   /** Exposed door hinges (x, y of each). */
   hinges?: Pt[];
-  /** A chrome strip along the side (y, x0, x1). */
-  trim?: Line;
-  /** Wheel design: 'five' (default) or 'multi' (many thin spokes) or 'twin' (paired spokes). */
-  rim?: 'five' | 'multi' | 'twin';
+  rim?: RimKind;
   /** Rim colour (default silver). */
   rimColor?: string;
+  /** Rim size as a share of the wheel radius (default 0.62): big rims have thin tyres. */
+  rimSize?: number;
 }
 
 /** A motorcycle's look: colours and decals on a trail or race frame (geometry comes from the frame type). */

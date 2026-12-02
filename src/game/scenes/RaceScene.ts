@@ -7,7 +7,8 @@ import { telemetry } from '../../telemetry';
 import { sound } from '../audio/sound';
 import { Backdrop } from '../art/backdrop';
 import { makePropTextures } from '../art/props';
-import { makeWorldTextures } from '../art/textures';
+import { Snowfall } from '../art/snowfall';
+import { makeWorldTextures, snowify } from '../art/textures';
 import type { Theme } from '../art/theme';
 import { Weather } from '../art/weather';
 import { Car, type CarPart } from '../car/Car';
@@ -15,7 +16,8 @@ import { getCar, type CarClass, type VehicleBody } from '../car/carData';
 import { applyUpgrades } from '../car/upgrades';
 import { getLevel, starsFor, type LevelDef } from '../levels';
 import { ChunkManager, type LiveCoin, type LivePickup } from '../world/chunks';
-import { Track } from '../world/track';
+import { snowCoverAt, snowGripAt } from '../world/snow';
+import { STAGES, Track } from '../world/track';
 
 type Mode = 'ready' | 'countdown' | 'playing' | 'paused' | 'over';
 
@@ -48,6 +50,8 @@ function freshRun(cls: CarClass) {
     lowFuelWarned: false,
     beepTimer: 0,
     recordToasted: false,
+    /** The road's stage of difficulty reached so far (index into STAGES). */
+    stage: 0,
     overTimer: -1,
     result: null as RunResult | null,
   };
@@ -67,6 +71,7 @@ export class RaceScene extends Phaser.Scene {
   private car!: Car;
   private backdrop!: Backdrop;
   private weather: Weather | null = null;
+  private snowfall: Snowfall | null = null;
   private skyCam: Phaser.Cameras.Scene2D.Camera | null = null;
   private bgCam!: Phaser.Cameras.Scene2D.Camera;
   private cam!: Phaser.Cameras.Scene2D.Camera;
@@ -135,6 +140,8 @@ export class RaceScene extends Phaser.Scene {
       makePropTextures(this, this.texScale);
       this.registry.set('texScale', this.texScale);
     }
+    // Snow-capped copies of the scenery, for levels that climb into the snow.
+    if (this.theme.snow) for (const kind of Object.keys(this.theme.props)) snowify(this, kind, 0.16, this.texScale);
 
     // Two cameras: an unzoomed one for the sky and mountains, and the world camera on top.
     for (const c of [...this.cameras.cameras]) if (c !== this.cameras.main) this.cameras.remove(c);
@@ -148,22 +155,39 @@ export class RaceScene extends Phaser.Scene {
     const items = this.add.layer();
     this.fxBack = this.add.layer();
     const carLayer = this.add.layer();
+    const front = this.add.layer(); // trees on the near side of the road
     this.fxFront = this.add.layer();
-    this.bgCam.ignore([props, ground, items, this.fxBack, carLayer, this.fxFront]);
+    const world = [props, ground, items, this.fxBack, carLayer, front, this.fxFront];
+    this.bgCam.ignore(world);
     this.cam.ignore(bg);
 
     this.backdrop = new Backdrop(this, bg, this.theme);
     this.backdrop.build(W, H);
 
-    // Weather (rain, storms) is drawn over everything by a third, unzoomed camera.
+    // Weather (rain, storms, snow) is drawn over everything by a third, unzoomed camera.
     this.weather = null;
+    this.snowfall = null;
     this.skyCam = null;
-    if (this.theme.weather) {
-      const sky = this.add.layer();
+    let sky: Phaser.GameObjects.Layer | null = null;
+    if (this.theme.weather || this.theme.snow) {
+      sky = this.add.layer();
       this.skyCam = this.cameras.add(0, 0, W, H, false, 'weather');
-      this.skyCam.ignore([bg, props, ground, items, this.fxBack, carLayer, this.fxFront]);
+      this.skyCam.ignore([bg, ...world]);
       this.bgCam.ignore(sky);
       this.cam.ignore(sky);
+    }
+    if (sky && this.theme.snow) {
+      const snow = new Snowfall(this, sky, this.theme.snow, START_X);
+      snow.build(W, H);
+      snow.onChange = (kind) => {
+        if (this.mode !== 'playing') return;
+        if (kind === 'heavy') this.toast('Heavy snow! The road is slippery', 'info');
+        else if (kind === 'light' && this.run.maxX < 1100) this.toast("It's starting to snow", 'info');
+        else if (kind === 'clear') this.toast('The snow has stopped', 'info');
+      };
+      this.snowfall = snow;
+    }
+    if (sky && this.theme.weather) {
       const weather = new Weather(this, sky, this.theme.weather, this.level.track.seed);
       weather.build(W, H);
       weather.onChange = (s) => {
@@ -179,8 +203,8 @@ export class RaceScene extends Phaser.Scene {
     this.world.on('begin-contact', (c) => this.onContact(c, 1));
     this.world.on('end-contact', (c) => this.onContact(c, -1));
     this.world.on('post-solve', (c, imp) => this.onImpact(c, imp));
-    // Wet roads and mud: the tyres grip less.
-    if (this.theme.weather || this.level.track.dirt) this.world.on('pre-solve', (c) => this.roadGrip(c));
+    // Wet roads, snow and mud: the tyres grip less.
+    if (this.theme.weather || this.theme.snow || this.level.track.dirt) this.world.on('pre-solve', (c) => this.roadGrip(c));
 
     this.track = new Track(this.level.track);
     const best = this.levelBest;
@@ -189,7 +213,7 @@ export class RaceScene extends Phaser.Scene {
       this.world,
       this.track,
       this.theme,
-      { props, ground, items },
+      { props, ground, items, front },
       this.texScale,
       new Set(),
       new Set(),
@@ -248,6 +272,7 @@ export class RaceScene extends Phaser.Scene {
       sound.setEngine(false, 900, 0);
       sound.setRain(0);
       this.weather?.destroy();
+      this.snowfall?.destroy();
     });
 
     this.updateCamera(0, true);
@@ -269,6 +294,13 @@ export class RaceScene extends Phaser.Scene {
         bridges: () => this.track.bridges.slice(0, 5).map((b) => [Math.round(b.x0), Math.round(b.x1)]),
         bumps: () => this.track.bumpsIn(0, 3000),
         dirt: () => this.track.dirtIn(0, 3000).map((d) => [+d.x0.toFixed(1), +d.x1.toFixed(1)]),
+        /** Settles the snow at once to what it is where the car stands (after a teleport). */
+        snowNow: () => {
+          const snow = this.snowfall;
+          if (!snow || !this.theme.snow) return null;
+          for (let i = 0; i < 40; i++) snow.update(0.5, this.car.position.x);
+          return { snow: +snow.snow.toFixed(2), cloud: +snow.cloud.toFixed(2), cover: +snowCoverAt(this.theme.snow, this.car.position.x).toFixed(2) };
+        },
         weather: (sky: 'sunny' | 'cloudy' | 'rain' | 'storm') => {
           this.weather?.debugSet(sky);
           if (this.weather) this.backdrop.setOvercast(this.weather.cloud);
@@ -283,6 +315,7 @@ export class RaceScene extends Phaser.Scene {
           y: +this.car.position.y.toFixed(2),
           angle: +this.car.angle.toFixed(2),
           speed: +this.car.speed.toFixed(2),
+          pitch: +(this.car.angle + Math.atan(this.track.slope(this.car.wheelRear.getPosition().x))).toFixed(2),
           fuel: +this.run.fuel.toFixed(1),
           health: +this.run.health.toFixed(1),
           coins: this.run.coins,
@@ -332,6 +365,14 @@ export class RaceScene extends Phaser.Scene {
       this.backdrop.setOvercast(this.weather.cloud);
       sound.setRain(this.mode === 'playing' || this.mode === 'countdown' ? this.weather.rain : 0);
     }
+    if (this.snowfall && this.theme.snow) {
+      const x = this.car.position.x;
+      this.snowfall.update(this.mode === 'paused' ? 0 : real, x);
+      this.backdrop.setOvercast(this.snowfall.cloud);
+      this.backdrop.setSnow(snowCoverAt(this.theme.snow, x));
+      // The wind in a heavy fall (the rain's noise, quieter).
+      sound.setRain(this.mode === 'playing' ? Math.max(0, this.snowfall.snow - 0.55) * 0.6 : 0);
+    }
 
     // Engine voice and dashboard.
     const car = this.car;
@@ -369,7 +410,8 @@ export class RaceScene extends Phaser.Scene {
 
     this.car.savePose();
     // At the lights you can rev the engine, but the car stays put until green.
-    this.car.drive((playing || waiting) && gasDown, playing && brakeDown, playing && this.run.fuel > 0, PHYSICS_STEP, waiting);
+    const ground = -Math.atan(this.track.slope(this.car.wheelRear.getPosition().x));
+    this.car.drive((playing || waiting) && gasDown, playing && brakeDown, playing && this.run.fuel > 0, PHYSICS_STEP, waiting, ground);
     this.world.step(PHYSICS_STEP, 8, 3);
     this.afterStep(PHYSICS_STEP);
   }
@@ -443,8 +485,10 @@ export class RaceScene extends Phaser.Scene {
     const part = this.carGround(c);
     if ((part !== 'rear' && part !== 'front') || !this.car) return;
     const wheel = part === 'rear' ? this.car.wheelRear : this.car.wheelFront;
+    const x = wheel.getPosition().x;
     let grip = this.weather ? this.weather.grip : 1;
-    if (this.track.dirtAt(wheel.getPosition().x)) grip *= this.cls.mudGrip ?? MUD_GRIP;
+    if (this.theme.snow) grip *= snowGripAt(this.theme.snow, x);
+    if (this.track.dirtAt(x)) grip *= this.cls.mudGrip ?? MUD_GRIP;
     // Set every step: a contact keeps its friction until it's set again.
     c.setFriction(Math.sqrt(c.getFixtureA().getFriction() * c.getFixtureB().getFriction()) * grip);
   }
@@ -544,6 +588,11 @@ export class RaceScene extends Phaser.Scene {
       if (run.stallTimer > 1.4 || run.noProgress > 3) this.endRun('fuel');
 
       run.maxX = Math.max(run.maxX, car.position.x);
+      const next = STAGES[run.stage + 1];
+      if (next && next.name !== STAGES[run.stage].name && run.maxX - START_X >= next.from) {
+        run.stage++;
+        this.toast(`${next.name} hills ahead`, 'info');
+      }
       if (!run.recordToasted && this.levelBest > 20 && run.maxX - START_X > this.levelBest) {
         run.recordToasted = true;
         this.toast('New record!', 'bonus');
@@ -844,6 +893,7 @@ export class RaceScene extends Phaser.Scene {
     this.cam.setSize(W, H);
     this.skyCam?.setSize(W, H);
     this.weather?.resize(W, H);
+    this.snowfall?.resize(W, H);
     this.baseZoom = this.fitZoom(W, H);
     this.backdrop.build(W, H);
   }

@@ -2,9 +2,9 @@
 
 A 2D physics driving game in the hill-climb genre, part of the Games platform in
 [JLB3Match](https://github.com/ppoussane/JLB3Match): its server hosts Road Atlas at `/race/`, next to Matchday at `/`,
-and both share player accounts. So far: eleven levels (five Iranian cities and the road to the north among them),
+and both share player accounts. So far: twelve levels (six Iranian places and the road to the north among them),
 eleven cars from three brands and six motorcycles from four, with upgrades, an automatic gearbox with a retro dashboard (a handlebar screen on the motorcycles),
-start lights, coins, fuel, repair toolboxes, crash damage, stunt bonuses, changing weather, accounts with cloud saves,
+start lights, coins, fuel, repair toolboxes, crash damage, stunt bonuses, changing weather and snow, accounts with cloud saves,
 and leaderboards. It installs on phones as an app, and its menus fit a phone held sideways.
 
 ## The repository
@@ -50,7 +50,9 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
 
 - **Vehicles by brand**: the garage lists brands (Toyota, Mercedes-Benz, BMW for cars; Kawasaki, Honda, Ducati, Yamaha
   for motorcycles), then each brand's models. Brand and model names only, no logos (the brands' licences are being
-  arranged; official artwork can replace the drawings later). Each model is a class (physics and price) plus a body (look):
+  arranged; official artwork can replace the drawings later). Every car is drawn from its real side profile (the 2026
+  models): the outline, window line, lamps, creases, arches and wheel design follow the real car, traced over photos
+  lined up on the wheels where a clean side view exists. Each model is a class (physics and price) plus a body (look):
 
   | Brand | Model | Kind | Price | Character |
   |---|---|---|---|---|
@@ -76,20 +78,26 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
   Prado and Land Cruiser 300 with the same physics; saves and leaderboards that hold the old ids are read as the new ones.
 - **Motorcycles** have a rider: trail riders in motocross gear, and race bikes ridden by a woman in one-piece leathers
   (ponytail out of the helmet). The swingarm and fork move with the suspension. Bikes are light and flip easily;
-  hitting the ground with the rider hurts, and the run ends once the rider is down.
+  hitting the ground with the rider hurts, and the run ends once the rider is down. Like real modern bikes they have
+  **wheelie control**: once the front wheel is up, the power fades out as the nose rises (from about 17° to 41° against
+  the road), so even a fully upgraded bike doesn't flip over backwards at full throttle. In the air the rider leans the
+  bike at a steady rate (gas back, brake forward) and holds it still when neither is pressed.
 - **Garage**: pick a brand, then a model; buy it with coins, pick the one you drive, and buy upgrades. Each vehicle has
   its own upgrades: Engine, Tires, Suspension, Fuel tank and Body armor, 8 levels each, getting pricier per level.
 - **Levels** (3 stars each for goal distances). Jaddeye Shomal is free, and every player may unlock **one more level
-  of their choice for free**; the rest cost coins:
+  of their choice for free**; the rest cost coins. Every level starts **easy and gets harder** the further you drive
+  (easy, then medium from 450 m, hard from 1.2 km, harder from 2.5 km and harder still from 4.5 km, with a message as
+  each begins); a level's own numbers give it its character on top of that:
 
   | Level | Background | Price | What's different |
   |---|---|---|---|
-  | Jaddeye Shomal, Iran | snowy mountains, green valleys | free | rolling hills |
+  | Jaddeye Shomal, Iran | snowy mountains, green valleys | free | rolling hills between trees on both sides of the road |
   | Tehran, Iran | the Alborz, the Milad Tower, the Azadi Tower; sunny | 1,000 | smooth highway |
   | Rasht, Iran | the municipality's clock tower, Gilan houses | 1,800 | changing weather (rain, downpours, clouds, sun), mud on the road, a speed bump every 500 m |
+  | Arghavan, Iran | hills covered in flowers, purple Judas trees | 2,200 | spring: purple trees on both sides of the road, flowers and fallen blossom on it |
   | Isfahan, Iran | the Si-o-se-pol, the Imam Mosque's dome; sunny | 2,500 | the road crosses old stone bridges |
   | Shiraz, Iran | Persepolis, cypress gardens | 3,000 | flowers everywhere, cypresses and orange trees |
-  | Deylaman, Iran | green hills above a sea of clouds | 4,500 | the road keeps climbing, steep hills |
+  | Deylaman, Iran | green hills above a sea of clouds | 4,500 | the road keeps climbing, from the sun into the snow |
   | Tokyo, Japan | city at night | 800 | grippy asphalt, gentle roads |
   | Rio de Janeiro, Brazil | seaside | 2,000 | soft sand (less grip) |
   | Dubai, UAE | desert city | 3,500 | long, tall dunes |
@@ -100,6 +108,12 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
 - **Weather** (Rasht): spells of light rain, downpours with thunder, clouds and sun follow each other, the same for every
   run (they come from the level's seed and count from the green light). Rain falls over the scene, grey clouds roll in,
   and a wet road has up to 24% less grip, drying slowly once the rain stops.
+- **Snow** (Deylaman): it starts in the sun; higher up a light snow sets in for a long while, then a heavy fall (a
+  whiteout of big flakes), then it stops and the sky clears over a white world. The snow comes with the distance, not
+  the clock (`snow` in the theme, `src/game/world/snow.ts`), settles patchily at first and then covers the road, the
+  hills and the trees, and a snowy road has up to 15% less grip.
+- **Trees on both sides of the road** (Jaddeye Shomal, Arghavan): a row of trees stands on the near verge, drawn in
+  front of the car, so the car drives between them and the trees behind the road (`front` in the theme).
 - **Mud and speed bumps** (Rasht): patches of mud a few meters long, about one every 130 m, throw mud from the tyres
   and grip less (45% less; knobbly trail-bike tyres only 15%, a race bike's road tyres 55%). A speed bump sits just past
   every 500 m sign, painted yellow and black, with a warning sign before it.
@@ -120,7 +134,8 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
 - **Repair toolboxes** (blue) on the track restore the car to full health, like fuel cans refill the tank.
   You get a warning when the body drops below 30%.
 - Real suspension (sprung wheel joints), air control, engine sound that follows RPM with a different voice per car.
-- Endless track generated from a seed: same seed, same hills for every player. Hills grow over the first 1.2 km.
+- Endless track generated from a seed: same seed, same hills for every player. Hills grow with the distance driven
+  (`STAGES` in `track.ts`).
 - Coins (lines and arcs, bigger 25-coin gems), fuel cans that get further apart, distance signs, your best-distance flag.
 - Damage: roof hits hurt most; the run ends when the car is wrecked, flipped over, or out of fuel.
 - Bonuses for flips and big air.
@@ -155,14 +170,15 @@ src/
   game/
     createGame.ts        Phaser setup (WebGL, falls back to Canvas)
     scenes/RaceScene.ts  game loop: physics, camera, pickups, damage, bonuses
-    world/track.ts       terrain from a seed (hills, climbs, bridges) + coin, fuel and repair layout
+    world/track.ts       terrain from a seed (hills, climbs, bridges, difficulty stages) + coin, fuel and repair layout
+    world/snow.ts        snow that comes with the distance: how hard it falls, how much lies, grip
     world/chunks.ts      streams 16 m chunks: ground physics, drawn hill, props, pickups
     car/carData.ts       brands, the vehicle types (CLASS = physics, BODY = look), old car ids, lookups
     car/models/          the models: toyota.ts, mercedes.ts, bmw.ts, bikes.ts
     car/upgrades.ts      upgrade list, prices, effects, garage stat bars
     car/Car.ts           chassis + wheels + suspension + motor (cars and bikes)
     car/gearbox.ts       automatic gearbox: rpm, torque curve, shift logic
-    car/carDraw.ts       draws a car body and wheels from its data (game and garage)
+    car/carDraw.ts       draws a car body and wheels from its drawing data (BodyStyle in carData.ts), game and garage
     car/bikeDraw.ts      draws a motorcycle and its rider, swingarm and fork
     car/carArt.ts        turns a vehicle into game textures
     levels.ts            the level list (place, theme, track, price, star goals)
@@ -170,9 +186,11 @@ src/
     art/backdrop.ts      sky, sun/moon, clouds, skylines, mountains, sea, islands, villages (+ level thumbnails)
     art/landmarks.ts     Azadi and Milad towers, Rasht's municipality, Si-o-se-pol, Naqsh-e Jahan, Persepolis
     art/weather.ts       rain, storms and sunny spells; wet-road grip
+    art/snowfall.ts      falling snow, haze and whiteout (levels with snow)
     art/props.ts         scenery: lamps, buildings, palms, umbrellas, jungle trees, floating islands...
-    art/propsIran.ts     plane trees, cypresses, orange trees, roses, flower beds, Tehran blocks, Gilan houses
-    art/textures.ts      coins, fuel can, toolbox, trees, signs, start lights, particles
+    art/propsIran.ts     plane trees, cypresses, orange trees, Judas trees, roses, flowering bushes, flower beds,
+                         Tehran blocks, Gilan houses
+    art/textures.ts      coins, fuel can, toolbox, trees, signs, start lights, particles; snow-capped copies
     audio/sound.ts       synthesised engine and sound effects
 ```
 
@@ -184,11 +202,14 @@ src/
 - **Gears:** `GEAR_RATIOS`, `BIKE_GEAR_RATIOS`, shift points and clutch time in `src/game/car/gearbox.ts`; each
   vehicle's `idleRpm`, `redline`, `gears` and `shiftTime` in its `cls` block.
 - **Fuel can and toolbox spacing:** the end of `layout()` in `src/game/world/track.ts`.
+- **How hard the road gets, and where:** `STAGES` in `src/game/world/track.ts` (the same for every level), and how
+  big each stage's hills are in `natural()` there.
+- **Motorcycle control:** `WHEELIE_FROM`, `WHEELIE_CUT` and `BIKE_SPIN` in `src/game/car/Car.ts`.
 - **Levels:** `LEVELS` in `src/game/levels.ts` (track seed, hill height, bumpiness, hill length, climb, bridges, mud,
   speed bumps, price, goals). Mud and bump sizes: `DIRT_EVERY`, `BUMP_HALF` and `BUMP_HEIGHT` in `track.ts`; mud grip:
   `MUD_GRIP` in `RaceScene.ts` and each vehicle's `mudGrip`.
-- **The look and feel of a place:** the themes in `src/game/art/theme.ts` (colours, layers, landmarks, props, gravity,
-  grip, weather odds and wet grip).
+- **The look and feel of a place:** the themes in `src/game/art/theme.ts` (colours, layers, landmarks, props, the
+  near row of trees, gravity, grip, weather odds and wet grip, where the snow falls and lies).
 
 ### Adding a level
 

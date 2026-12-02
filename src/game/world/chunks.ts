@@ -6,6 +6,7 @@ import { IRAN_FIXED_PROPS } from '../art/propsIran';
 import { ORIGINS } from '../art/textures';
 import type { Theme } from '../art/theme';
 import { hashSeed, mulberry32 } from './rng';
+import { snowCoverAt } from './snow';
 import { BUMP_HALF, deck, type Bridge, type CoinSpot, type DirtPatch, type PickupSpot, type Track } from './track';
 
 // Streams the track in 16 m chunks: each chunk owns its physics ground, its
@@ -19,6 +20,8 @@ export interface WorldLayers {
   props: Phaser.GameObjects.Layer;
   ground: Phaser.GameObjects.Layer;
   items: Phaser.GameObjects.Layer;
+  /** In front of the car: the near row of trees. */
+  front: Phaser.GameObjects.Layer;
 }
 
 export interface LiveCoin {
@@ -170,6 +173,7 @@ export class ChunkManager {
     const rand = mulberry32(hashSeed(this.track.spec.seed, index));
     this.drawGround(x0, x1, rand, objects);
     this.placeProps(x0, x1, rand, objects);
+    if (this.theme.front) this.placeFrontRow(x0, x1, objects);
 
     const coins: LiveCoin[] = [];
     const allCoins = this.track.coins;
@@ -279,11 +283,11 @@ export class ChunkManager {
     switch (g.surface) {
       case 'grass': {
         wavyBand(0, 0.36, 0.07, 0.45, g.topDark);
-        // Grass with little blades sticking up from the top edge.
+        // Grass with little blades sticking up from the top edge (fewer as the snow gets deeper).
         const grass: number[] = [];
         for (let x = a; x < b; ) {
           grass.push(x * PPM, (track.bedY(x) - 0.015) * PPM);
-          if (rand() < 0.45 && x + 0.2 < b) {
+          if (rand() < 0.45 * (1 - this.snowAt(x)) && x + 0.2 < b) {
             const w = 0.06 + rand() * 0.07;
             const h = 0.08 + rand() * 0.2;
             const lean = (rand() - 0.5) * 0.08;
@@ -344,16 +348,31 @@ export class ChunkManager {
       }
     }
 
+    if (this.theme.snow) this.drawSnow(a, b, objects);
     for (const patch of track.dirtIn(a, b)) this.drawDirt(patch, a, b, x0, x1, objects);
     for (const c of track.bumpsIn(a, b)) this.drawBump(c, a, b, objects);
 
-    // A few flowers (lots in a garden city), on stalks.
+    // Fallen blossom lying on the road.
+    if (g.petals) {
+      for (let i = 0; i < 30; i++) {
+        const x = x0 + rand() * CHUNK_M;
+        const col = g.petals[Math.floor(rand() * g.petals.length)];
+        const w = 0.05 + rand() * 0.05;
+        if (track.bridgeAt(x)) continue;
+        const e = this.scene.add.ellipse(x * PPM, (track.bedY(x) + 0.01 + rand() * 0.05) * PPM, w * PPM, w * 0.55 * PPM, col);
+        e.setSmoothness(8);
+        this.layers.ground.add(e);
+        objects.push(e);
+      }
+    }
+
+    // A few flowers (lots in a garden city), on stalks; none under the snow.
     if (g.flowers) {
       const flowers = Math.floor(rand() * (g.flowerCount ?? 5));
       for (let i = 0; i < flowers; i++) {
         const x = x0 + rand() * CHUNK_M;
         const col = g.flowers[Math.floor(rand() * g.flowers.length)];
-        if (track.bridgeAt(x)) continue;
+        if (track.bridgeAt(x) || this.snowAt(x) > 0.3) continue;
         const y = track.bedY(x);
         const tall = 0.1 + rand() * 0.14;
         if (tall > 0.16) {
@@ -420,6 +439,57 @@ export class ChunkManager {
       e.setSmoothness(10);
       this.layers.ground.add(e);
       objects.push(e);
+    }
+  }
+
+  /** How much snow lies on the ground at x (0 on levels without snow). */
+  private snowAt(x: number): number {
+    return this.theme.snow ? snowCoverAt(this.theme.snow, x) : 0;
+  }
+
+  /**
+   * Snow lying on the ground over [a, b]. Where it's thin it lies in patches (in the dips of a gentle wave that
+   * depends on x alone, so patches join up across chunk seams); deeper on, it covers everything.
+   */
+  private drawSnow(a: number, b: number, objects: Phaser.GameObjects.GameObject[]): void {
+    const track = this.track;
+    if (this.snowAt(a) <= 0 && this.snowAt(b) <= 0) return;
+    const depth = (x: number) => {
+      const c = this.snowAt(x);
+      if (c <= 0) return 0;
+      const n = 0.5 + 0.3 * Math.sin(x * 1.31 + 0.6) + 0.2 * Math.sin(x * 0.47 + 2.1);
+      const t = Math.max(0, Math.min(1, (c * 1.35 - n) / 0.12));
+      return t * (0.05 + 0.09 * c) * (0.88 + 0.12 * Math.sin(x * 6.7));
+    };
+    const xs: number[] = [];
+    for (let x = a; x < b; x += 0.1) xs.push(x);
+    xs.push(b);
+    const runs: number[][] = [];
+    let run: number[] = [];
+    for (const x of xs) {
+      if (depth(x) > 0.002) run.push(x);
+      else if (run.length) {
+        runs.push(run);
+        run = [];
+      }
+    }
+    if (run.length) runs.push(run);
+    const poly = (r: number[], top: (x: number) => number, bottom: (x: number) => number, color: number) => {
+      const p: number[] = [];
+      for (const x of r) p.push(x * PPM, top(x) * PPM);
+      for (let i = r.length - 1; i >= 0; i--) p.push(r[i] * PPM, bottom(r[i]) * PPM);
+      const shape = this.scene.add.polygon(0, 0, p, color).setOrigin(0, 0);
+      this.layers.ground.add(shape);
+      objects.push(shape);
+    };
+    for (const r of runs) {
+      if (r.length < 2) continue;
+      // Deep snow buries the grass: the white reaches down over the green band under the road.
+      const top = (x: number) => track.bedY(x) - depth(x);
+      const bottom = (x: number) => track.bedY(x) + (0.06 + 0.34 * this.snowAt(x)) * Math.min(1, depth(x) / 0.03);
+      poly(r, top, bottom, 0xeef3f8);
+      poly(r, (x) => bottom(x) - 0.09 * Math.min(1, depth(x) / 0.03), bottom, 0xd3dfea);
+      poly(r, top, (x) => top(x) + 0.35 * depth(x), 0xffffff);
     }
   }
 
@@ -560,7 +630,9 @@ export class ChunkManager {
       const [lo, hi] = info.scale ?? [0.75, 1.3];
       const scale = lo + rand() * (hi - lo);
       const lift = info.float ? info.float[0] + rand() * (info.float[1] - info.float[0]) : 0;
-      const img = this.image(this.layers.props, kind, x, track.groundY(x) + info.sink - lift, objects, scale);
+      // Up in the snow, trees, houses and rocks wear it too.
+      const snowy = this.theme.snow && rand() < this.snowAt(x) * 1.25 - 0.1 && this.scene.textures.exists(`${kind}-snow`);
+      const img = this.image(this.layers.props, snowy ? `${kind}-snow` : kind, x, track.groundY(x) + info.sink - lift, objects, scale);
       // Buildings and lamps keep their orientation; nature gets mirrored for variety.
       if (rand() < 0.5 && !['lamp', 'building', 'building2', 'sandhouse', 'lifeguard', ...IRAN_FIXED_PROPS].includes(kind)) img.setFlipX(true);
       const shade = 0.85 + rand() * 0.15;
@@ -597,5 +669,40 @@ export class ChunkManager {
 
     if (x0 <= 6 && 6 < x1) this.image(this.layers.props, 'gate', 6, 0.05, objects);
     if (x0 <= -12 && -12 < x1) this.image(this.layers.props, 'fence', -12.4, 0.1, objects);
+  }
+
+  /**
+   * The near row of trees, drawn in front of the car: they stand on the near verge, a little below the road, and
+   * look bigger and a shade darker for being closer. With the trees behind the road, the car drives between them.
+   * The road is cut into slots of `every` meters with at most one tree each, placed so that two trees are never
+   * closer than `gap`; each slot has its own random numbers, so chunk seams don't matter.
+   */
+  private placeFrontRow(x0: number, x1: number, objects: Phaser.GameObjects.GameObject[]): void {
+    const row = this.theme.front;
+    if (!row) return;
+    const track = this.track;
+    const kinds = Object.keys(row.props);
+    const total = kinds.reduce((s, k) => s + row.props[k], 0);
+    for (let k = Math.floor(x0 / row.every); k * row.every < x1; k++) {
+      const rand = mulberry32(hashSeed(track.spec.seed ^ 0x0f0e, k));
+      const x = k * row.every + rand() * (row.every - row.gap);
+      if (x < x0 || x >= x1 || rand() > (row.chance ?? 1)) continue;
+      let r = rand() * total;
+      let kind = kinds[0];
+      for (const name of kinds) {
+        r -= row.props[name];
+        if (r <= 0) {
+          kind = name;
+          break;
+        }
+      }
+      if (x > -4 && x < 12) continue; // keep the start gate and the lights in view
+      if (track.bridgeAt(x - 2) || track.bridgeAt(x + 2)) continue;
+      const scale = row.scale[0] + rand() * (row.scale[1] - row.scale[0]);
+      const shade = 0.72 + rand() * 0.12;
+      const img = this.image(this.layers.front, kind, x, track.groundY(x) + row.drop, objects, scale);
+      img.setFlipX(rand() < 0.5);
+      img.setTint(Phaser.Display.Color.GetColor(255 * shade, 255 * shade, 255 * shade));
+    }
   }
 }

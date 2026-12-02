@@ -1855,29 +1855,6 @@ kbd {
   background: rgba(20, 30, 50, 0.7);
 }
 
-.level-diff {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #fff;
-}
-
-.diff-1 {
-  background: #2fb145;
-}
-
-.diff-2 {
-  background: #f08a1c;
-}
-
-.diff-3 {
-  background: #e0402e;
-}
-
 .level-body {
   display: flex;
   flex-direction: column;
@@ -2945,7 +2922,6 @@ kbd {
   .level-progress {
     font-size: 11px;
   }
-  .level-diff,
   .level-thumb .stage-tag {
     top: 5px;
     padding: 1px 7px;

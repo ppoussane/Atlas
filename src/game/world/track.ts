@@ -10,8 +10,6 @@ export interface TrackSpec {
   hillHeight: number;
   /** 1 = normal small bumps. */
   bumpiness: number;
-  /** Meters until hills reach full size. */
-  rampLength: number;
   /** Meters of flat road at the start. */
   flatStart: number;
   /** Meters of track that get coins and fuel laid out. */
@@ -76,6 +74,31 @@ export interface PickupSpot {
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/**
+ * How hard the road is (meters from the start -> 0..1.3), the same on every level: easy at first, then medium, hard
+ * and harder. It rises between these points and levels off at each, so every stage gets a stretch of its own.
+ */
+export const STAGES: { from: number; d: number; name: string }[] = [
+  { from: 0, d: 0, name: 'Easy' },
+  { from: 450, d: 0.3, name: 'Medium' },
+  { from: 1200, d: 0.62, name: 'Hard' },
+  { from: 2500, d: 0.9, name: 'Harder' },
+  { from: 4500, d: 1.1, name: 'Hardest' },
+  { from: 8000, d: 1.3, name: 'Hardest' },
+];
+
+export function difficultyAt(s: number): number {
+  if (s <= 0) return 0;
+  for (let i = 1; i < STAGES.length; i++) {
+    const b = STAGES[i];
+    if (s < b.from) {
+      const a = STAGES[i - 1];
+      return lerp(a.d, b.d, smooth((s - a.from) / (b.from - a.from)));
+    }
+  }
+  return STAGES[STAGES.length - 1].d;
+}
+
 /** A bridge deck: straight from bank to bank, with a gentle hump in the middle. */
 export function deck(b: Bridge, x: number): number {
   const t = (x - b.x0) / (b.x1 - b.x0);
@@ -94,6 +117,8 @@ export class Track {
   private readonly small: Noise1D;
   private readonly long: Noise1D;
   private readonly long0: number;
+  /** Height gained by the steady climb after each whole meter from the start (levels that climb). */
+  private readonly climbed: Float32Array | null = null;
   private readonly dirtCache = new Map<number, DirtPatch | null>();
 
   constructor(readonly spec: TrackSpec) {
@@ -103,23 +128,46 @@ export class Track {
     this.small = new Noise1D(s * 31 + 3);
     this.long = new Noise1D(s * 31 + 4);
     this.long0 = this.long.get(spec.flatStart / 260);
+    if (spec.climb) {
+      // The climb starts gently too: a third of its steepness at first, all of it from the hard stage on.
+      const n = Math.ceil(spec.length + 500);
+      const t = new Float32Array(n + 1);
+      for (let i = 1; i <= n; i++) {
+        const u = i - 0.5;
+        t[i] = t[i - 1] + (u < 20 ? 0 : spec.climb * lerp(0.3, 1, smooth((u - 20) / 1500)));
+      }
+      this.climbed = t;
+    }
     if (spec.bridges) this.placeBridges();
     this.layout();
   }
 
-  /** The hills alone, without bridges (meters, up). */
+  /** The hills alone, without bridges (meters, up). They grow with the distance driven (see STAGES). */
   natural(x: number): number {
-    const { flatStart, rampLength, hillHeight: H, bumpiness: B } = this.spec;
+    const { flatStart, hillHeight: H, bumpiness: B } = this.spec;
     if (x <= flatStart) return 0;
+    const s = x - flatStart;
     const wl = this.spec.wavelength ?? 1;
-    const fade = smooth((x - flatStart) / 45);
-    const d = smooth((x - flatStart) / rampLength);
-    const big = this.big.get(x / (34 * wl)) * lerp(3.4, 7.5, d) * H;
-    const mid = this.mid.get(x / (12 * wl)) * lerp(0.9, 2.2, d) * H;
-    const small = this.small.get(x / 4.1) * lerp(0.06, 0.3, d) * B;
-    const long = (this.long.get(x / 260) - this.long0) * 22 * H;
-    const climb = (this.spec.climb ?? 0) * Math.max(0, x - flatStart - 20) * smooth((x - flatStart) / 120);
-    return fade * (big + mid + small + long) + climb;
+    const fade = smooth(s / 45);
+    const d = difficultyAt(s);
+    // Steep levels (big or short waves) start as gently as the others and grow into themselves by the hard stage.
+    const steep = H / wl;
+    const calm = steep > 1 ? lerp(1 / steep, 1, smooth(d / 0.62)) : 1;
+    const big = this.big.get(x / (34 * wl)) * (2.4 + 5.6 * d) * H * calm;
+    const mid = this.mid.get(x / (12 * wl)) * (0.6 + 1.7 * d) * H * calm;
+    const small = this.small.get(x / 4.1) * (0.04 + 0.28 * d) * B;
+    const long = (this.long.get(x / 260) - this.long0) * (13 + 10 * d) * H * calm;
+    return fade * (big + mid + small + long) + this.climbAt(s);
+  }
+
+  /** Height gained by the steady climb, s meters from the start. */
+  private climbAt(s: number): number {
+    const t = this.climbed;
+    if (!t) return 0;
+    const n = t.length - 1;
+    if (s >= n) return t[n] + (s - n) * (this.spec.climb ?? 0);
+    const i = Math.floor(s);
+    return t[i] + (t[i + 1] - t[i]) * (s - i);
   }
 
   /** Ground height in meters at world x (positive = up): the hills (with any speed bump), or a bridge deck. This is what you drive on. */

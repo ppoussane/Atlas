@@ -591,3 +591,82 @@ export function makeWorldTextures(scene: Phaser.Scene, s: number): void {
   glow('glow', '255,244,180');
   glow('glow-blue', '170,215,255');
 }
+
+/**
+ * A snowy copy of a world texture, saved as `${key}-snow`: snow lies along every edge that faces up (the tops of a
+ * pine's tiers, a canopy, a roof, a rock), `depth` meters deep, with frost fading out below it and a cold tint over
+ * the rest. Works on any prop, so nothing is drawn twice.
+ */
+export function snowify(scene: Phaser.Scene, key: string, depth: number, texScale: number): string {
+  const out = `${key}-snow`;
+  if (!scene.textures.exists(key)) return key;
+  const src = scene.textures.get(key).getSourceImage() as HTMLCanvasElement;
+  const w = src.width;
+  const h = src.height;
+  if (scene.textures.exists(out)) scene.textures.remove(out);
+  const tex = scene.textures.createCanvas(out, w, h);
+  if (!tex) return key;
+  const ctx = tex.context;
+  ctx.drawImage(src, 0, 0);
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const solid = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) solid[i] = d[i * 4 + 3] > 150 ? 1 : 0;
+  const alpha = (i: number) => d[i * 4 + 3];
+  const px = depth * PPM * texScale;
+  const mix = (i: number, r: number, g: number, b: number, t: number) => {
+    d[i * 4] += (r - d[i * 4]) * t;
+    d[i * 4 + 1] += (g - d[i * 4 + 1]) * t;
+    d[i * 4 + 2] += (b - d[i * 4 + 2]) * t;
+  };
+  // How far each pixel is below an edge that faces up: first straight down its column. An edge counts where it's
+  // clear a few pixels straight up, so the soft sides of a trunk or a wall don't catch snow...
+  const far = 1e6;
+  const lift = 3;
+  const down = new Float32Array(w * h).fill(far);
+  for (let x = 0; x < w; x++) {
+    let since = far;
+    for (let y = 0; y < h; y++) {
+      const i = y * w + x;
+      if (!solid[i]) since = far;
+      else if (y < lift || alpha(i - lift * w) < 60) since = 0;
+      else if (since < far) since++;
+      down[i] = since;
+    }
+  }
+  // ...then across: on a steep roof or branch the snow is as thick as on a flat one, measured across the slope.
+  const reach = Math.ceil(px * 1.3);
+  const dist = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      let m = down[i];
+      if (m === far) {
+        dist[i] = far;
+        continue;
+      }
+      for (let k = 1; k <= reach && k < m; k++) {
+        if (x - k >= 0 && down[i - k] + k < m) m = down[i - k] + k;
+        if (x + k < w && down[i + k] + k < m) m = down[i + k] + k;
+      }
+      dist[i] = m;
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    // A little deeper here and there, so the snow line isn't ruler-straight.
+    const deep = Math.max(2, px * (0.8 + 0.2 * Math.sin(x * 0.19) + 0.12 * Math.sin(x * 0.71 + 1)));
+    for (let y = 0; y < h; y++) {
+      const i = y * w + x;
+      const since = dist[i];
+      if (since === far) continue;
+      if (since < deep * 0.72) mix(i, 250, 252, 255, 1);
+      else if (since < deep) mix(i, 214, 226, 238, 1); // the bluish underside of the snow
+      else if (since < deep * 1.6) mix(i, 232, 240, 248, 0.3); // frost
+      else mix(i, 222, 232, 242, 0.12);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  tex.refresh();
+  ORIGINS[out] = ORIGINS[key];
+  return out;
+}

@@ -1,6 +1,8 @@
 // A theme pack: everything that makes a place look and feel different.
 // Levels pick a theme; several levels can share one.
 
+import type { SnowSpec } from '../world/snow';
+
 export type LayerKind = 'mountains' | 'hills' | 'city' | 'canopy' | 'sea' | 'islands' | 'cloudsea' | 'stars' | 'landmark' | 'village';
 
 /** Famous buildings drawn in the background of a city (see landmarks.ts). */
@@ -26,6 +28,7 @@ export interface BackdropLayer {
   at?: number; // landmark: where it stands at the start, as a fraction of the screen width
   cypress?: string; // hills: tall thin cypress trees on the ridge
   houses?: string; // hills: little houses on the ridge (roof colour)
+  flowers?: string[]; // hills: the slopes are covered in flowers of these colours
 }
 
 export type Surface = 'grass' | 'asphalt' | 'sand' | 'cloud';
@@ -40,6 +43,25 @@ export interface GroundStyle {
   specks: number[]; // pebbles, shells...
   flowers?: number[];
   flowerCount?: number; // most flowers per 16 m of ground (default 5)
+  petals?: number[]; // fallen blossom lying on the road
+}
+
+/**
+ * Trees on the near side of the road, drawn in front of the car: with the ones behind the road, the car drives
+ * between two rows of trees. They stand a little lower (the near verge) and look bigger, being closer.
+ */
+export interface FrontRow {
+  props: Record<string, number>;
+  /** About one tree every this many meters... */
+  every: number;
+  /** ...and never two closer than this. */
+  gap: number;
+  /** Share of the places that get a tree (default 1). */
+  chance?: number;
+  /** Size compared with the same tree behind the road. */
+  scale: [number, number];
+  /** How far below the road their roots are (meters). */
+  drop: number;
 }
 
 /** Changing weather: how often each kind comes up, and how wet roads lose grip. */
@@ -67,6 +89,10 @@ export interface Theme {
   gravity: number; // m/s^2
   friction: number; // ground grip
   weather?: WeatherSpec;
+  /** Snow that comes with the distance driven (see world/snow.ts). */
+  snow?: SnowSpec;
+  /** A row of trees in front of the road. */
+  front?: FrontRow;
 }
 
 export const VALLEY: Theme = {
@@ -96,6 +122,7 @@ export const VALLEY: Theme = {
     flowers: [0xffffff, 0xffe066, 0xff8fab, 0xb5a7ff],
   },
   props: { tree: 3, tree2: 2, pine: 2, bush: 3, rock: 1 },
+  front: { props: { tree: 3, tree2: 2, pine: 2 }, every: 17, gap: 7, chance: 0.9, scale: [1.15, 1.45], drop: 0.9 },
   dust: 'dust',
   gravity: 12,
   friction: 0.9,
@@ -459,7 +486,11 @@ export const SHIRAZ: Theme = {
   friction: 0.92,
 };
 
-/** Deylaman, high in the hills of Gilan: green slopes above a sea of clouds, and the road keeps climbing. */
+/**
+ * Deylaman, high in the hills of Gilan: green slopes above a sea of clouds, and the road keeps climbing into the snow.
+ * It sets off in the sun; higher up a light snow sets in for a long while, then a heavy fall, and past it the sky
+ * clears over a white world.
+ */
 export const DEYLAMAN: Theme = {
   id: 'deylaman',
   name: 'Deylaman',
@@ -492,4 +523,100 @@ export const DEYLAMAN: Theme = {
   dust: 'dust',
   gravity: 12,
   friction: 0.95,
+  snow: {
+    fall: [
+      [0, 0, 0],
+      [280, 0, 0.12],
+      [420, 0.2, 0.55], // the first flakes
+      [700, 0.3, 0.6],
+      [900, 0.16, 0.5], // a light snow for a long while
+      [1150, 0.32, 0.62],
+      [1320, 1, 1], // heavy snow
+      [1700, 1, 1],
+      [1850, 0.12, 0.45],
+      [1960, 0, 0.12], // it stops, and the sky clears
+      [2150, 0, 0],
+    ],
+    cover: [
+      [400, 0],
+      [650, 0.3],
+      [1100, 0.6],
+      [1450, 1],
+    ],
+    grip: 0.15,
+  },
+};
+
+/**
+ * Arghavan: spring, when the Judas trees (arghavan) bloom purple. Flowers on the slopes all the way to the
+ * mountains, fallen blossom on the road, and purple trees on both sides of it.
+ */
+export const ARGHAVAN: Theme = {
+  id: 'arghavan',
+  name: 'Arghavan',
+  sky: ['#4a8fd8', '#8cc3f0', '#e2eefa', '#fbeef6'],
+  sun: { x: 0.78, y: 0.18, core: '#fffdf0', glow: 'rgba(255, 232, 210, 0.55)' },
+  cloudCount: 4,
+  layers: [
+    { kind: 'mountains', top: '#bcb5da', bottom: '#a29cc6', heightFrac: 0.36, baseFrac: 0.6, snow: true, px: 0.02, py: 0.01, seed: 1461 },
+    {
+      kind: 'hills',
+      top: '#afd384',
+      bottom: '#97c26f',
+      trees: '#a34a93',
+      flowers: ['#c45aa8', '#e08cc6', '#ffffff', '#f4d35e'],
+      heightFrac: 0.2,
+      baseFrac: 0.67,
+      px: 0.04,
+      py: 0.02,
+      seed: 1462,
+    },
+    {
+      kind: 'hills',
+      top: '#97c76d',
+      bottom: '#7cb158',
+      trees: '#93408a',
+      flowers: ['#b1449b', '#d873b8', '#ffffff', '#f7c948', '#9c6ad6'],
+      heightFrac: 0.15,
+      baseFrac: 0.74,
+      px: 0.09,
+      py: 0.045,
+      seed: 1463,
+    },
+    {
+      kind: 'hills',
+      top: '#82bd5b',
+      bottom: '#66a448',
+      trees: '#9a3f8c',
+      flowers: ['#c24fa6', '#e58ccb', '#ffffff', '#f6d04d', '#9b5fe0'],
+      heightFrac: 0.1,
+      baseFrac: 0.8,
+      px: 0.2,
+      py: 0.09,
+      seed: 1464,
+    },
+  ],
+  ground: {
+    surface: 'grass',
+    top: 0x66b947,
+    topLight: 0xa6e07a,
+    topDark: 0x418b35,
+    layers: [
+      { from: 0.26, to: null, color: 0x9b6a3f },
+      { from: 1.35, to: 1.7, color: 0x855733 },
+      { from: 2.6, to: null, color: 0x855733 },
+      { from: 3.55, to: 3.95, color: 0x6b4527 },
+      { from: 5.1, to: null, color: 0x6b4527 },
+    ],
+    specks: [0xb47d48, 0x7a4c24, 0xc69060],
+    flowers: [0xc24fa6, 0xe58ccb, 0xffffff, 0xf6d04d, 0x9b5fe0, 0xff86c4],
+    flowerCount: 44,
+    petals: [0xc75aa9, 0xd979bb, 0xb2449a, 0xeaa2d6],
+  },
+  props: { arghavan: 5, arghavan2: 3, bloombush: 3, flowerbed: 2, rosebush: 1 },
+  propGap: [2, 6],
+  front: { props: { arghavan: 3, arghavan2: 2 }, every: 12, gap: 5, chance: 0.92, scale: [1.15, 1.4], drop: 0.9 },
+  dust: 'dust',
+  gravity: 12,
+  friction: 0.93,
 };

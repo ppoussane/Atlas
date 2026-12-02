@@ -1,4 +1,4 @@
-import { CITY_NIGHT, DESERT_CITY, DEYLAMAN, ISFAHAN, JUNGLE, RASHT, SEASIDE, SHIRAZ, SKY, TEHRAN, VALLEY, type Theme } from './art/theme';
+import { ARGHAVAN, CITY_NIGHT, DESERT_CITY, DEYLAMAN, ISFAHAN, JUNGLE, RASHT, SEASIDE, SHIRAZ, SKY, TEHRAN, VALLEY, type Theme } from './art/theme';
 import type { TrackSpec } from './world/track';
 
 // Levels: a place, a theme pack, and a track. A level is just data, so adding
@@ -12,24 +12,17 @@ export interface LevelDef {
   place: string; // country or region
   theme: Theme;
   price: number; // coins to unlock (0 = open from the start)
-  difficulty: 1 | 2 | 3;
   feature: string; // what makes it play differently
   track: TrackSpec;
   goals: [number, number, number]; // distances for 1, 2 and 3 stars
 }
 
-const track = (
-  seed: number,
-  hillHeight: number,
-  bumpiness: number,
-  rampLength: number,
-  wavelength: number,
-  extra: Partial<TrackSpec> = {},
-): TrackSpec => ({
+// Every road starts easy and gets harder the further you drive (see STAGES in track.ts); a level's numbers set its
+// character on top of that: hill height, small bumps and how long the waves are.
+const track = (seed: number, hillHeight: number, bumpiness: number, wavelength: number, extra: Partial<TrackSpec> = {}): TrackSpec => ({
   seed,
   hillHeight,
   bumpiness,
-  rampLength,
   wavelength,
   flatStart: 14,
   length: 20000,
@@ -44,9 +37,8 @@ export const LEVELS: LevelDef[] = [
     place: 'Iran',
     theme: VALLEY,
     price: 0,
-    difficulty: 1,
     feature: 'Mountain road',
-    track: track(20261128, 1, 1, 1200, 1),
+    track: track(20261128, 1, 1, 1),
     goals: [500, 1000, 2000],
   },
   {
@@ -55,9 +47,8 @@ export const LEVELS: LevelDef[] = [
     place: 'Iran',
     theme: TEHRAN,
     price: 1000,
-    difficulty: 1,
     feature: 'Smooth highway',
-    track: track(1401, 0.7, 0.35, 1400, 1.25),
+    track: track(1401, 0.7, 0.35, 1.25),
     goals: [600, 1200, 2400],
   },
   {
@@ -66,9 +57,18 @@ export const LEVELS: LevelDef[] = [
     place: 'Iran',
     theme: RASHT,
     price: 1800,
-    difficulty: 2,
     feature: 'Rain, mud and speed bumps',
-    track: track(1402, 0.85, 0.7, 1200, 1.05, { dirt: true, speedBumps: 500 }),
+    track: track(1402, 0.85, 0.7, 1.05, { dirt: true, speedBumps: 500 }),
+    goals: [500, 1000, 2000],
+  },
+  {
+    id: 'arghavan',
+    name: 'Arghavan',
+    place: 'Iran',
+    theme: ARGHAVAN,
+    price: 2200,
+    feature: 'Purple trees in bloom',
+    track: track(1406, 0.9, 0.5, 1.15),
     goals: [500, 1000, 2000],
   },
   {
@@ -77,9 +77,8 @@ export const LEVELS: LevelDef[] = [
     place: 'Iran',
     theme: ISFAHAN,
     price: 2500,
-    difficulty: 2,
     feature: 'Old stone bridges',
-    track: track(1403, 0.9, 0.45, 1100, 1.2, { bridges: true }),
+    track: track(1403, 0.9, 0.45, 1.2, { bridges: true }),
     goals: [500, 1000, 2000],
   },
   {
@@ -88,9 +87,8 @@ export const LEVELS: LevelDef[] = [
     place: 'Iran',
     theme: SHIRAZ,
     price: 3000,
-    difficulty: 2,
     feature: 'Flower gardens',
-    track: track(1404, 0.95, 0.6, 1000, 1.0),
+    track: track(1404, 0.95, 0.6, 1.0),
     goals: [450, 900, 1800],
   },
   {
@@ -99,10 +97,9 @@ export const LEVELS: LevelDef[] = [
     place: 'Iran',
     theme: DEYLAMAN,
     price: 4500,
-    difficulty: 3,
-    feature: 'Climb the hills',
-    track: track(1405, 1.2, 0.9, 700, 0.8, { climb: 0.075 }),
-    goals: [350, 700, 1400],
+    feature: 'Climb into the snow',
+    track: track(1405, 1.2, 0.9, 0.8, { climb: 0.075 }),
+    goals: [450, 900, 1800],
   },
   {
     id: 'tokyo',
@@ -110,9 +107,8 @@ export const LEVELS: LevelDef[] = [
     place: 'Japan',
     theme: CITY_NIGHT,
     price: 800,
-    difficulty: 1,
     feature: 'Grippy asphalt',
-    track: track(3307, 0.65, 0.35, 1500, 1.2),
+    track: track(3307, 0.65, 0.35, 1.2),
     goals: [600, 1200, 2400],
   },
   {
@@ -121,9 +117,8 @@ export const LEVELS: LevelDef[] = [
     place: 'Brazil',
     theme: SEASIDE,
     price: 2000,
-    difficulty: 2,
     feature: 'Soft sand',
-    track: track(9121, 0.85, 0.6, 1200, 1.1),
+    track: track(9121, 0.85, 0.6, 1.1),
     goals: [500, 1000, 2000],
   },
   {
@@ -132,9 +127,8 @@ export const LEVELS: LevelDef[] = [
     place: 'United Arab Emirates',
     theme: DESERT_CITY,
     price: 3500,
-    difficulty: 2,
     feature: 'Long dunes',
-    track: track(5150, 1.15, 0.45, 1000, 1.5),
+    track: track(5150, 1.15, 0.45, 1.5),
     goals: [450, 900, 1800],
   },
   {
@@ -143,10 +137,9 @@ export const LEVELS: LevelDef[] = [
     place: 'Brazil',
     theme: JUNGLE,
     price: 5000,
-    difficulty: 3,
     feature: 'Slippery mud',
-    track: track(7781, 0.95, 2.0, 900, 0.85),
-    goals: [400, 800, 1600],
+    track: track(7781, 0.95, 2.0, 0.85),
+    goals: [450, 900, 1800],
   },
   {
     id: 'sky',
@@ -154,9 +147,8 @@ export const LEVELS: LevelDef[] = [
     place: 'Above the clouds',
     theme: SKY,
     price: 8000,
-    difficulty: 3,
     feature: 'Low gravity',
-    track: track(4242, 1.35, 0.8, 900, 1.3),
+    track: track(4242, 1.35, 0.8, 1.3),
     goals: [500, 1000, 2000],
   },
 ];

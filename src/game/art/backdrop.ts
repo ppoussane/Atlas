@@ -14,7 +14,25 @@ interface LiveLayer {
   spec: BackdropLayer;
   tile: Phaser.GameObjects.TileSprite;
   fill: Phaser.GameObjects.Rectangle | null;
+  /** The same layer under snow, faded in on top as the snow settles (levels with snow). */
+  snowTile: Phaser.GameObjects.TileSprite | null;
+  snowFill: Phaser.GameObjects.Rectangle | null;
   baseY: number;
+}
+
+/** A hill or mountain layer as it looks under snow: white slopes, dark green trees, white roofs. */
+function snowyLayer(spec: BackdropLayer): BackdropLayer | null {
+  if (spec.kind !== 'mountains' && spec.kind !== 'hills') return null;
+  const far = spec.kind === 'mountains';
+  return {
+    ...spec,
+    top: far ? '#eef3f8' : '#f6f9fc',
+    bottom: far ? '#c9d5e1' : '#d9e3ec',
+    snow: false,
+    trees: spec.trees ? '#47634f' : undefined,
+    houses: spec.houses ? '#eef2f6' : undefined,
+    flowers: undefined,
+  };
 }
 
 interface Cloud {
@@ -98,6 +116,24 @@ function drawRidgeLayer(ctx: CanvasRenderingContext2D, spec: BackdropLayer, tw: 
       for (let i = x - 1; i >= start; i--) ctx.lineTo(i, yAt(i) + (hs[i] - line) * h * 0.6 * (0.75 + 0.25 * Math.sin(i * 0.09)));
       ctx.closePath();
       ctx.fill();
+    }
+  }
+
+  if (spec.flowers) {
+    // Slopes covered in flowers: a speckle of colour, thicker towards the bottom of the layer.
+    const rand = mulberry32(spec.seed * 13 + 5);
+    const n = Math.round((tw * h) / 55);
+    for (let i = 0; i < n; i++) {
+      const x = rand() * tw;
+      const top = yAt(x) + 3;
+      const y = top + Math.sqrt(rand()) * (h - top);
+      const r = Math.max(0.8, h * (0.004 + rand() * 0.006) * (0.6 + (0.6 * y) / h));
+      ctx.fillStyle = spec.flowers[Math.floor(rand() * spec.flowers.length)];
+      wrapped(tw, x, r * 2, (cx) => {
+        ctx.beginPath();
+        ctx.arc(cx, y, r, 0, TAU);
+        ctx.fill();
+      });
     }
   }
 
@@ -505,6 +541,7 @@ export class Backdrop {
   private stormClouds: Cloud[] = [];
   private sun: Phaser.GameObjects.Image | null = null;
   private overcast = 0;
+  private snow = 0;
   private W = 0;
   private H = 0;
 
@@ -539,9 +576,10 @@ export class Backdrop {
       this.clouds.push({ img, x: rand() * (W + 600), y: H * (0.07 + rand() * 0.33), speed: 4 + rand() * 9, par: 0.015 + rand() * 0.03 });
     }
 
-    if (theme.weather) {
-      // Rain clouds, low and grey, that roll in with bad weather (see setOvercast).
-      for (let i = 0; i < 3; i++) pixelTexture(scene, `bg-cloud-dark-${i}`, 512, 200, (c) => drawCloud(c, 211 + i * 13, '#aab5c2', '#76828f'));
+    if (theme.weather || theme.snow) {
+      // Rain clouds, low and grey, that roll in with bad weather (see setOvercast); snow clouds are paler.
+      const [cl, cs] = theme.snow ? ['#d3dae2', '#a6b1bd'] : ['#aab5c2', '#76828f'];
+      for (let i = 0; i < 3; i++) pixelTexture(scene, `bg-cloud-dark-${i}`, 512, 200, (c) => drawCloud(c, 211 + i * 13, cl, cs));
       const r2 = mulberry32(91);
       for (let i = 0; i < 9; i++) {
         const scale = (H / 1100) * (1.0 + r2() * 0.9);
@@ -564,8 +602,19 @@ export class Backdrop {
       const solid = spec.kind !== 'stars' && spec.kind !== 'islands' && spec.kind !== 'landmark';
       const fill = solid ? scene.add.rectangle(0, baseY - 1, W, H, hex(spec.bottom)).setOrigin(0, 0) : null;
       if (fill) this.add(fill);
-      this.layers.push({ spec, tile, fill, baseY });
+      let snowTile: Phaser.GameObjects.TileSprite | null = null;
+      let snowFill: Phaser.GameObjects.Rectangle | null = null;
+      const snowy = theme.snow ? snowyLayer(spec) : null;
+      if (snowy) {
+        pixelTexture(scene, `${key}-snow`, tw, h, (c) => drawLayer(c, snowy, tw, h, W));
+        snowTile = scene.add.tileSprite(0, baseY, W, h, `${key}-snow`).setOrigin(0, 1).setAlpha(0);
+        this.add(snowTile);
+        snowFill = scene.add.rectangle(0, baseY - 1, W, H, hex(snowy.bottom)).setOrigin(0, 0).setAlpha(0);
+        this.add(snowFill);
+      }
+      this.layers.push({ spec, tile, fill, snowTile, snowFill, baseY });
     });
+    this.applySnow();
   }
 
   /**
@@ -580,6 +629,11 @@ export class Backdrop {
       const shift = Phaser.Math.Clamp(-worldDy * scale * l.spec.py, -H * 0.3, H * 0.3);
       l.tile.y = l.baseY + shift;
       if (l.fill) l.fill.y = l.baseY + shift - 1;
+      if (l.snowTile) {
+        l.snowTile.tilePositionX = l.tile.tilePositionX;
+        l.snowTile.y = l.tile.y;
+      }
+      if (l.snowFill) l.snowFill.y = l.baseY + shift - 1;
     }
     const span = W + 600;
     for (const c of [...this.clouds, ...this.stormClouds]) {
@@ -598,6 +652,23 @@ export class Backdrop {
     this.sun?.setAlpha(1 - v * 0.92);
     for (const c of this.stormClouds) c.img.setAlpha(v * 0.97);
     for (const c of this.clouds) c.img.setAlpha(0.95 * (1 - v * 0.5));
+  }
+
+  /** Snow on the hills (0..1): the far mountains turn white first, the near hills as the snow reaches them. */
+  setSnow(v: number): void {
+    if (Math.abs(v - this.snow) < 0.004) return;
+    this.snow = v;
+    this.applySnow();
+  }
+
+  private applySnow(): void {
+    const n = this.layers.length;
+    this.layers.forEach((l, i) => {
+      const lead = 1 - i / Math.max(1, n - 1); // far layers are higher up: they're white sooner
+      const a = Phaser.Math.Clamp(this.snow * (1 + lead), 0, 1);
+      l.snowTile?.setAlpha(a);
+      l.snowFill?.setAlpha(a);
+    });
   }
 
   private add(obj: Phaser.GameObjects.GameObject): void {
