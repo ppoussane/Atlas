@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { bus } from '../bus';
 import { PedalArt } from './icons';
 
+/** The left pedal slows the car down first, then drives it backwards. */
+const LABEL = { gas: 'GAS', brake: 'REAR' } as const;
+
 function Pedal({ kind }: { kind: 'gas' | 'brake' }) {
   const [down, setDown] = useState(false);
   const set = (v: boolean) => {
@@ -11,7 +14,7 @@ function Pedal({ kind }: { kind: 'gas' | 'brake' }) {
   return (
     <button
       className={`pedal pedal-${kind} ${down ? 'down' : ''}`}
-      aria-label={kind === 'gas' ? 'Gas' : 'Brake'}
+      aria-label={kind === 'gas' ? 'Gas' : 'Rear: slow down, then go backwards'}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         set(true);
@@ -22,7 +25,7 @@ function Pedal({ kind }: { kind: 'gas' | 'brake' }) {
       onContextMenu={(e) => e.preventDefault()}
     >
       <PedalArt kind={kind} />
-      <span className="pedal-label">{kind === 'gas' ? 'GAS' : 'BRAKE'}</span>
+      <span className="pedal-label">{LABEL[kind]}</span>
     </button>
   );
 }
@@ -51,7 +54,7 @@ export function KeyHint() {
   if (!show) return null;
   return (
     <div className="key-hint">
-      <kbd>←</kbd> brake / reverse <span className="dot">·</span> <kbd>→</kbd> gas <span className="dot">·</span> tilt in the
+      <kbd>←</kbd> rear <span className="dot">·</span> <kbd>→</kbd> gas <span className="dot">·</span> tilt in the
       air with the same keys <span className="dot">·</span> <kbd>Esc</kbd> pause
     </div>
   );

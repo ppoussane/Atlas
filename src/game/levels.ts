@@ -29,7 +29,10 @@ const track = (seed: number, hillHeight: number, bumpiness: number, wavelength: 
   ...extra,
 });
 
-export const LEVELS: LevelDef[] = [
+/** How grippy a place's road is at its worst (snow) or on a wet day: the road never climbs steeper than that allows. */
+const roadGrip = (t: Theme): number => t.friction * (1 - (t.snow?.grip ?? 0)) * (1 - (t.weather?.wetGrip ?? 0) / 2);
+
+const ALL: LevelDef[] = [
   {
     // The id is the first level's from before it was renamed, so saves and leaderboards stay with it.
     id: 'alps',
@@ -152,6 +155,8 @@ export const LEVELS: LevelDef[] = [
     goals: [500, 1000, 2000],
   },
 ];
+
+export const LEVELS: LevelDef[] = ALL.map((l) => ({ ...l, track: { ...l.track, grip: roadGrip(l.theme) } }));
 
 export const FIRST_LEVEL = LEVELS[0].id;
 

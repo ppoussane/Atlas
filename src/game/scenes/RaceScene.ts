@@ -11,7 +11,7 @@ import { Snowfall } from '../art/snowfall';
 import { makeWorldTextures, snowify } from '../art/textures';
 import type { Theme } from '../art/theme';
 import { Weather } from '../art/weather';
-import { Car, type CarPart } from '../car/Car';
+import { Car, wrapAngle, type CarPart } from '../car/Car';
 import { getCar, type CarClass, type VehicleBody } from '../car/carData';
 import { applyUpgrades } from '../car/upgrades';
 import { getLevel, starsFor, type LevelDef } from '../levels';
@@ -315,7 +315,7 @@ export class RaceScene extends Phaser.Scene {
           y: +this.car.position.y.toFixed(2),
           angle: +this.car.angle.toFixed(2),
           speed: +this.car.speed.toFixed(2),
-          pitch: +(this.car.angle + Math.atan(this.track.slope(this.car.wheelRear.getPosition().x))).toFixed(2),
+          pitch: +wrapAngle(this.car.angle + Math.atan(this.track.slope(this.car.wheelRear.getPosition().x))).toFixed(2),
           fuel: +this.run.fuel.toFixed(1),
           health: +this.run.health.toFixed(1),
           coins: this.run.coins,

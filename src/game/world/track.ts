@@ -24,6 +24,8 @@ export interface TrackSpec {
   dirt?: boolean;
   /** A speed bump every this many meters, just past the distance sign. */
   speedBumps?: number;
+  /** How grippy the road is (1 = like the theme's friction at 1). Climbs never get steeper than tyres can hold on it. */
+  grip?: number;
 }
 
 /** Speed bumps: half their length and their height (meters), and how far past the distance sign they sit. */
@@ -75,16 +77,17 @@ const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /**
- * How hard the road is (meters from the start -> 0..1.3), the same on every level: easy at first, then medium, hard
- * and harder. It rises between these points and levels off at each, so every stage gets a stretch of its own.
+ * How hard the road is (meters from the start -> 0..2.3), the same on every level: a short easy start, then medium,
+ * hard, harder and on to extreme. It rises between these points and levels off at each, so every stage gets a
+ * stretch of its own.
  */
 export const STAGES: { from: number; d: number; name: string }[] = [
   { from: 0, d: 0, name: 'Easy' },
-  { from: 450, d: 0.3, name: 'Medium' },
-  { from: 1200, d: 0.62, name: 'Hard' },
-  { from: 2500, d: 0.9, name: 'Harder' },
-  { from: 4500, d: 1.1, name: 'Hardest' },
-  { from: 8000, d: 1.3, name: 'Hardest' },
+  { from: 200, d: 0.45, name: 'Medium' },
+  { from: 600, d: 1.0, name: 'Hard' },
+  { from: 1300, d: 1.5, name: 'Harder' },
+  { from: 2400, d: 1.9, name: 'Hardest' },
+  { from: 4500, d: 2.3, name: 'Extreme' },
 ];
 
 export function difficultyAt(s: number): number {
@@ -97,6 +100,18 @@ export function difficultyAt(s: number): number {
     }
   }
   return STAGES[STAGES.length - 1].d;
+}
+
+/** Spacing of the road's height table (meters). The physics ground has its vertices on the same grid. */
+const GRID = 0.5;
+
+/**
+ * The steepest the road gets (rise over run) at a difficulty `d` (see STAGES) on a road with this much grip. Tyres
+ * hold on a slope up to the square root of their own grip times the road's. The limit starts well below what the
+ * starter car's tyres can climb and ends a little above it, where upgraded tyres still hold: hard, never impossible.
+ */
+export function maxSlope(d: number, grip: number): number {
+  return Math.sqrt(1.05 * grip) * lerp(0.75, 1.1, smooth(d / 2));
 }
 
 /** A bridge deck: straight from bank to bank, with a gentle hump in the middle. */
@@ -120,6 +135,12 @@ export class Track {
   /** Height gained by the steady climb after each whole meter from the start (levels that climb). */
   private readonly climbed: Float32Array | null = null;
   private readonly dirtCache = new Map<number, DirtPatch | null>();
+  /** The road's height every GRID meters from x = 0, filled in as far as anyone has asked (see natural()). */
+  private heights = new Float32Array(1024);
+  private filled = 1; // entries so far (the first is 0)
+  /** The last entry at full precision, and the hills' height there before their slope was limited. */
+  private last = 0;
+  private lastHills = 0;
 
   constructor(readonly spec: TrackSpec) {
     const s = spec.seed;
@@ -129,7 +150,7 @@ export class Track {
     this.long = new Noise1D(s * 31 + 4);
     this.long0 = this.long.get(spec.flatStart / 260);
     if (spec.climb) {
-      // The climb starts gently too: a third of its steepness at first, all of it from the hard stage on.
+      // The climb starts gently too: a third of its steepness at first, all of it from 1.5 km on.
       const n = Math.ceil(spec.length + 500);
       const t = new Float32Array(n + 1);
       for (let i = 1; i <= n; i++) {
@@ -142,17 +163,54 @@ export class Track {
     this.layout();
   }
 
-  /** The hills alone, without bridges (meters, up). They grow with the distance driven (see STAGES). */
+  /** The hills alone, without bridges (meters, up): a smooth curve through the height table. */
   natural(x: number): number {
+    if (x <= this.spec.flatStart) return 0;
+    const u = x / GRID;
+    const i = Math.floor(u);
+    if (i + 2 >= this.filled) this.fill(i + 2);
+    const h = this.heights;
+    const t = u - i;
+    const p0 = h[Math.max(0, i - 1)];
+    const p1 = h[i];
+    const p2 = h[i + 1];
+    const p3 = h[i + 2];
+    return p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+  }
+
+  /** Fills the height table up to entry `n`: the hills, with slopes steeper than tyres can hold eased to what they can. */
+  private fill(n: number): void {
+    if (n >= this.heights.length) {
+      const bigger = new Float32Array(Math.max(n + 1, this.heights.length * 2));
+      bigger.set(this.heights);
+      this.heights = bigger;
+    }
+    for (let i = this.filled; i <= n; i++) {
+      const x = i * GRID;
+      const hills = this.hills(x);
+      const slope = (hills - this.lastHills) / GRID;
+      const r = (slope / maxSlope(difficultyAt(x - this.spec.flatStart), this.spec.grip ?? 0.9)) ** 2;
+      // Gentle slopes stay as they are; steep ones level off at the limit.
+      this.last += (GRID * slope) / Math.sqrt(Math.sqrt(1 + r * r));
+      this.lastHills = hills;
+      this.heights[i] = this.last;
+    }
+    this.filled = n + 1;
+  }
+
+  /** The hills as the noise makes them (meters, up). They grow with the distance driven (see STAGES). */
+  private hills(x: number): number {
     const { flatStart, hillHeight: H, bumpiness: B } = this.spec;
     if (x <= flatStart) return 0;
     const s = x - flatStart;
     const wl = this.spec.wavelength ?? 1;
     const fade = smooth(s / 45);
     const d = difficultyAt(s);
-    // Steep levels (big or short waves) start as gently as the others and grow into themselves by the hard stage.
+    // A level's own steepness (tall or short waves make it steeper) sets its character in the middle stages. Steep
+    // levels start as gently as the others, and in the later stages gentle and steep levels end up nearly as hard.
     const steep = H / wl;
-    const calm = steep > 1 ? lerp(1 / steep, 1, smooth(d / 0.62)) : 1;
+    const start = lerp(Math.min(1, steep), steep, smooth(d / 0.85));
+    const calm = lerp(start, 1, 0.8 * smooth((d - 0.1) / 1.2)) / steep;
     const big = this.big.get(x / (34 * wl)) * (2.4 + 5.6 * d) * H * calm;
     const mid = this.mid.get(x / (12 * wl)) * (0.6 + 1.7 * d) * H * calm;
     const small = this.small.get(x / 4.1) * (0.04 + 0.28 * d) * B;
@@ -377,7 +435,7 @@ export class Track {
     for (let k = 0; fx < length; k++) {
       fuelXs.push(fx);
       this.pickups.push({ id: pid++, kind: 'fuel', x: fx, y: -(this.height(fx) + 0.62) });
-      fx += Math.min(230 + 32 * k, 640);
+      fx += Math.min(235 + 48 * k, 720);
     }
 
     // Repair toolboxes are rarer, and never right next to a fuel can.

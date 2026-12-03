@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getLevel, LEVELS } from '../src/game/levels';
-import { BUMP_HALF, BUMP_HEIGHT, difficultyAt, STAGES, Track, type TrackSpec } from '../src/game/world/track';
+import { BUMP_HALF, BUMP_HEIGHT, difficultyAt, maxSlope, STAGES, Track, type TrackSpec } from '../src/game/world/track';
 
 const spec = (extra: Partial<TrackSpec> = {}): TrackSpec => ({
   seed: 1402,
@@ -87,18 +87,39 @@ describe('difficulty', () => {
     for (let s = 0; s < 9000; s += 50) expect(difficultyAt(s + 50)).toBeGreaterThanOrEqual(difficultyAt(s));
     for (const level of LEVELS) {
       const track = new Track({ ...level.track, length: 100 });
-      const easy = steep(track, 20, 450);
-      const medium = steep(track, 450, 1200);
-      const hard = steep(track, 1200, 2500);
-      const harder = steep(track, 2500, 4500);
-      expect(easy, level.id).toBeLessThan(0.3);
-      expect(medium, level.id).toBeGreaterThan(easy);
-      expect(hard, level.id).toBeGreaterThan(medium);
-      expect(harder, level.id).toBeGreaterThan(easy * 1.6);
+      const steepness = STAGES.slice(0, -1).map((s, i) => steep(track, s.from + 20, STAGES[i + 1].from));
+      expect(steepness[0], `${level.id} starts easy`).toBeLessThan(0.3);
+      for (let i = 1; i < steepness.length; i++) expect(steepness[i], `${level.id} ${STAGES[i].name}`).toBeGreaterThan(steepness[i - 1]);
+      // By the harder stage even the gentlest road is steep.
+      expect(steepness[3], level.id).toBeGreaterThan(0.55);
     }
   });
 
+  it('never climbs steeper than tyres can hold on that road', () => {
+    const wild = { ...spec({ hillHeight: 3, bumpiness: 3, wavelength: 0.5, climb: 0.2 }), grip: 0.6 };
+    for (const t of [...LEVELS.map((l) => l.track), wild]) {
+      const track = new Track({ ...t, length: 100 });
+      for (let x = 14; x < 6000; x += 0.5) {
+        const slope = Math.abs(track.natural(x + 0.5) - track.natural(x)) / 0.5;
+        expect(slope).toBeLessThan(maxSlope(difficultyAt(x + 0.5 - 14), t.grip ?? 0.9) + 0.002);
+      }
+    }
+    // Upgraded tyres hold a little more than the steepest road there is; the starter car's hold the first stages'.
+    for (const l of LEVELS) {
+      const grip = l.track.grip as number;
+      expect(maxSlope(3, grip)).toBeLessThan(Math.sqrt(1.05 * 1.48 * grip));
+      expect(maxSlope(STAGES[2].d, grip)).toBeLessThan(Math.sqrt(1.05 * grip));
+    }
+  });
+
+  it('is the same road whichever part is asked for first', () => {
+    const near = new Track(spec());
+    const far = new Track(spec());
+    far.natural(7000);
+    for (let x = 0; x < 7000; x += 13.7) expect(far.natural(x)).toBe(near.natural(x));
+  });
+
   it('names its stages', () => {
-    expect(STAGES.map((s) => s.name).slice(0, 4)).toEqual(['Easy', 'Medium', 'Hard', 'Harder']);
+    expect(STAGES.map((s) => s.name)).toEqual(['Easy', 'Medium', 'Hard', 'Harder', 'Hardest', 'Extreme']);
   });
 });

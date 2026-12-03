@@ -238,13 +238,20 @@ export function StarIcon({ size = 18, filled = true }: P & { filled?: boolean })
   );
 }
 
+/**
+ * A see-through pedal: the road shows through the pad. The thin dark edge under the bright outline keeps it
+ * readable on snow and sand as well as at night.
+ */
 export function PedalArt({ kind }: { kind: 'gas' | 'brake' }) {
-  const ridges = kind === 'gas' ? [10, 18, 26, 34, 42, 50] : [14, 24, 34, 44];
+  const ridges = kind === 'gas' ? [17, 25, 33, 41, 49] : [19, 29, 39, 49];
+  const pad = { x: 4, y: 4, width: 56, height: 72, rx: 14 };
   return (
     <svg viewBox="0 0 64 80" className="pedal-art" aria-hidden="true">
-      <rect x="4" y="4" width="56" height="72" rx="14" fill="currentColor" opacity="0.92" />
+      <rect {...pad} className="pedal-pad" fill="currentColor" />
+      <rect {...pad} fill="none" stroke="rgba(10, 20, 40, 0.35)" strokeWidth="3.6" />
+      <rect {...pad} fill="none" stroke="currentColor" strokeOpacity="0.85" strokeWidth="1.8" />
       {ridges.map((y) => (
-        <rect key={y} x="14" y={y + 8} width="36" height="4" rx="2" fill="rgba(0,0,0,0.28)" />
+        <rect key={y} x="15" y={y} width="34" height="3.4" rx="1.7" fill="currentColor" stroke="rgba(10, 20, 40, 0.22)" strokeWidth="0.8" opacity="0.6" />
       ))}
     </svg>
   );

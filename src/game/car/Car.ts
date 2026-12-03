@@ -21,6 +21,9 @@ const WHEELIE_CUT = 0.72;
  */
 const BIKE_SPIN = 3.2;
 
+/** An angle as -180..180 degrees (in radians), whatever number of full turns it has gone through. */
+export const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
 interface Pose {
   x: number;
   y: number;
@@ -185,7 +188,7 @@ export class Car {
     const { cls, gearbox } = this;
     const r = this.def.wheelRadius;
     const v = this.chassis.getLinearVelocity();
-    const a = this.chassis.getAngle();
+    const a = wrapAngle(this.chassis.getAngle()); // the physics angle keeps counting through flips
     const forward = v.x * Math.cos(a) + v.y * Math.sin(a);
     this.forwardSpeed = forward;
     const airborne = this.airborne;
@@ -217,9 +220,12 @@ export class Car {
       torque = cls.brakeTorque; // wait at the lights
     } else if (gas && canDrive) {
       speed = gearbox.maxWheelSpeed();
-      torque = cls.torque * gearbox.torqueFactor() * this.wheelieControl(a - ground, airborne);
+      torque = cls.torque * gearbox.torqueFactor() * this.wheelieControl(wrapAngle(a - ground), airborne);
       split = cls.rearShare;
     } else if (brake) {
+      // A motorcycle brakes and backs up with its rear wheel only: the front wheel would lock on landing (the same
+      // pedal leans the bike forward in the air) and throw the rider over the bars.
+      if (this.def.kind === 'bike') split = 1;
       if (forward > 1.2) {
         torque = cls.brakeTorque; // motor speed 0 = brakes
       } else if (canDrive) {

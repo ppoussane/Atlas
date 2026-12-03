@@ -106,9 +106,9 @@ export function TitleScreen({
           </button>
         </div>
         <p className="hint hint-desktop">
-          <kbd>→</kbd> gas · <kbd>←</kbd> brake · keys also tilt the car in the air
+          <kbd>→</kbd> gas · <kbd>←</kbd> rear · keys also tilt the car in the air
         </p>
-        <p className="hint hint-touch">Right pedal: gas · Left pedal: brake</p>
+        <p className="hint hint-touch">Right pedal: gas · Left pedal: rear</p>
       </div>
       {/* Top left, clear of the title card: account, leaderboard, sound. */}
       <div className="title-corner">

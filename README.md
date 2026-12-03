@@ -42,8 +42,8 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
 | | Keyboard | Touch |
 |---|---|---|
 | Gas | → or D (also ↑ / W) | right pedal |
-| Brake / reverse | ← or A (also ↓ / S) | left pedal |
-| Tilt in the air | gas = lean back, brake = lean forward | same pedals |
+| Rear (slows the car, then drives it backwards) | ← or A (also ↓ / S) | left pedal |
+| Tilt in the air | gas = lean back, rear = lean forward | same pedals |
 | Pause | Esc or P | pause button |
 
 ## What's in it
@@ -81,13 +81,15 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
   hitting the ground with the rider hurts, and the run ends once the rider is down. Like real modern bikes they have
   **wheelie control**: once the front wheel is up, the power fades out as the nose rises (from about 17° to 41° against
   the road), so even a fully upgraded bike doesn't flip over backwards at full throttle. In the air the rider leans the
-  bike at a steady rate (gas back, brake forward) and holds it still when neither is pressed.
+  bike at a steady rate (gas back, rear forward) and holds it still when neither is pressed. The rear pedal brakes the
+  back wheel only, so a landing with it still pressed doesn't throw the rider over the bars.
 - **Garage**: pick a brand, then a model; buy it with coins, pick the one you drive, and buy upgrades. Each vehicle has
   its own upgrades: Engine, Tires, Suspension, Fuel tank and Body armor, 8 levels each, getting pricier per level.
 - **Levels** (3 stars each for goal distances). Jaddeye Shomal is free, and every player may unlock **one more level
-  of their choice for free**; the rest cost coins. Every level starts **easy and gets harder** the further you drive
-  (easy, then medium from 450 m, hard from 1.2 km, harder from 2.5 km and harder still from 4.5 km, with a message as
-  each begins); a level's own numbers give it its character on top of that:
+  of their choice for free**; the rest cost coins. Every level starts **easy and quickly gets harder** (easy, then
+  medium from 200 m, hard from 600 m, harder from 1.3 km, hardest from 2.4 km and extreme from 4.5 km, with a message
+  as each begins); a level's own numbers give it its character on top of that. However hard it gets, the road never
+  climbs steeper than upgraded tyres can hold on its surface (`maxSlope` in `track.ts`), so no hill is impossible:
 
   | Level | Background | Price | What's different |
   |---|---|---|---|
@@ -98,7 +100,7 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
   | Isfahan, Iran | the Si-o-se-pol, the Imam Mosque's dome; sunny | 2,500 | the road crosses old stone bridges |
   | Shiraz, Iran | Persepolis, cypress gardens | 3,000 | flowers everywhere, cypresses and orange trees |
   | Deylaman, Iran | green hills above a sea of clouds | 4,500 | the road keeps climbing, from the sun into the snow |
-  | Tokyo, Japan | city at night | 800 | grippy asphalt, gentle roads |
+  | Tokyo, Japan | city at night | 800 | grippy asphalt, few bumps |
   | Rio de Janeiro, Brazil | seaside | 2,000 | soft sand (less grip) |
   | Dubai, UAE | desert city | 3,500 | long, tall dunes |
   | Amazon Rainforest, Brazil | jungle | 5,000 | slippery mud, very bumpy |
@@ -202,8 +204,8 @@ src/
 - **Gears:** `GEAR_RATIOS`, `BIKE_GEAR_RATIOS`, shift points and clutch time in `src/game/car/gearbox.ts`; each
   vehicle's `idleRpm`, `redline`, `gears` and `shiftTime` in its `cls` block.
 - **Fuel can and toolbox spacing:** the end of `layout()` in `src/game/world/track.ts`.
-- **How hard the road gets, and where:** `STAGES` in `src/game/world/track.ts` (the same for every level), and how
-  big each stage's hills are in `natural()` there.
+- **How hard the road gets, and where:** `STAGES` in `src/game/world/track.ts` (the same for every level), how big each
+  stage's hills are in `hills()` there, and the steepest climbs in `maxSlope()`.
 - **Motorcycle control:** `WHEELIE_FROM`, `WHEELIE_CUT` and `BIKE_SPIN` in `src/game/car/Car.ts`.
 - **Levels:** `LEVELS` in `src/game/levels.ts` (track seed, hill height, bumpiness, hill length, climb, bridges, mud,
   speed bumps, price, goals). Mud and bump sizes: `DIRT_EVERY`, `BUMP_HALF` and `BUMP_HEIGHT` in `track.ts`; mud grip:
