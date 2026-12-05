@@ -3,7 +3,7 @@ import type { BikeBodyDef, Pt } from './carData';
 // Canvas 2D drawing for the motorcycles and their riders, in meters (y down, bike facing right), like carDraw.ts.
 // A bike is drawn in four pieces so its suspension can move: the body (frame, engine, plastics or fairing, and
 // the rider), two wheels, the swingarm (pivot to rear axle) and the lower fork tubes (sliding into the upper ones).
-// The coordinates below follow the TRAIL and RACE frames in models/bikes.ts.
+// The coordinates below follow the TRAIL, RACE and STREET frames in models/bikes.ts.
 
 const TAU = Math.PI * 2;
 const OUT = '#1b1e24';
@@ -89,6 +89,10 @@ export const LOWER = 0.62;
 // ------------------------------------------------------------------ wheels
 
 export function drawBikeWheel(ctx: CanvasRenderingContext2D, def: BikeBodyDef): void {
+  if (def.bike.type === 'street') {
+    streetWheel(ctx, def);
+    return;
+  }
   const r = def.wheelRadius;
   const b = def.bike;
   const trail = b.type === 'trail';
@@ -182,6 +186,10 @@ export function drawBikeWheel(ctx: CanvasRenderingContext2D, def: BikeBodyDef): 
 
 /** The swingarm in its own frame: pivot at (0, 0), rear axle at (len, 0). */
 export function drawSwingarm(ctx: CanvasRenderingContext2D, def: BikeBodyDef, len: number): void {
+  if (def.bike.type === 'street') {
+    streetSwingarm(ctx, def, len);
+    return;
+  }
   const trail = def.bike.type === 'trail';
   // Chain on top
   ctx.lineCap = 'round';
@@ -209,6 +217,10 @@ export function drawSwingarm(ctx: CanvasRenderingContext2D, def: BikeBodyDef, le
 
 /** The lower fork tubes in their own frame: axle at (0, 0), the tubes going up (negative y). */
 export function drawForkLower(ctx: CanvasRenderingContext2D, def: BikeBodyDef, len: number): void {
+  if (def.bike.type === 'street') {
+    streetForkLower(ctx, def, len);
+    return;
+  }
   const b = def.bike;
   const trail = b.type === 'trail';
   const h = len * LOWER;
@@ -409,6 +421,513 @@ function drawRace(ctx: CanvasRenderingContext2D, def: BikeBodyDef): void {
   limb(ctx, [[0.46, -0.4], [0.41, -0.33]], 0.024, '#3a3e45');
 }
 
+// ----------------------------------------------------------------- street bike
+
+// The street bike is the CG125: steel tube frame, the air-cooled single hanging under it, a teardrop tank, a flat
+// bench seat, chrome everywhere else. Its rear shocks reach from the frame to the swingarm, so each is drawn in
+// two overlapping halves, the top one on the body and the bottom one on the swingarm, and it shortens as the
+// swingarm rises. The front mudguard rides on the fork sliders like the real one.
+
+/** Rear shock eyes at rest (chassis coordinates). */
+const SHOCK_TOP: Pt = [-0.47, -0.1];
+const SHOCK_BOTTOM: Pt = [-0.53, 0.238];
+/**
+ * Length of the shock's top half (from the top eye down) and bottom half (from the bottom eye up, as much as
+ * the swingarm's texture holds). They overlap at rest and still meet with the bike settled on its springs.
+ */
+const SHOCK_UPPER = 0.215;
+const SHOCK_LOWER = 0.126;
+/** Share of the fork under the chrome fork covers (the rest, gaiter and slider, moves with the wheel). */
+const COVER = 0.4;
+/** Length of the fork slider above the axle; the rubber gaiter runs from its top up under the covers. */
+const SLIDER = 0.2;
+/** Headlamp centre and lens radius. */
+const LAMP: [x: number, y: number, r: number] = [0.475, -0.235, 0.085];
+const CHROME = ['#7f8893', '#f5f7fa', '#c6cdd6', '#89929d'];
+const ALLOY = ['#8a929d', '#e1e5ea', '#b6bdc7', '#79818c'];
+const SKIN = '#d29a74';
+
+/** A straight tube from a to b, shaded across its width (`stops` run from one side to the other). */
+function tube(ctx: CanvasRenderingContext2D, [ax, ay]: Pt, [bx, by]: Pt, w: number, stops: string[], edge: string | null = OUT, lw = 0.012): void {
+  const len = Math.hypot(bx - ax, by - ay);
+  ctx.save();
+  ctx.translate(ax, ay);
+  ctx.rotate(Math.atan2(by - ay, bx - ax) - Math.PI / 2);
+  const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+  stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c));
+  ctx.beginPath();
+  ctx.roundRect(-w / 2, 0, w, len, Math.min(w / 2, len / 2) * 0.5);
+  ctx.fillStyle = g;
+  ctx.fill();
+  if (edge) {
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = edge;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** A coil spring of `n` turns from a to b. */
+function coils(ctx: CanvasRenderingContext2D, [ax, ay]: Pt, [bx, by]: Pt, w: number, n: number, color: string): void {
+  const len = Math.hypot(bx - ax, by - ay);
+  const ux = (bx - ax) / len;
+  const uy = (by - ay) / len;
+  const lean = (len / n) * 0.5;
+  ctx.lineCap = 'round';
+  for (const [lw, c] of [[0.021, OUT], [0.011, color]] as const) {
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = c;
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const cx = ax + (bx - ax) * (i / n);
+      const cy = ay + (by - ay) * (i / n);
+      ctx.moveTo(cx + uy * w * 0.5 - ux * lean * 0.5, cy - ux * w * 0.5 - uy * lean * 0.5);
+      ctx.lineTo(cx - uy * w * 0.5 + ux * lean * 0.5, cy + ux * w * 0.5 + uy * lean * 0.5);
+    }
+    ctx.stroke();
+  }
+}
+
+/** Spoked wheel with a chrome rim, a drum-brake hub and a road tyre. */
+function streetWheel(ctx: CanvasRenderingContext2D, def: BikeBodyDef): void {
+  const r = def.wheelRadius;
+  const b = def.bike;
+  const rim = r * 0.79; // an 18-inch rim
+  // Tyre: a ring, so the road shows through the spokes
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, TAU);
+  ctx.arc(0, 0, rim - 0.02, 0, TAU, true);
+  ctx.fillStyle = '#23252b';
+  ctx.fill('evenodd');
+  // Road tread: fine grooves round the crown, and a shine on the sidewall
+  ctx.strokeStyle = '#363940';
+  ctx.lineWidth = 0.008;
+  ctx.beginPath();
+  for (let k = 0; k < 40; k++) {
+    const a = (k / 40) * TAU;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    ctx.moveTo(c * (r - 0.005), s * (r - 0.005));
+    ctx.lineTo(Math.cos(a + 0.05) * (r - 0.022), Math.sin(a + 0.05) * (r - 0.022));
+  }
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.88, Math.PI * 1.1, Math.PI * 1.6);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.lineWidth = 0.018;
+  ctx.stroke();
+  // The far half of the wheel, seen through the spokes
+  disc(ctx, 0, 0, rim - 0.02, 'rgba(24, 27, 32, 0.32)');
+
+  // Wire spokes, laced crossing each other, from the hub flange to the rim
+  ctx.lineCap = 'round';
+  for (const [lw, c] of [[0.011, 'rgba(20, 22, 26, 0.55)'], [0.0058, '#d3d8df']] as const) {
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = c;
+    ctx.beginPath();
+    for (let k = 0; k < 36; k++) {
+      const a = (k / 36) * TAU;
+      const to = a + (k % 2 ? 0.46 : -0.46);
+      ctx.moveTo(Math.cos(a) * 0.07, Math.sin(a) * 0.07);
+      ctx.lineTo(Math.cos(to) * (rim - 0.022), Math.sin(to) * (rim - 0.022));
+    }
+    ctx.stroke();
+  }
+  // Chrome rim
+  ctx.beginPath();
+  ctx.arc(0, 0, rim - 0.008, 0, TAU);
+  ctx.lineWidth = 0.028;
+  ctx.strokeStyle = b.rim;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, rim - 0.021, 0, TAU);
+  ctx.lineWidth = 0.004;
+  ctx.strokeStyle = 'rgba(30, 34, 40, 0.6)';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, rim - 0.006, Math.PI * 1.05, Math.PI * 1.55);
+  ctx.lineWidth = 0.008;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.stroke();
+  // Drum hub: polished alloy, the spoke heads round its flange (the brake plate in its middle doesn't turn,
+  // so it's drawn on the fork and the swingarm)
+  const g = ctx.createRadialGradient(-0.02, -0.025, 0.01, 0, 0, 0.09);
+  g.addColorStop(0, '#eef1f4');
+  g.addColorStop(0.7, '#b3bac4');
+  g.addColorStop(1, '#7c848f');
+  disc(ctx, 0, 0, 0.088, g, OUT, 0.01);
+  ctx.fillStyle = '#4b515a';
+  for (let k = 0; k < 18; k++) {
+    const a = (k / 18) * TAU;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * 0.078, Math.sin(a) * 0.078, 0.0055, 0, TAU);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 0.006, 0, TAU);
+  ctx.lineWidth = 0.014;
+  ctx.strokeStyle = '#0f1013';
+  ctx.stroke();
+}
+
+/** The drum brake's backing plate, round the axle: it's held still against the fork or the swingarm. */
+function brakePlate(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  const g = ctx.createRadialGradient(x - 0.02, y - 0.02, 0.005, x, y, 0.07);
+  g.addColorStop(0, '#e6e9ed');
+  g.addColorStop(1, '#8e96a1');
+  disc(ctx, x, y, 0.066, g, OUT, 0.01);
+  ctx.beginPath();
+  ctx.arc(x, y, 0.048, 0, TAU);
+  ctx.lineWidth = 0.006;
+  ctx.strokeStyle = 'rgba(40, 44, 50, 0.45)';
+  ctx.stroke();
+}
+
+/** A hexagonal axle nut. */
+function nut(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  ctx.beginPath();
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * TAU + 0.3;
+    ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#d9dee5';
+  ctx.fill();
+  ctx.lineWidth = 0.007;
+  ctx.strokeStyle = OUT;
+  ctx.stroke();
+}
+
+/** The street bike's swingarm: a plain steel tube, the bottom half of the shock, the rear brake plate and rod. */
+function streetSwingarm(ctx: CanvasRenderingContext2D, def: BikeBodyDef, len: number): void {
+  const b = def.bike;
+  // Points on the bike at rest, in this frame (pivot at the origin, axle on +x). The arm points backwards, so +y
+  // is up.
+  const [px, py] = def.pivot;
+  const ang = Math.atan2(def.wheelRear.y - py, def.wheelRear.x - px);
+  const c = Math.cos(ang);
+  const s = Math.sin(ang);
+  const local = ([x, y]: Pt): Pt => [(x - px) * c + (y - py) * s, -(x - px) * s + (y - py) * c];
+
+  // Brake rod under the arm, from the brake arm on the hub forward to the pedal
+  limb(ctx, [[len - 0.075, -0.098], [0.08, -0.072]], 0.009, '#9aa2ad', OUT);
+  // The arm, a little thicker at the pivot
+  const t0 = 0.03;
+  const t1 = 0.024;
+  fill(ctx, `M -0.02 ${-t0} L ${len + 0.03} ${-t1} L ${len + 0.03} ${t1} L -0.02 ${t0} Z`, vgrad(ctx, -t0, t0, [shade(b.frame, -0.3), b.frame, shade(b.frame, 0.4)]), OUT, 0.012);
+  disc(ctx, 0, 0, 0.042, b.frame, OUT, 0.01);
+  disc(ctx, 0, 0, 0.018, '#c9ced6', OUT, 0.006);
+
+  // Bottom half of the shock: the eye on its lug, the damper body and the lower turns of the spring
+  const bot = local(SHOCK_BOTTOM);
+  const top = local(SHOCK_TOP);
+  const sl = Math.hypot(top[0] - bot[0], top[1] - bot[1]);
+  const at = (d: number): Pt => [bot[0] + ((top[0] - bot[0]) * d) / sl, bot[1] + ((top[1] - bot[1]) * d) / sl];
+  tube(ctx, at(0), at(SHOCK_LOWER), 0.032, ['#121417', '#3d424a', '#191c20']);
+  tube(ctx, at(0.035), at(0.058), 0.06, CHROME, OUT, 0.008);
+  coils(ctx, at(0.07), at(SHOCK_LOWER - 0.008), 0.05, 3, '#e6eaef');
+  disc(ctx, bot[0], bot[1], 0.024, '#2a2e35', OUT, 0.01);
+  disc(ctx, bot[0], bot[1], 0.01, '#c9ced6');
+
+  // Chain adjuster at the end of the arm, then the drum brake plate with its arm and the axle nut
+  fill(ctx, `M ${len - 0.07} -0.022 L ${len + 0.035} -0.022 L ${len + 0.035} 0.022 L ${len - 0.07} 0.022 Z`, '#3a3e45', OUT, 0.01);
+  brakePlate(ctx, len, 0);
+  limb(ctx, [[len - 0.03, -0.035], [len - 0.075, -0.098]], 0.018, '#b9c0c9', OUT);
+  nut(ctx, len, 0, 0.022);
+}
+
+/** The street bike's lower fork: gaiter and alloy slider, the drum brake plate and the chrome front mudguard. */
+function streetForkLower(ctx: CanvasRenderingContext2D, def: BikeBodyDef, len: number): void {
+  const r = def.wheelRadius;
+  const h = len * LOWER;
+  const fk = forkGeometry(def);
+  // World angles round the axle are turned by the fork's rake in this frame (+y runs down the fork).
+  const rake = Math.atan2(-fk.ux, fk.uy);
+  const deg = (a: number) => (a * Math.PI) / 180 - rake;
+
+  // Mudguard hugging the tyre, from behind the fork to the front
+  const a0 = deg(-150);
+  const a1 = deg(-35);
+  const n = 24;
+  let d = '';
+  for (let i = 0; i <= n; i++) {
+    const a = a0 + ((a1 - a0) * i) / n;
+    const R = r + 0.024 + 0.018 * Math.sin((Math.PI * i) / n);
+    d += `${i ? 'L' : 'M'} ${Math.cos(a) * R} ${Math.sin(a) * R} `;
+  }
+  for (let i = n; i >= 0; i--) {
+    const a = a0 + ((a1 - a0) * i) / n;
+    d += `L ${Math.cos(a) * (r + 0.01)} ${Math.sin(a) * (r + 0.01)} `;
+  }
+  fill(ctx, `${d}Z`, vgrad(ctx, -r - 0.045, -r * 0.2, ['#f7f9fb', '#c3cad3', '#7f8893']), OUT, 0.012);
+  ctx.beginPath();
+  ctx.arc(0, 0, r + 0.03, a0 + 0.15, a1 - 0.15);
+  ctx.lineWidth = 0.007;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.stroke();
+  // Stays from the slider foot up to the mudguard
+  for (const a of [deg(-50), deg(-128)]) {
+    limb(ctx, [[0, -0.05], [Math.cos(a) * (r + 0.02), Math.sin(a) * (r + 0.02)]], 0.008, '#d9dee5', 'rgba(27, 30, 36, 0.8)');
+  }
+
+  // Drum brake plate and its arm
+  brakePlate(ctx, 0, 0);
+  limb(ctx, [[-0.03, -0.045], [-0.085, -0.075]], 0.018, '#b9c0c9', OUT);
+
+  // Rubber gaiter (its top slides up under the fork covers), then the alloy slider and its axle foot
+  const gw = 0.03;
+  ctx.fillStyle = '#25282e';
+  ctx.fillRect(-gw, -h, gw * 2, h - SLIDER + 0.01);
+  for (let y = -h + 0.008; y < -SLIDER; y += 0.017) {
+    disc(ctx, -gw, y, 0.009, '#25282e');
+    disc(ctx, gw, y, 0.009, '#25282e');
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.fillRect(-gw - 0.004, y - 0.002, gw * 2 + 0.008, 0.005);
+  }
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 0.01;
+  ctx.strokeRect(-gw - 0.009, -h, gw * 2 + 0.018, h - SLIDER);
+  const sg = ctx.createLinearGradient(-0.034, 0, 0.034, 0);
+  ALLOY.forEach((col, i) => sg.addColorStop(i / (ALLOY.length - 1), col));
+  fill(ctx, `M -0.034 ${-SLIDER} L 0.034 ${-SLIDER} L 0.031 0.0 Q 0.03 0.04 0 0.042 Q -0.03 0.04 -0.031 0.0 Z`, sg, OUT, 0.012);
+  fill(ctx, `M -0.038 ${-SLIDER - 0.012} L 0.038 ${-SLIDER - 0.012} L 0.038 ${-SLIDER + 0.008} L -0.038 ${-SLIDER + 0.008} Z`, '#1b1e23', OUT, 0.008);
+  nut(ctx, 0, 0, 0.02);
+}
+
+/** The street bike's upper fork: chrome covers between the yokes, the headlamp on its ears. */
+function streetUpperFork(ctx: CanvasRenderingContext2D, def: BikeBodyDef): void {
+  const fk = forkGeometry(def);
+  const [hx, hy] = def.head;
+  const at = (t: number): Pt => [hx + fk.ux * fk.len * t, hy + fk.uy * fk.len * t];
+  const f = def.bike.fork;
+  tube(ctx, at(-0.02), at(COVER), 0.074, [shade(f, -0.38), shade(f, 0.65), f, shade(f, -0.33)]);
+  // Top yoke and bottom yoke
+  for (const [t, w] of [[0.015, 0.13], [COVER - 0.02, 0.1]]) {
+    const [cx, cy] = at(t);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.atan2(-fk.ux, fk.uy));
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.55, -0.022, w, 0.044, 0.014);
+    ctx.fillStyle = '#2a2e35';
+    ctx.fill();
+    ctx.lineWidth = 0.012;
+    ctx.strokeStyle = OUT;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Headlamp: the ear (bracket) from the fork cover, the chrome bucket and the round lens
+  const [lx, ly, lr] = LAMP;
+  limb(ctx, [at(0.17), [lx - 0.01, ly + 0.005]], 0.03, '#2a2e35');
+  const bucket = `M ${lx + 0.05} ${ly - lr} Q ${lx - 0.075} ${ly - lr - 0.006} ${lx - 0.09} ${ly} Q ${lx - 0.075} ${ly + lr + 0.006} ${lx + 0.05} ${ly + lr} Z`;
+  fill(ctx, bucket, vgrad(ctx, ly - lr, ly + lr, ['#f7f9fb', '#c6cdd6', '#8e97a2', '#5f6873']), OUT, 0.014);
+  ctx.beginPath();
+  ctx.ellipse(lx + 0.052, ly, 0.028, lr, 0, 0, TAU);
+  ctx.fillStyle = vgrad(ctx, ly - lr, ly + lr, CHROME.slice(1));
+  ctx.fill();
+  ctx.lineWidth = 0.012;
+  ctx.strokeStyle = OUT;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(lx + 0.058, ly, 0.019, lr - 0.014, 0, 0, TAU);
+  ctx.fillStyle = vgrad(ctx, ly - lr, ly + lr, ['#fffdf2', '#fbefc4', '#e7cf86']);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+  ctx.beginPath();
+  ctx.ellipse(lx + 0.058, ly - lr * 0.45, 0.007, lr * 0.22, 0, 0, TAU);
+  ctx.fill();
+  disc(ctx, lx - 0.01, ly + 0.005, 0.014, '#d9dee5', OUT, 0.007);
+  // Indicator on its stalk, below the lamp
+  limb(ctx, [at(0.3), [lx - 0.03, ly + lr + 0.03]], 0.014, '#2a2e35', null);
+  ctx.beginPath();
+  ctx.ellipse(lx - 0.012, ly + lr + 0.034, 0.026, 0.017, 0.15, 0, TAU);
+  ctx.fillStyle = '#f2a516';
+  ctx.fill();
+  ctx.lineWidth = 0.009;
+  ctx.strokeStyle = OUT;
+  ctx.stroke();
+
+  // Speedometer on the top yoke, facing the rider
+  ctx.save();
+  ctx.translate(hx + 0.035, hy - 0.06);
+  ctx.rotate(-0.55);
+  ctx.beginPath();
+  ctx.roundRect(-0.045, -0.03, 0.08, 0.06, 0.02);
+  ctx.fillStyle = vgrad(ctx, -0.03, 0.03, CHROME.slice(1));
+  ctx.fill();
+  ctx.lineWidth = 0.01;
+  ctx.strokeStyle = OUT;
+  ctx.stroke();
+  ctx.fillStyle = '#1b1e23';
+  ctx.fillRect(-0.05, -0.028, 0.016, 0.056);
+  ctx.restore();
+}
+
+function drawStreet(ctx: CanvasRenderingContext2D, def: BikeBodyDef): void {
+  const b = def.bike;
+  const p = def.paint;
+  const [rx, ry] = [def.wheelRear.x, def.wheelRear.y];
+
+  // Rear frame: the rail under the seat and the stay down to the swingarm pivot
+  limb(ctx, [[-0.08, -0.135], [-0.7, -0.14]], 0.036, b.frame);
+  limb(ctx, [[-0.12, 0.08], [-0.47, -0.1], [-0.6, -0.13]], 0.03, b.frame);
+
+  // Rear mudguard (chrome), round the back of the wheel, the tail lamp on top
+  const fender = (r0: number, r1: number) => {
+    const a0 = (-98 * Math.PI) / 180;
+    const a1 = (-163 * Math.PI) / 180;
+    return `M ${rx + Math.cos(a0) * r1} ${ry + Math.sin(a0) * r1} A ${r1} ${r1} 0 0 0 ${rx + Math.cos(a1) * r1} ${ry + Math.sin(a1) * r1} L ${rx + Math.cos(a1) * r0} ${ry + Math.sin(a1) * r0} A ${r0} ${r0} 0 0 1 ${rx + Math.cos(a0) * r0} ${ry + Math.sin(a0) * r0} Z`;
+  };
+  fill(ctx, fender(0.335, 0.375), vgrad(ctx, ry - 0.38, ry, ['#f7f9fb', '#c3cad3', '#7f8893']), OUT, 0.012);
+  // Tail lamp
+  fill(ctx, 'M -0.83 -0.035 L -0.93 -0.05 Q -0.955 -0.05 -0.955 -0.025 L -0.95 0.0 Q -0.945 0.015 -0.925 0.012 L -0.84 0.008 Z', '#c8172b', OUT, 0.01);
+  fill(ctx, 'M -0.86 -0.03 L -0.925 -0.04 L -0.92 -0.022 L -0.86 -0.016 Z', 'rgba(255, 190, 190, 0.6)', null);
+
+  // Rear shock, top half (the bottom half rides on the swingarm): eye, damper, spring, chrome cap
+  const sl = Math.hypot(SHOCK_BOTTOM[0] - SHOCK_TOP[0], SHOCK_BOTTOM[1] - SHOCK_TOP[1]);
+  const sh = (d: number): Pt => [SHOCK_TOP[0] + ((SHOCK_BOTTOM[0] - SHOCK_TOP[0]) * d) / sl, SHOCK_TOP[1] + ((SHOCK_BOTTOM[1] - SHOCK_TOP[1]) * d) / sl];
+  tube(ctx, sh(0), sh(SHOCK_UPPER), 0.03, ['#121417', '#3d424a', '#191c20']);
+  coils(ctx, sh(0.075), sh(SHOCK_UPPER), 0.05, 6, '#e6eaef');
+  tube(ctx, sh(-0.01), sh(0.075), 0.058, CHROME);
+  disc(ctx, SHOCK_TOP[0], SHOCK_TOP[1], 0.024, '#2a2e35', OUT, 0.01);
+  disc(ctx, SHOCK_TOP[0], SHOCK_TOP[1], 0.01, '#c9ced6');
+
+  // Frame: backbone under the tank and down to the pivot, front downtube to the engine
+  limb(ctx, [[0.32, -0.25], [0.0, -0.15], [-0.09, -0.13], [-0.1, 0.1]], 0.044, b.frame);
+  limb(ctx, [[0.34, -0.22], [0.27, 0.06]], 0.04, b.frame);
+
+  // Engine: crankcase with the round clutch cover, then the finned cylinder leaning forward, head and rocker cover
+  fill(ctx, 'M -0.1 0.07 C -0.125 0.2 -0.1 0.33 -0.02 0.375 L 0.17 0.395 Q 0.27 0.39 0.285 0.29 L 0.28 0.12 Q 0.26 0.04 0.17 0.02 L 0.02 0.03 Q -0.07 0.03 -0.1 0.07 Z', vgrad(ctx, 0.02, 0.4, ['#cfd5dc', '#99a1ac', '#5c636d']), OUT, 0.016);
+  fill(ctx, 'M -0.06 0.11 Q -0.08 0.27 0.0 0.33 L 0.17 0.35 Q 0.24 0.34 0.245 0.26 L 0.24 0.14 Q 0.22 0.08 0.14 0.075 L 0.0 0.08 Q -0.05 0.085 -0.06 0.11 Z', vgrad(ctx, 0.07, 0.36, ['#e3e7ec', '#b3bbc5', '#838b96']), 'rgba(27, 30, 36, 0.6)', 0.008);
+  disc(ctx, 0.04, 0.2, 0.082, vgrad(ctx, 0.12, 0.28, ['#f1f3f6', '#a9b1bb']), 'rgba(27, 30, 36, 0.7)', 0.009);
+  disc(ctx, 0.04, 0.2, 0.05, vgrad(ctx, 0.15, 0.25, ['#c9ced6', '#eef1f4']), null);
+  disc(ctx, 0.19, 0.27, 0.04, vgrad(ctx, 0.23, 0.31, ['#eef1f4', '#9aa2ad']), 'rgba(27, 30, 36, 0.7)', 0.008);
+  disc(ctx, 0.19, 0.27, 0.012, '#6b727c');
+  // Cylinder axis: from the crankcase, 15 degrees forward of upright
+  const ca = (15 * Math.PI) / 180;
+  const ax = Math.sin(ca);
+  const ay = -Math.cos(ca);
+  const cyl = (s: number, w: number): Pt => [0.15 + ax * s + Math.cos(ca) * w, 0.04 + ay * s + Math.sin(ca) * w];
+  const block = [cyl(0, -0.052), cyl(0.18, -0.06), cyl(0.18, 0.064), cyl(0, 0.056)];
+  fill(ctx, `M ${block.map(([x, y]) => `${x} ${y}`).join(' L ')} Z`, '#555c66', OUT, 0.012);
+  // Fins, wider on the head
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 9; i++) {
+    const s = 0.012 + i * 0.0195;
+    const head = i > 5;
+    const a = cyl(s, head ? -0.08 : -0.072);
+    const b2 = cyl(s, head ? 0.086 : 0.078);
+    for (const [lw, col] of [[0.017, OUT], [0.009, head ? '#d3d9e0' : '#bcc4cd']] as const) {
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b2[0], b2[1]);
+      ctx.stroke();
+    }
+  }
+  // Rocker cover on top of the head
+  const rk = [cyl(0.175, -0.05), cyl(0.205, -0.035), cyl(0.212, 0.0), cyl(0.205, 0.04), cyl(0.175, 0.055)];
+  fill(ctx, `M ${rk.map(([x, y]) => `${x} ${y}`).join(' L ')} Z`, vgrad(ctx, -0.16, -0.12, ['#eef1f4', '#9aa2ad']), OUT, 0.01);
+  // Carburettor behind the cylinder, its rubber hose back to the air box
+  limb(ctx, [[0.04, -0.05], [-0.06, -0.06], [-0.13, -0.05]], 0.03, '#25282e');
+  fill(ctx, 'M 0.0 -0.085 L 0.065 -0.085 L 0.07 -0.02 L 0.0 -0.02 Z', vgrad(ctx, -0.085, -0.02, ['#c9ced6', '#7d8590']), OUT, 0.01);
+
+  // Side cover under the seat, in the paint, with the engine size on it
+  fill(ctx, 'M -0.12 -0.125 L -0.44 -0.125 Q -0.46 -0.07 -0.41 -0.03 L -0.25 0.06 Q -0.16 0.085 -0.125 0.02 Z', vgrad(ctx, -0.13, 0.08, [p.light, p.base, p.dark]), OUT, 0.014);
+  text(ctx, b.number, -0.266, -0.056, 0.06, 'rgba(20, 22, 26, 0.35)', -0.03);
+  text(ctx, b.number, -0.27, -0.06, 0.06, b.stripe, -0.03);
+
+  // Exhaust: the chrome header out of the front of the head, round under the engine, then the long silencer
+  // rising past the rear wheel
+  const header: Pt[] = [cyl(0.148, 0.07), [0.285, -0.045], [0.302, 0.05], [0.302, 0.245], [0.268, 0.345], [0.17, 0.4], [0.02, 0.41], [-0.1, 0.393], [-0.2, 0.374]];
+  limb(ctx, header, 0.036, '#c9d0d8');
+  limb(ctx, header.slice(1, 7).map(([x, y]) => [x - 0.006, y - 0.008] as Pt), 0.008, 'rgba(255, 255, 255, 0.75)', null);
+  ctx.save();
+  ctx.translate(-0.18, 0.372);
+  ctx.rotate(Math.atan2(0.285 - 0.372, -0.92 + 0.18));
+  // Silencer along +x (pointing back, so +y is up): a cone out of the header, the long body, a tapered end and
+  // the tail pipe
+  const body = 'M 0 -0.02 L 0.13 -0.045 L 0.62 -0.045 Q 0.7 -0.042 0.74 -0.022 L 0.74 0.022 Q 0.7 0.042 0.62 0.045 L 0.13 0.045 L 0 0.02 Z';
+  fill(ctx, body, vgrad(ctx, 0.045, -0.045, ['#7f8893', '#f5f7fa', '#c3cad3', '#6f7782']), OUT, 0.012);
+  fill(ctx, 'M 0.74 -0.014 L 0.775 -0.012 L 0.775 0.012 L 0.74 0.014 Z', '#3a3e45', OUT, 0.008);
+  // Heat shield over the front of the silencer, with its slots
+  fill(ctx, 'M 0.07 0.012 Q 0.08 0.054 0.12 0.054 L 0.3 0.054 Q 0.34 0.054 0.35 0.012 Z', vgrad(ctx, 0.054, 0.012, ['#f5f7fa', '#a9b1bb']), OUT, 0.009);
+  ctx.fillStyle = 'rgba(30, 34, 40, 0.5)';
+  for (let i = 0; i < 7; i++) ctx.fillRect(0.12 + i * 0.027, 0.02, 0.011, 0.024);
+  ctx.restore();
+
+  // Footpeg, brake pedal in front of it, kick-start lever behind
+  limb(ctx, [[-0.04, 0.32], [0.13, 0.275]], 0.018, '#9aa2ad');
+  fill(ctx, 'M 0.11 0.26 L 0.16 0.255 L 0.165 0.28 L 0.115 0.29 Z', '#2a2e35', OUT, 0.008);
+  limb(ctx, [[-0.05, 0.17], [-0.1, 0.09], [-0.15, 0.06]], 0.02, '#c9d0d8');
+  limb(ctx, [[-0.14, 0.065], [-0.19, 0.05]], 0.026, '#2a2e35');
+  disc(ctx, -0.05, 0.17, 0.02, '#9aa2ad', OUT, 0.008);
+  disc(ctx, -0.06, 0.29, 0.03, '#2a2e35', OUT, 0.01);
+  disc(ctx, -0.06, 0.29, 0.012, '#4b515a');
+
+  streetUpperFork(ctx, def);
+
+  // Seat: a flat bench with a chrome strip along its base
+  fill(ctx, 'M -0.085 -0.215 C -0.12 -0.19 -0.2 -0.178 -0.3 -0.177 C -0.45 -0.177 -0.6 -0.19 -0.7 -0.205 Q -0.745 -0.207 -0.745 -0.165 L -0.725 -0.118 L -0.1 -0.112 Z', vgrad(ctx, -0.21, -0.11, [shade(b.seat, 0.25), b.seat]), OUT, 0.014);
+  limb(ctx, [[-0.12, -0.118], [-0.72, -0.124]], 0.01, '#d9dee5', null);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.lineWidth = 0.008;
+  ctx.beginPath();
+  ctx.moveTo(-0.16, -0.168);
+  ctx.quadraticCurveTo(-0.45, -0.168, -0.68, -0.19);
+  ctx.stroke();
+
+  // Tank: teardrop, in the paint, with a stripe and the model name; chrome filler cap on top
+  const tank = 'M -0.11 -0.17 C -0.135 -0.22 -0.105 -0.255 -0.03 -0.272 C 0.05 -0.31 0.14 -0.352 0.22 -0.354 C 0.265 -0.355 0.292 -0.345 0.296 -0.322 L 0.343 -0.215 Q 0.348 -0.19 0.322 -0.176 C 0.2 -0.15 0.06 -0.14 -0.11 -0.17 Z';
+  fill(ctx, tank, vgrad(ctx, -0.355, -0.14, [p.light, p.base, p.base, p.dark]), OUT, 0.016);
+  ctx.save();
+  ctx.clip(new Path2D(tank));
+  fill(ctx, 'M 0.4 -0.262 Q 0.12 -0.272 -0.15 -0.222 L -0.15 -0.197 Q 0.12 -0.245 0.4 -0.234 Z', b.stripe, null);
+  fill(ctx, 'M 0.4 -0.225 Q 0.12 -0.237 -0.15 -0.188 L -0.15 -0.18 Q 0.12 -0.228 0.4 -0.217 Z', b.second, null);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(0.15, -0.325, 0.13, 0.014, -0.15, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+  text(ctx, b.decal, 0.204, -0.296, 0.054, 'rgba(20, 22, 26, 0.35)', -0.1);
+  text(ctx, b.decal, 0.2, -0.3, 0.054, b.stripe, -0.1);
+  fill(ctx, 'M 0.1 -0.338 L 0.18 -0.353 L 0.183 -0.338 L 0.104 -0.325 Z', '#d9dee5', OUT, 0.008);
+
+  // Rear rack (chrome) over the back of the seat and the mudguard
+  limb(ctx, [[-0.56, -0.245], [-0.94, -0.245], [-0.955, -0.21]], 0.016, '#d9dee5');
+  limb(ctx, [[-0.6, -0.245], [-0.5, -0.11]], 0.014, '#c9d0d8');
+  limb(ctx, [[-0.9, -0.24], [-0.86, -0.05]], 0.014, '#c9d0d8');
+  // Rear indicator on its stalk
+  limb(ctx, [[-0.74, -0.13], [-0.8, -0.1]], 0.014, '#2a2e35', null);
+  ctx.beginPath();
+  ctx.ellipse(-0.815, -0.095, 0.025, 0.017, -0.2, 0, TAU);
+  ctx.fillStyle = '#f2a516';
+  ctx.fill();
+  ctx.lineWidth = 0.009;
+  ctx.strokeStyle = OUT;
+  ctx.stroke();
+
+  // Handlebar: chrome, rising from the top yoke and pulled back, with the grip, the brake lever and the mirror
+  const [hx, hy] = def.head;
+  limb(ctx, [[hx + 0.005, hy - 0.025], [hx - 0.01, hy - 0.09], [hx - 0.06, hy - 0.115], [hx - 0.13, hy - 0.115]], 0.024, '#d9dee5');
+  limb(ctx, [[hx - 0.03, hy - 0.122], [hx - 0.13, hy - 0.1]], 0.008, '#c9d0d8');
+  limb(ctx, [[hx - 0.12, hy - 0.115], [hx - 0.185, hy - 0.112]], 0.036, '#25282e');
+  limb(ctx, [[hx - 0.03, hy - 0.1], [hx - 0.065, hy - 0.31]], 0.011, '#d9dee5');
+  ctx.save();
+  ctx.translate(hx - 0.07, hy - 0.35);
+  ctx.rotate(-0.12);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 0.022, 0.052, 0, 0, TAU);
+  ctx.fillStyle = '#1d2026';
+  ctx.fill();
+  ctx.lineWidth = 0.012;
+  ctx.strokeStyle = '#c9d0d8';
+  ctx.stroke();
+  ctx.restore();
+}
+
 // --------------------------------------------------------------------- riders
 
 /** Lightens (amount > 0) or darkens a #rrggbb colour. */
@@ -461,7 +980,99 @@ const RACE_POSE: Pose = {
   torso: 'M -0.52 -0.4 Q -0.5 -0.58 -0.26 -0.66 Q -0.02 -0.73 0.18 -0.64 Q 0.2 -0.52 0.08 -0.47 Q -0.16 -0.4 -0.3 -0.33 Z',
 };
 
+/** The street bike's rider sits upright: hands up on the bars, feet on the pegs under him. */
+const STREET_POSE: Pose = {
+  hip: [-0.3, -0.25],
+  knee: [0.07, -0.18],
+  ankle: [-0.11, 0.215],
+  toe: [0.01, 0.27],
+  shoulder: [-0.23, -0.69],
+  elbow: [-0.065, -0.53],
+  hand: [0.165, -0.47],
+  head: [-0.155, -0.868],
+  headR: 0.133,
+  torso: 'M -0.41 -0.235 C -0.45 -0.42 -0.43 -0.63 -0.355 -0.735 Q -0.26 -0.79 -0.155 -0.74 C -0.11 -0.6 -0.115 -0.42 -0.18 -0.235 Z',
+};
+
+const lerpPt = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+/** An everyday rider: leather jacket, jeans, short boots and an open-face helmet. */
+function streetRider(ctx: CanvasRenderingContext2D, def: BikeBodyDef): void {
+  const p = STREET_POSE;
+  const s = def.rider;
+
+  // Leg in jeans, with the outside seam, and a short boot on the peg
+  limb(ctx, [p.hip, p.knee], 0.15, s.suit2);
+  limb(ctx, [p.knee, p.ankle], 0.115, s.suit2);
+  limb(ctx, [lerpPt(p.hip, p.knee, 0.1), lerpPt(p.hip, p.knee, 0.85)], 0.007, shade(s.suit2, 0.3), null);
+  limb(ctx, [lerpPt(p.knee, p.ankle, 0.1), lerpPt(p.knee, p.ankle, 0.7)], 0.007, shade(s.suit2, 0.3), null);
+  const bootTop = lerpPt(p.knee, p.ankle, 0.74);
+  limb(ctx, [bootTop, p.ankle], 0.122, s.boots);
+  limb(ctx, [p.ankle, p.toe], 0.078, s.boots);
+  limb(ctx, [[p.ankle[0] - 0.035, p.ankle[1] + 0.05], [p.toe[0] + 0.02, p.toe[1] + 0.035]], 0.016, '#15171b', null);
+
+  // Jacket: waistband, zip and collar
+  fill(ctx, p.torso, vgrad(ctx, p.shoulder[1] - 0.1, p.hip[1] + 0.05, [shade(s.suit, 0.18), s.suit, shade(s.suit, -0.22)]), OUT, 0.02);
+  ctx.save();
+  ctx.clip(new Path2D(p.torso));
+  fill(ctx, 'M -0.48 -0.262 L -0.05 -0.266 L -0.05 -0.2 L -0.48 -0.2 Z', shade(s.suit, -0.22), null);
+  ctx.restore();
+  limb(ctx, [[-0.155, -0.715], [-0.125, -0.5], [-0.185, -0.28]], 0.01, s.stripe, null);
+  fill(ctx, 'M -0.33 -0.745 Q -0.25 -0.79 -0.15 -0.745 L -0.13 -0.7 Q -0.23 -0.735 -0.32 -0.705 Z', shade(s.suit, -0.15), OUT, 0.012);
+
+  // Arm in the sleeve, glove on the grip
+  limb(ctx, [p.shoulder, p.elbow], 0.1, s.suit);
+  limb(ctx, [p.elbow, p.hand], 0.088, s.suit);
+  limb(ctx, [lerpPt(p.shoulder, p.elbow, 0.15), lerpPt(p.elbow, p.hand, 0.7)].map(([x, y]) => [x, y - 0.025] as Pt), 0.012, 'rgba(255, 255, 255, 0.16)', null);
+  limb(ctx, [lerpPt(p.elbow, p.hand, 0.78), lerpPt(p.elbow, p.hand, 0.86)], 0.094, shade(s.suit, -0.3), null);
+  disc(ctx, p.hand[0], p.hand[1], 0.05, s.gloves, OUT, 0.012);
+
+  streetHelmet(ctx, p.head, p.headR, s);
+}
+
+/** An open-face helmet: the face shows under a short tinted visor. */
+function streetHelmet(ctx: CanvasRenderingContext2D, [hx, hy]: Pt, r: number, s: BikeBodyDef['rider']): void {
+  const at = (x: number, y: number) => `${hx + r * x} ${hy + r * y}`;
+  // Neck
+  limb(ctx, [[hx - 0.035, hy + 0.12], [hx - 0.005, hy + 0.04]], 0.07, shade(SKIN, -0.1));
+  // Face: brow, nose, moustache, chin
+  const face = `M ${at(0.3, -0.6)} Q ${at(0.95, -0.62)} ${at(1.0, -0.15)} L ${at(1.2, 0.2)} L ${at(1.02, 0.3)} Q ${at(1.05, 0.55)} ${at(0.96, 0.66)} Q ${at(0.9, 0.95)} ${at(0.55, 0.95)} Q ${at(0.2, 0.92)} ${at(0.1, 0.5)} Z`;
+  fill(ctx, face, vgrad(ctx, hy - r * 0.6, hy + r, [shade(SKIN, 0.12), SKIN, shade(SKIN, -0.12)]), OUT, 0.012);
+  fill(ctx, `M ${at(0.68, 0.36)} Q ${at(0.95, 0.27)} ${at(1.08, 0.4)} Q ${at(0.92, 0.55)} ${at(0.7, 0.5)} Z`, s.hair, null);
+  // Shell over the top, back and ears; its front edge runs down the cheek
+  const shell = `M ${at(-1, 0.1)} Q ${at(-1.03, -1.05)} ${at(0.15, -1.02)} Q ${at(0.95, -0.9)} ${at(1.02, -0.42)} L ${at(0.48, -0.32)} Q ${at(0.2, 0.2)} ${at(0.34, 0.86)} Q ${at(-0.3, 1.02)} ${at(-0.85, 0.72)} Q ${at(-1.01, 0.46)} ${at(-1, 0.1)} Z`;
+  fill(ctx, shell, vgrad(ctx, hy - r, hy + r, [shade(s.helmet, 0.3), s.helmet, shade(s.helmet, -0.25)]), OUT, 0.018);
+  ctx.save();
+  ctx.clip(new Path2D(shell));
+  ctx.strokeStyle = s.helmet2;
+  ctx.lineWidth = r * 0.3;
+  ctx.beginPath();
+  ctx.arc(hx - r * 0.1, hy + r * 0.25, r * 0.95, Math.PI * 1.05, Math.PI * 1.75);
+  ctx.stroke();
+  ctx.restore();
+  // Chin strap
+  limb(ctx, [[hx + r * 0.38, hy + r * 0.35], [hx + r * 0.62, hy + r * 0.9]], 0.011, '#1b1e23', null);
+  // Short tinted visor over the eyes, on its side snap
+  fill(ctx, `M ${at(0.42, -0.54)} Q ${at(1.05, -0.62)} ${at(1.3, -0.3)} Q ${at(1.34, -0.04)} ${at(1.2, 0.1)} Q ${at(0.8, 0.0)} ${at(0.46, 0.0)} Z`, vgrad(ctx, hy - r * 0.6, hy + r * 0.1, ['#8aa4bf', s.visor]), OUT, 0.01);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.lineWidth = 0.008;
+  ctx.beginPath();
+  ctx.moveTo(hx + r * 0.6, hy - r * 0.38);
+  ctx.quadraticCurveTo(hx + r * 0.95, hy - r * 0.42, hx + r * 1.12, hy - r * 0.22);
+  ctx.stroke();
+  disc(ctx, hx + r * 0.42, hy - r * 0.22, 0.015, shade(s.helmet, -0.3), OUT, 0.006);
+  // Shine
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(hx - r * 0.35, hy - r * 0.55, r * 0.28, r * 0.12, -0.5, 0, TAU);
+  ctx.fill();
+}
+
 function drawRider(ctx: CanvasRenderingContext2D, def: BikeBodyDef): void {
+  if (def.bike.type === 'street') {
+    streetRider(ctx, def);
+    return;
+  }
   const race = def.bike.type === 'race';
   const p = race ? RACE_POSE : TRAIL_POSE;
   const s = def.rider;
@@ -577,7 +1188,9 @@ function drawHelmet(ctx: CanvasRenderingContext2D, [hx, hy]: Pt, r: number, s: B
 export function drawBikeBody(ctx: CanvasRenderingContext2D, def: BikeBodyDef): void {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  if (def.bike.type === 'trail') drawTrail(ctx, def);
+  const type = def.bike.type;
+  if (type === 'trail') drawTrail(ctx, def);
+  else if (type === 'street') drawStreet(ctx, def);
   else drawRace(ctx, def);
   drawRider(ctx, def);
 }

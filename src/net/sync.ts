@@ -6,7 +6,7 @@ import { accountCopy, guestProgress, hasAccountCopy, onProgressChange, setAccoun
 import { api, ApiFailure, isOffline } from './api';
 import { addGuest, cleanProgress, freshProgress, isFresh, rebase, sameProgress } from './progress';
 import { currentAccount, onAccountChangeElsewhere, setAccount, type Account } from './session';
-import type { RaceProgress } from './types';
+import type { RaceProgress, RaceSaveResponse, VerifyRequest } from './types';
 
 /** guest: not signed in. saved: the server has everything. syncing: sending. offline/error: will try again. */
 export type SyncState = 'guest' | 'syncing' | 'saved' | 'offline' | 'error';
@@ -192,6 +192,39 @@ export async function refresh(): Promise<void> {
     setState(isOffline(e) ? 'offline' : 'error');
     if (accountCopy(id).dirty) schedule(RETRY_MS);
   }
+}
+
+/**
+ * Takes in a save the server changed itself (coins spent on a player's level, coins bought, a creator's share):
+ * this device's own unsent changes are kept on top, as with a save from another device.
+ */
+export function takeServerSave(save: RaceSaveResponse): void {
+  const account = currentAccount();
+  if (!account) return;
+  const id = account.user.id;
+  if (save.revision === accountCopy(id).revision) return;
+  const next = reconcile(id, save.progress, save.revision);
+  if (next.dirty) schedule(SAVE_DELAY_MS);
+  else setState('saved');
+}
+
+/**
+ * Sends this device's changes and waits for the answer, before the server spends coins: it can only spend
+ * coins it knows about. False when something is still unsent (offline, say).
+ */
+export async function flushSave(): Promise<boolean> {
+  const account = currentAccount();
+  if (!account) return false;
+  await syncNow();
+  return !accountCopy(account.user.id).dirty;
+}
+
+/** Signs in, or signs up with a username, with a code sent by email or SMS; then brings this device's progress into the account. */
+export async function signInWithCode(req: VerifyRequest): Promise<Account> {
+  const account = await api.verifyCode(req);
+  setAccount(account);
+  await join(account.user.id);
+  return account;
 }
 
 /** Signs in or creates an account, then brings this device's progress into it. */

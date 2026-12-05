@@ -692,7 +692,11 @@ export class Backdrop {
 }
 
 /** A small picture of a theme (level select thumbnails): sky, scenery and the ground. */
-export function drawThemePreview(ctx: CanvasRenderingContext2D, theme: Theme, W: number, H: number): void {
+/**
+ * A small painting of a theme: sky, background layers and a strip of ground. `road` gives the ground's top at
+ * each point across (0 to 1), as a fraction of the height; by default a gentle hill.
+ */
+export function drawThemePreview(ctx: CanvasRenderingContext2D, theme: Theme, W: number, H: number, road?: (t: number) => number): void {
   drawSky(ctx, theme, W, H);
   drawSun(ctx, theme, W * theme.sun.x, H * theme.sun.y, H * 0.75 * (theme.sun.size ?? 1));
   for (const spec of theme.layers) {
@@ -714,10 +718,11 @@ export function drawThemePreview(ctx: CanvasRenderingContext2D, theme: Theme, W:
   // Ground strip with a gentle hill
   const g = theme.ground;
   const toCss = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+  const top = road ?? ((t: number) => 0.8 + Math.sin(t * Math.PI * 1.4 + 0.6) * 0.05);
   const ground = (offset: number, color: string) => {
     ctx.beginPath();
     ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 4) ctx.lineTo(x, H * 0.8 + Math.sin(x / W * Math.PI * 1.4 + 0.6) * H * 0.05 + offset);
+    for (let x = 0; x <= W; x += 4) ctx.lineTo(x, H * top(x / W) + offset);
     ctx.lineTo(W, H);
     ctx.closePath();
     ctx.fillStyle = color;
@@ -730,7 +735,7 @@ export function drawThemePreview(ctx: CanvasRenderingContext2D, theme: Theme, W:
     ctx.lineWidth = Math.max(1, H * 0.008);
     ctx.setLineDash([H * 0.05, H * 0.05]);
     ctx.beginPath();
-    for (let x = 0; x <= W; x += 4) ctx.lineTo(x, H * 0.8 + Math.sin(x / W * Math.PI * 1.4 + 0.6) * H * 0.05 + H * 0.015);
+    for (let x = 0; x <= W; x += 4) ctx.lineTo(x, H * top(x / W) + H * 0.015);
     ctx.stroke();
     ctx.setLineDash([]);
   }

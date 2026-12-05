@@ -22,8 +22,10 @@ export function makeCarTextures(scene: Phaser.Scene, def: VehicleBody, texScale:
   const w = right - left + pad * 2;
   const h = bottom - top + pad * 2;
   const d = (def.wheelRadius + 0.03) * 2;
+  // A repainted vehicle gets its own textures ('car-bmw-x5-red-metallic'); the factory paint keeps the plain names.
+  const id = def.paintKey ? `${def.id}-${def.paintKey}` : def.id;
   if (def.kind === 'bike') {
-    const keys = { body: `bike-${def.id}`, wheel: `bike-${def.id}-wheel`, swingarm: `bike-${def.id}-arm`, fork: `bike-${def.id}-fork` };
+    const keys = { body: `bike-${id}`, wheel: `bike-${id}-wheel`, swingarm: `bike-${id}-arm`, fork: `bike-${id}-fork` };
     meterTexture(scene, keys.body, w, h, -left + pad, -top + pad, texScale, (c) => drawBikeBody(c, def));
     meterTexture(scene, keys.wheel, d, d, d / 2, d / 2, texScale, (c) => drawBikeWheel(c, def));
     const arm = swingarmGeometry(def).len;
@@ -33,7 +35,7 @@ export function makeCarTextures(scene: Phaser.Scene, def: VehicleBody, texScale:
     meterTexture(scene, keys.fork, d, fh, d / 2, fh - 0.1, texScale, (c) => drawForkLower(c, def, fork));
     return keys;
   }
-  const keys = { body: `car-${def.id}`, under: `car-${def.id}-under`, wheel: `car-${def.id}-wheel` };
+  const keys = { body: `car-${id}`, under: `car-${def.id}-under`, wheel: `car-${def.id}-wheel` };
   meterTexture(scene, keys.body, w, h, -left + pad, -top + pad, texScale, (c) => drawBody(c, def));
   meterTexture(scene, keys.under, w, h, -left + pad, -top + pad, texScale, (c) => drawUnder(c, def));
   meterTexture(scene, keys.wheel, d, d, d / 2, d / 2, texScale, (c) => drawCarWheel(c, def));

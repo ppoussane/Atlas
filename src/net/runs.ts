@@ -3,6 +3,7 @@
 
 import { bus, type RunRank } from '../bus';
 import { api } from './api';
+import { forgetLeader } from './leader';
 import { currentAccount } from './session';
 
 let open: Promise<number | null> | null = null;
@@ -16,9 +17,10 @@ let started = false;
 export function startRunReporting(): void {
   if (started) return;
   started = true;
-  bus.on('game:runstart', ({ levelId, carId }) => {
+  bus.on('game:runstart', ({ levelId, carId, test }) => {
     last = null;
-    open = currentAccount()
+    // Test drives from the level editor aren't runs.
+    open = currentAccount() && !test
       ? api.startRun({ levelId, carId }).then(
           (r) => r.runId,
           () => null, // offline: this run isn't counted
@@ -37,6 +39,7 @@ export function startRunReporting(): void {
       try {
         const res = await api.finishRun(runId, { distance: result.distance, coins: result.coins + result.bonus, reason: result.reason });
         last = { levelId: result.levelId, ...res };
+        if (res.newBest) forgetLeader(result.levelId);
         bus.emit('net:runresult', last);
       } catch {
         // Offline, or not believable: nothing to show.

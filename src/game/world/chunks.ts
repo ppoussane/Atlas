@@ -103,6 +103,35 @@ export class ChunkManager {
     private readonly bestX: number,
   ) {}
 
+  /** The leaderboard's record, marked on the road with a flag and the holder's name. */
+  private leader: { x: number; label: string } | null = null;
+
+  /** Puts up the record's flag at `x` (meters), labelled `label`. */
+  setLeader(x: number, label: string): void {
+    this.leader = { x, label };
+    const chunk = this.chunks.get(Math.floor(x / CHUNK_M));
+    if (chunk) this.placeLeader(chunk.objects);
+  }
+
+  private placeLeader(objects: Phaser.GameObjects.GameObject[]): void {
+    const { x, label } = this.leader!;
+    const gy = this.track.groundY(x) + 0.1;
+    this.image(this.layers.props, 'flag-leader', x, gy, objects);
+    const text = this.scene.add
+      .text(x * PPM, (gy - 3.42) * PPM, label, {
+        fontFamily: 'Fredoka, sans-serif',
+        fontStyle: '700',
+        fontSize: `${Math.round(0.34 * PPM)}px`,
+        color: '#7a1236',
+        stroke: '#ffffff',
+        strokeThickness: Math.max(2, Math.round(0.07 * PPM)),
+      })
+      .setOrigin(0.5)
+      .setResolution(Math.max(1, this.texScale));
+    this.layers.props.add(text);
+    objects.push(text);
+  }
+
   /** Makes sure chunks exist for the visible range [left, right] (meters). */
   update(left: number, right: number): void {
     const first = Math.floor((left - 6) / CHUNK_M);
@@ -666,6 +695,7 @@ export class ChunkManager {
     if (this.bestX > 20 && this.bestX >= x0 && this.bestX < x1) {
       this.image(this.layers.props, 'flag-best', this.bestX, track.groundY(this.bestX) + 0.1, objects);
     }
+    if (this.leader && this.leader.x >= x0 && this.leader.x < x1) this.placeLeader(objects);
 
     if (x0 <= 6 && 6 < x1) this.image(this.layers.props, 'gate', 6, 0.05, objects);
     if (x0 <= -12 && -12 < x1) this.image(this.layers.props, 'fence', -12.4, 0.1, objects);

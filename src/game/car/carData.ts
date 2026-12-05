@@ -3,10 +3,18 @@
 // the same physics (a chassis on two sprung wheels); a bike's "cabin" is its rider.
 // The models themselves live in models/: one file per car brand, and one for the motorcycles.
 
+import { BENTLEY } from './models/bentley';
 import { BMW } from './models/bmw';
 import { BIKES } from './models/bikes';
+import { IKCO } from './models/ikco';
+import { MASERATI } from './models/maserati';
 import { MERCEDES } from './models/mercedes';
+import { PEUGEOT } from './models/peugeot';
+import { PORSCHE } from './models/porsche';
+import { ROLLS_ROYCE } from './models/rollsroyce';
+import { SAIPA } from './models/saipa';
 import { TOYOTA } from './models/toyota';
+import type { FinishId } from './paints';
 
 export interface CarClass {
   id: string;
@@ -119,7 +127,7 @@ export interface BodyStyle {
 
 /** A motorcycle's look: colours and decals on a trail or race frame (geometry comes from the frame type). */
 export interface BikeStyle {
-  type: 'trail' | 'race';
+  type: 'trail' | 'race' | 'street';
   /** Plastics or fairing: main colour, second colour, stripe colour. */
   main: string;
   second: string;
@@ -162,6 +170,10 @@ interface BodyBase {
   hull: { kind: 'body' | 'cabin'; points: Pt[] }[];
   tailpipe: { x: number; y: number };
   paint: { light: string; base: string; dark: string };
+  /** How the paint looks (default gloss); set with a paint job from the garage (paints.ts). */
+  finish?: FinishId;
+  /** Names the paint job in texture keys, so a repainted vehicle gets its own textures. */
+  paintKey?: string;
 }
 
 export interface CarBodyDef extends BodyBase {
@@ -194,23 +206,44 @@ export interface Brand {
   id: string;
   name: string;
   kind: VehicleKind;
-  /** Accent colour for the brand's tab in the garage. */
+  /** Accent colour for the brand in the garage. */
   color: string;
+  /** Where the brand comes from, shown in the garage. */
+  country: string;
 }
 
 /** Garage order: car brands, then motorcycle brands. Names only, no logos. */
 export const BRANDS: Brand[] = [
-  { id: 'toyota', name: 'Toyota', kind: 'car', color: '#d8202f' },
-  { id: 'mercedes', name: 'Mercedes-Benz', kind: 'car', color: '#5b6673' },
-  { id: 'bmw', name: 'BMW', kind: 'car', color: '#1c69d4' },
-  { id: 'kawasaki', name: 'Kawasaki', kind: 'bike', color: '#4fa31a' },
-  { id: 'honda', name: 'Honda', kind: 'bike', color: '#cc1f2d' },
-  { id: 'ducati', name: 'Ducati', kind: 'bike', color: '#c4161c' },
-  { id: 'yamaha', name: 'Yamaha', kind: 'bike', color: '#1d4fa3' },
+  { id: 'toyota', name: 'Toyota', kind: 'car', color: '#d8202f', country: 'Japan' },
+  { id: 'saipa', name: 'Saipa', kind: 'car', color: '#1f5fae', country: 'Iran' },
+  { id: 'ikco', name: 'Iran Khodro', kind: 'car', color: '#0a4f9c', country: 'Iran' },
+  { id: 'peugeot', name: 'Peugeot', kind: 'car', color: '#33415c', country: 'France' },
+  { id: 'mercedes', name: 'Mercedes-Benz', kind: 'car', color: '#5b6673', country: 'Germany' },
+  { id: 'bmw', name: 'BMW', kind: 'car', color: '#1c69d4', country: 'Germany' },
+  { id: 'porsche', name: 'Porsche', kind: 'car', color: '#a3281f', country: 'Germany' },
+  { id: 'maserati', name: 'Maserati', kind: 'car', color: '#16325c', country: 'Italy' },
+  { id: 'bentley', name: 'Bentley', kind: 'car', color: '#2f6b4f', country: 'United Kingdom' },
+  { id: 'rollsroyce', name: 'Rolls-Royce', kind: 'car', color: '#5b4f86', country: 'United Kingdom' },
+  { id: 'kawasaki', name: 'Kawasaki', kind: 'bike', color: '#4fa31a', country: 'Japan' },
+  { id: 'honda', name: 'Honda', kind: 'bike', color: '#cc1f2d', country: 'Japan' },
+  { id: 'ducati', name: 'Ducati', kind: 'bike', color: '#c4161c', country: 'Italy' },
+  { id: 'yamaha', name: 'Yamaha', kind: 'bike', color: '#1d4fa3', country: 'Japan' },
 ];
 
 /** Every vehicle, in garage order: brand by brand, cheapest first. */
-export const CARS: CarModel[] = [...TOYOTA, ...MERCEDES, ...BMW, ...BIKES];
+export const CARS: CarModel[] = [
+  ...TOYOTA,
+  ...SAIPA,
+  ...IKCO,
+  ...PEUGEOT,
+  ...MERCEDES,
+  ...BMW,
+  ...PORSCHE,
+  ...MASERATI,
+  ...BENTLEY,
+  ...ROLLS_ROYCE,
+  ...BIKES,
+];
 
 /** The car everyone starts with. */
 export const STARTER_CAR = 'toyota-corolla-cross';

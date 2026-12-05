@@ -21,7 +21,9 @@ export type Sfx =
   | 'shiftDown'
   | 'light'
   | 'go'
-  | 'thunder';
+  | 'thunder'
+  | 'record'
+  | 'firework';
 
 /** How loud and how bright the engine sounds in each gear (index 0 = reverse/neutral). */
 const GEAR_VOICE = [
@@ -245,6 +247,18 @@ class SoundEngine {
         break;
       case 'over':
         this.tone(520, now, 0.7, 'triangle', 0.2, 130);
+        break;
+      case 'record':
+        // A little fanfare: da-da-da-daaa, with a chord under the last note.
+        [523, 659, 784].forEach((f, i) => this.tone(f, now + i * 0.11, 0.1, 'square', 0.07));
+        [1046, 784, 659].forEach((f) => this.tone(f, now + 0.34, 0.75, 'triangle', 0.12));
+        this.tone(1318, now + 0.34, 0.55, 'square', 0.035);
+        break;
+      case 'firework':
+        // A rising whistle, a bang, then crackles.
+        this.tone(700, now, 0.32, 'sine', 0.04, 1900);
+        this.burst(now + 0.33, 0.32, 'lowpass', 420, 0.45 * intensity);
+        for (let i = 0; i < 7; i++) this.burst(now + 0.42 + i * 0.045 + ((i * 37) % 11) * 0.003, 0.02, 'highpass', 4200, 0.12 * intensity);
         break;
       case 'thunder':
         // A crack, then a long low rumble.

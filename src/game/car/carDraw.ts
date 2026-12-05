@@ -1,5 +1,6 @@
 import { drawBikeBody, drawBikeLinks, drawBikeWheel } from './bikeDraw';
 import type { CarBodyDef, LampKind, Path, RimKind, VehicleBody } from './carData';
+import type { FinishId } from './paints';
 
 // Pure Canvas 2D drawing for car bodies and wheels, in meters (no Phaser).
 // Used both for the in-game textures and for the garage preview. Motorcycles are drawn in bikeDraw.ts.
@@ -146,23 +147,152 @@ function archShape(ctx: Ctx, def: CarBodyDef, x: number, y: number): void {
   );
 }
 
+type Bounds = ReturnType<typeof bounds>;
+
+/** Seeded random numbers (mulberry32), so a paint job's flakes are the same every time it's drawn. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** How strongly the body's shine paths catch the light, by finish. */
+const SHINE: Record<FinishId, number> = { gloss: 0.16, metallic: 0.2, pearl: 0.2, matte: 0.03, candy: 0.26, chrome: 0.34 };
+
+/** The body's paint: light along the shoulders, darker low down. Chrome mirrors the sky, the horizon and the ground. */
+function bodyPaint(ctx: Ctx, paint: CarBodyDef['paint'], finish: FinishId, b: Bounds): CanvasGradient {
+  const g = ctx.createLinearGradient(0, b.minY, 0, b.maxY);
+  const stops: [number, string][] =
+    finish === 'chrome'
+      ? [
+          [0, paint.light],
+          [0.42, paint.base],
+          [0.47, paint.light],
+          [0.5, paint.dark],
+          [0.78, paint.base],
+          [1, paint.dark],
+        ]
+      : finish === 'matte'
+        ? [
+            [0, paint.light],
+            [0.5, paint.base],
+            [1, paint.dark],
+          ]
+        : [
+            [0, paint.light],
+            [0.4, paint.base],
+            [1, paint.dark],
+          ];
+  for (const [at, color] of stops) g.addColorStop(at, color);
+  return g;
+}
+
+/** What makes a finish look like itself, drawn over the paint (clipped to the body, under the glass). */
+function finishLayer(ctx: Ctx, finish: FinishId, b: Bounds): void {
+  const w = b.maxX - b.minX;
+  const h = b.maxY - b.minY;
+  ctx.save();
+  switch (finish) {
+    case 'metallic': {
+      // Flakes: tiny bright and dark specks all over.
+      const rnd = seeded(7);
+      const n = Math.round(w * h * 420);
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < n; i++) {
+        ctx.globalAlpha = 0.1 + rnd() * 0.26;
+        const size = 0.007 + rnd() * 0.008;
+        ctx.fillRect(b.minX + rnd() * w, b.minY + rnd() * h, size, size);
+      }
+      ctx.fillStyle = '#000000';
+      ctx.globalAlpha = 0.08;
+      for (let i = 0; i < n / 3; i++) ctx.fillRect(b.minX + rnd() * w, b.minY + rnd() * h, 0.009, 0.009);
+      // And a soft sheen where the flakes catch the light.
+      ctx.globalAlpha = 1;
+      const g = ctx.createLinearGradient(0, b.minY, 0, b.maxY);
+      g.addColorStop(0.15, 'rgba(255, 255, 255, 0)');
+      g.addColorStop(0.32, 'rgba(255, 255, 255, 0.14)');
+      g.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(b.minX, b.minY, w, h);
+      break;
+    }
+    case 'pearl': {
+      // A sheen that shifts from pink through white to blue and green along the body.
+      const g = ctx.createLinearGradient(b.minX, b.minY, b.maxX, b.maxY);
+      g.addColorStop(0, 'rgba(255, 196, 238, 0.24)');
+      g.addColorStop(0.35, 'rgba(255, 255, 255, 0.08)');
+      g.addColorStop(0.65, 'rgba(160, 220, 255, 0.22)');
+      g.addColorStop(1, 'rgba(190, 255, 214, 0.16)');
+      ctx.fillStyle = g;
+      ctx.fillRect(b.minX, b.minY, w, h);
+      break;
+    }
+    case 'candy': {
+      // Deep colour: a bright streak along the shoulders, and it darkens low down.
+      const g = ctx.createLinearGradient(0, b.minY, 0, b.maxY);
+      g.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      g.addColorStop(0.27, 'rgba(255, 255, 255, 0.34)');
+      g.addColorStop(0.36, 'rgba(255, 255, 255, 0)');
+      g.addColorStop(0.72, 'rgba(0, 0, 0, 0)');
+      g.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
+      ctx.fillStyle = g;
+      ctx.fillRect(b.minX, b.minY, w, h);
+      break;
+    }
+    case 'chrome': {
+      // Slanted reflections across the mirror.
+      for (const [at, width, alpha] of [
+        [0.14, 0.1, 0.42],
+        [0.3, 0.035, 0.5],
+        [0.58, 0.15, 0.36],
+        [0.8, 0.05, 0.5],
+      ] as const) {
+        const x = b.minX + at * w;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(x, b.maxY);
+        ctx.lineTo(x + h * 0.7, b.minY);
+        ctx.lineTo(x + h * 0.7 + width * w, b.minY);
+        ctx.lineTo(x + width * w, b.maxY);
+        ctx.closePath();
+        ctx.fill();
+      }
+      break;
+    }
+    case 'matte': {
+      // A fine grain where gloss would shine.
+      const rnd = seeded(11);
+      const n = Math.round(w * h * 900);
+      ctx.fillStyle = '#000000';
+      ctx.globalAlpha = 0.07;
+      for (let i = 0; i < n; i++) ctx.fillRect(b.minX + rnd() * w, b.minY + rnd() * h, 0.011, 0.011);
+      break;
+    }
+    default:
+      break;
+  }
+  ctx.restore();
+}
+
 /** The painted body with its wheel arches cut out. Draw on its own canvas (arches use destination-out). */
 export function drawBody(ctx: Ctx, def: CarBodyDef): void {
   const st = def.style;
   const { paint } = def;
+  const finish = def.finish ?? 'gloss';
   const outline = () => tracePath(ctx, st.outline);
   const ob = bounds(st.outline);
   const wheels = [def.wheelRear, def.wheelFront];
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  // Paint: light along the shoulders, darker low down.
   outline();
-  const g = ctx.createLinearGradient(0, ob.minY, 0, ob.maxY);
-  g.addColorStop(0, paint.light);
-  g.addColorStop(0.4, paint.base);
-  g.addColorStop(1, paint.dark);
-  ctx.fillStyle = g;
+  ctx.fillStyle = bodyPaint(ctx, paint, finish, ob);
   ctx.fill();
 
   ctx.save();
@@ -171,7 +301,8 @@ export function drawBody(ctx: Ctx, def: CarBodyDef): void {
 
   if (st.roof) fillPath(ctx, st.roof.path, st.roof.color);
   for (const p of st.shade ?? []) fillPath(ctx, p, 'rgba(12, 18, 30, 0.14)');
-  for (const p of st.shine ?? []) fillPath(ctx, p, 'rgba(255, 255, 255, 0.16)');
+  for (const p of st.shine ?? []) fillPath(ctx, p, `rgba(255, 255, 255, ${SHINE[finish]})`);
+  finishLayer(ctx, finish, ob);
   for (const p of st.creases) crease(ctx, p);
 
   // Black plastic: sills and bumper corners, and cladding round the arches.

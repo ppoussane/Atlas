@@ -39,6 +39,17 @@ export interface RunResult {
   bank: number;
   flips: number;
   bestAir: number;
+  /** Driven from the level editor: nothing was saved or counted. */
+  test: boolean;
+  /** The leaderboard's record this run passed (someone else's), if it did. */
+  beatLeader: { username: string; distance: number } | null;
+}
+
+/** A run passed the leaderboard's record. */
+export interface Celebration {
+  /** Whose record it was. */
+  username: string;
+  distance: number;
 }
 
 /** The server's answer for a counted run (signed-in players only). */
@@ -60,7 +71,8 @@ type Events = {
   'game:hud': HudState;
   'game:toast': Toast;
   'game:lights': Lights;
-  'game:runstart': { levelId: string; carId: string };
+  'game:runstart': { levelId: string; carId: string; test: boolean };
+  'game:celebrate': Celebration;
   'game:over': RunResult;
   'net:runresult': RunRank;
 };

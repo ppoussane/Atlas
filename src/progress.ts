@@ -3,8 +3,10 @@
 // When accounts arrive, these become server calls so coins can't be faked.
 
 import { getCar } from './game/car/carData';
+import { COLOR_IDS, getFinish, isFactory, type FinishId, type PaintChoice } from './game/car/paints';
 import { MAX_LEVEL, upgradeCost, type UpgradeId } from './game/car/upgrades';
-import { getLevel } from './game/levels';
+import { findLevel, getLevel } from './game/levels';
+import { isUserLevelId } from './game/userLevels';
 import { levelsFor, loadSave, writeSave, type SaveData } from './storage';
 
 /**
@@ -23,9 +25,12 @@ export function unlockLevel(levelId: string, free = false): SaveData | null {
   return writeSave({ bank: save.bank - level.price, levels: [...save.levels, level.id], level: level.id });
 }
 
+/** Makes a level the one being played: an unlocked one of the game's, or a player's level this player may drive. */
 export function selectLevel(levelId: string): SaveData | null {
   const save = loadSave();
-  if (!save.levels.includes(levelId)) return null;
+  // Players' levels are known to the game (net/levels.ts) only while this player may drive them.
+  const allowed = isUserLevelId(levelId) ? findLevel(levelId) !== null : save.levels.includes(levelId);
+  if (!allowed) return null;
   return writeSave({ level: levelId });
 }
 
@@ -54,4 +59,29 @@ export function buyUpgrade(carId: string, id: UpgradeId): SaveData | null {
     bank: save.bank - cost,
     upgrades: { ...save.upgrades, [cls.id]: { ...levels, [id]: levels[id] + 1 } },
   });
+}
+
+/** The finishes a vehicle can be painted in: gloss, and the ones bought for it. */
+export function finishesFor(save: SaveData, carId: string): FinishId[] {
+  return ['gloss', ...(save.finishes[carId] ?? [])];
+}
+
+/** Buys a paint finish for an owned vehicle; every colour in it is then free for that vehicle. */
+export function buyFinish(carId: string, finish: FinishId): SaveData | null {
+  const save = loadSave();
+  const { cls } = getCar(carId);
+  const f = getFinish(finish);
+  if (!save.owned.includes(cls.id) || f.id !== finish || finishesFor(save, cls.id).includes(finish) || save.bank < f.price) return null;
+  return writeSave({ bank: save.bank - f.price, finishes: { ...save.finishes, [cls.id]: [...(save.finishes[cls.id] ?? []), finish] } });
+}
+
+/** Paints an owned vehicle in a palette colour and a finish it has. */
+export function setPaint(carId: string, paint: PaintChoice): SaveData | null {
+  const save = loadSave();
+  const { cls } = getCar(carId);
+  if (!save.owned.includes(cls.id) || !COLOR_IDS.includes(paint.color) || !finishesFor(save, cls.id).includes(paint.finish)) return null;
+  const paints = { ...save.paints };
+  if (isFactory(paint)) delete paints[cls.id];
+  else paints[cls.id] = { color: paint.color, finish: paint.finish };
+  return writeSave({ paints });
 }

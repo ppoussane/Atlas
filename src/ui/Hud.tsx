@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { bus, type HudState, type Toast } from '../bus';
+import { bus, type Celebration, type HudState, type Toast } from '../bus';
 import { Dashboard } from './Dashboard';
-import { CoinIcon, FlagIcon, FuelIcon, PauseIcon, WrenchIcon } from './icons';
+import { CoinIcon, FlagIcon, FuelIcon, PauseIcon, TrophyIcon, WrenchIcon } from './icons';
 import { StartLights } from './StartLights';
 
 const EMPTY: HudState = { distance: 0, best: 0, coins: 0, fuel: 1, health: 1, speedKmh: 0 };
@@ -36,6 +36,53 @@ function Toasts() {
           {t.text}
         </div>
       ))}
+    </div>
+  );
+}
+
+const CONFETTI_COLORS = ['#ffcf33', '#ff5a36', '#2a9df4', '#3ddc5a', '#ff7ad9', '#ffffff'];
+
+/** A run passed the leaderboard's record: a banner and a shower of confetti for a few seconds. */
+function CelebrationBanner() {
+  const [shown, setShown] = useState<(Celebration & { id: number }) | null>(null);
+  useEffect(() => {
+    let timer = 0;
+    const off = bus.on('game:celebrate', (c) => {
+      setShown({ ...c, id: Date.now() });
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setShown(null), 4200);
+    });
+    return () => {
+      off();
+      window.clearTimeout(timer);
+    };
+  }, []);
+  if (!shown) return null;
+  return (
+    <div key={shown.id} className="celebrate" aria-live="polite">
+      <div className="confetti" aria-hidden>
+        {Array.from({ length: 36 }, (_, i) => (
+          <i
+            key={i}
+            style={{
+              left: `${(i * 37) % 100}%`,
+              background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+              animationDelay: `${(i % 9) * 0.09}s`,
+              animationDuration: `${2.2 + ((i * 13) % 10) / 10}s`,
+              transform: `rotate(${(i * 47) % 360}deg)`,
+            }}
+          />
+        ))}
+      </div>
+      <div className="celebrate-banner">
+        <TrophyIcon size={30} />
+        <div>
+          <strong>New leader!</strong>
+          <span>
+            You passed {shown.username}'s record of {shown.distance.toLocaleString()} m
+          </span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -80,6 +127,7 @@ export function Hud({ onPause, showPause }: { onPause: () => void; showPause: bo
       <Dashboard />
       <StartLights />
       <Toasts />
+      <CelebrationBanner />
     </div>
   );
 }

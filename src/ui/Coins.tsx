@@ -1,0 +1,137 @@
+import { useEffect, useState } from 'react';
+import { sound } from '../game/audio/sound';
+import { ApiFailure, api } from '../net/api';
+import { billing, buyMode, buyPack, PurchaseCancelled, recoverPurchases, type BuyMode } from '../net/coins';
+import { COIN_PACKS, STORE_NAMES, type CoinPack } from '../net/store';
+import type { RaceStoreInfo } from '../net/types';
+import { loadSave } from '../storage';
+import { useAccount } from './Account';
+import { ChevronIcon, CoinIcon, UserIcon } from './icons';
+
+/** The coin store: packs of coins for money, bought in the Android app through Cafe Bazaar or Myket. */
+export function CoinStore({ onBack, onAccount }: { onBack: () => void; onAccount: () => void }) {
+  const { account } = useAccount();
+  const [bank, setBank] = useState(() => loadSave().bank);
+  const [info, setInfo] = useState<RaceStoreInfo | null>(null);
+  const [mode, setMode] = useState<BuyMode | null>(null);
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; good?: boolean } | null>(null);
+  const [popKey, setPopKey] = useState(0);
+  const packs = info?.packs ?? COIN_PACKS;
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const got = await api.store().catch(() => null);
+      if (!live) return;
+      setInfo(got);
+      setMode(await buyMode(got));
+      const native = billing();
+      if (native?.prices) {
+        const res = await native.prices({ productIds: (got?.packs ?? COIN_PACKS).map((p) => p.id) }).catch(() => null);
+        if (live && res) setPrices(res.prices);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // Purchases paid for earlier whose coins never arrived (the app closed mid-way).
+  useEffect(() => {
+    if (!account) return;
+    void recoverPurchases().then((added) => {
+      if (added > 0) {
+        setBank(loadSave().bank);
+        setMessage({ text: `${added.toLocaleString()} coins from an earlier purchase were added.`, good: true });
+      }
+    });
+  }, [account]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) onBack();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onBack, busy]);
+
+  const buy = async (pack: CoinPack) => {
+    if (!account) return onAccount();
+    if (!mode || mode.kind === 'none') return;
+    setBusy(pack.id);
+    setMessage(null);
+    try {
+      const res = await buyPack(pack, mode);
+      setBank(loadSave().bank);
+      setPopKey((k) => k + 1);
+      sound.play('buy');
+      setMessage({ text: res.already ? 'That purchase was already added to your account.' : `${res.coins.toLocaleString()} coins added. Have fun!`, good: true });
+    } catch (e) {
+      if (e instanceof PurchaseCancelled) return;
+      sound.play('denied');
+      setMessage({ text: e instanceof ApiFailure || e instanceof Error ? e.message : 'The purchase didn’t go through.' });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const canBuy = !!mode && mode.kind !== 'none' && (mode.kind !== 'store' || mode.ready);
+  return (
+    <div className="overlay overlay-dim">
+      <div className="card card-coins">
+        <div className="card-head">
+          <button className="btn btn-ghost btn-back" onClick={onBack} disabled={busy !== null}>
+            <ChevronIcon dir="left" /> Back
+          </button>
+          <div key={popKey} className={`wallet${popKey ? ' wallet-pop' : ''}`}>
+            <CoinIcon /> {bank.toLocaleString()}
+          </div>
+        </div>
+        <h2>Get coins</h2>
+        <p className="sub">Coins buy cars, upgrades, paint and levels, including the ones other players make.</p>
+
+        <div className="coin-packs">
+          {packs.map((p) => (
+            <div key={p.id} className={`coin-pack${p.tag ? ` coin-pack-${p.tag}` : ''}`}>
+              {p.tag && <span className="coin-tag">{p.tag === 'popular' ? 'Popular' : 'Best value'}</span>}
+              <div className="coin-art" aria-hidden>
+                {Array.from({ length: Math.min(5, 1 + COIN_PACKS.findIndex((x) => x.id === p.id)) }, (_, i) => (
+                  <CoinIcon key={i} size={26} />
+                ))}
+              </div>
+              <div className="coin-amount">{p.coins.toLocaleString()}</div>
+              {p.bonus > 0 ? <div className="coin-bonus">+{p.bonus}% more</div> : <div className="coin-bonus coin-bonus-none">&nbsp;</div>}
+              <button className="btn btn-primary btn-small coin-buy" disabled={busy !== null || (!!account && !canBuy)} onClick={() => void buy(p)}>
+                {busy === p.id ? 'One moment…' : (prices[p.id] ?? `${p.priceToman.toLocaleString('en')} Toman`)}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {message && (
+          <p className={message.good ? 'coin-message good' : 'form-error'} role="status">
+            {message.text}
+          </p>
+        )}
+        {!account ? (
+          <div className="coin-note">
+            <span>Sign in first: the coins you buy are kept in your account, on every device.</span>
+            <button className="btn btn-small btn-primary" onClick={onAccount}>
+              <UserIcon /> Sign in
+            </button>
+          </div>
+        ) : mode?.kind === 'test' ? (
+          <p className="coin-note">Test store: this server takes made-up purchases, so these packs are free. Real ones are bought in the Android app.</p>
+        ) : mode?.kind === 'store' && !mode.ready ? (
+          <p className="coin-note">Install {STORE_NAMES[mode.store]} and sign in to it to buy coins.</p>
+        ) : mode?.kind === 'store' ? (
+          <p className="coin-note">Paid through {STORE_NAMES[mode.store]}. Prices include tax.</p>
+        ) : mode ? (
+          <p className="coin-note">Coins are sold in the Road Atlas app for Android, from Cafe Bazaar and Myket.</p>
+        ) : null}
+      </div>
+    </div>
+  );
+}

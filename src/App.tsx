@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bus, type RunResult } from './bus';
 import { sound } from './game/audio/sound';
+import { setTestDrive, type LevelDef } from './game/levels';
 import { PhaserView } from './game/PhaserView';
 import { onProgressReload } from './net/sync';
 import { loadSave, writeSave } from './storage';
 import { AccountScreen } from './ui/Account';
+import { CoinStore } from './ui/Coins';
 import { Garage } from './ui/Garage';
 import { Hud } from './ui/Hud';
 import { Leaderboard } from './ui/Leaderboard';
@@ -12,7 +14,7 @@ import { Levels } from './ui/Levels';
 import { KeyHint, Pedals } from './ui/Pedals';
 import { GameOver, PauseMenu, RotateHint, TitleScreen } from './ui/Screens';
 
-type Screen = 'title' | 'playing' | 'paused' | 'over' | 'garage' | 'levels' | 'account' | 'leaderboard';
+type Screen = 'title' | 'playing' | 'paused' | 'over' | 'garage' | 'levels' | 'account' | 'leaderboard' | 'coins';
 
 /** Menus shown over the game's start line (the scene waits behind them, ready to go). */
 const AT_START: readonly Screen[] = ['title', 'account', 'leaderboard'];
@@ -25,6 +27,9 @@ export function App() {
   // Where the account and leaderboard screens go back to.
   const [accountBack, setAccountBack] = useState<Screen>('title');
   const [boardBack, setBoardBack] = useState<Screen>('title');
+  const [coinsBack, setCoinsBack] = useState<Screen>('title');
+  // The levels screen opens on the level editor (coming back from a test drive).
+  const [levelsEditor, setLevelsEditor] = useState(false);
   // Remounts the menus when progress changes from outside (sign in or out, another device).
   const [progressKey, setProgressKey] = useState(0);
   const screenRef = useRef(screen);
@@ -80,6 +85,7 @@ export function App() {
   }, []);
 
   const toTitle = useCallback(() => {
+    setTestDrive(null);
     sound.resume();
     bus.emit('ui:title'); // restarts the scene, so it shows the car picked in the garage
     setResult(null);
@@ -92,9 +98,35 @@ export function App() {
     setScreen('garage');
   }, []);
 
-  const openLevels = useCallback(() => {
+  const openLevels = useCallback((editor = false) => {
     sound.unlock();
+    setLevelsEditor(editor);
     setScreen('levels');
+  }, []);
+
+  /** Drives the level being made in the editor: the game plays it instead of the saved level, and keeps nothing. */
+  const testDrive = useCallback((def: LevelDef) => {
+    setTestDrive(def);
+    sound.unlock();
+    sound.resume();
+    bus.emit('ui:restart');
+    setResult(null);
+    setScreen('playing');
+  }, []);
+
+  const backToEditor = useCallback(() => {
+    setTestDrive(null);
+    sound.resume();
+    bus.emit('ui:title');
+    setResult(null);
+    setSave(loadSave());
+    openLevels(true);
+  }, [openLevels]);
+
+  const openCoins = useCallback((from: Screen) => {
+    sound.unlock();
+    setCoinsBack(from);
+    setScreen('coins');
   }, []);
 
   const openAccount = useCallback((from: Screen) => {
@@ -164,9 +196,10 @@ export function App() {
           muted={muted}
           onStart={start}
           onGarage={openGarage}
-          onLevels={openLevels}
+          onLevels={() => openLevels()}
           onLeaderboard={() => openLeaderboard('title')}
           onAccount={() => openAccount('title')}
+          onCoins={() => openCoins('title')}
           onMute={toggleMute}
         />
       )}
@@ -174,10 +207,24 @@ export function App() {
         <PauseMenu muted={muted} onResume={resume} onRestart={restart} onTitle={toTitle} onMute={toggleMute} />
       )}
       {screen === 'over' && result && (
-        <GameOver result={result} onRetry={restart} onGarage={openGarage} onTitle={toTitle} onAccount={() => openAccount('over')} />
+        <GameOver result={result} onRetry={restart} onGarage={openGarage} onTitle={toTitle} onAccount={() => openAccount('over')} onEditor={backToEditor} />
       )}
-      {screen === 'garage' && <Garage key={progressKey} onBack={toTitle} onDrive={restart} />}
-      {screen === 'levels' && <Levels key={progressKey} onBack={toTitle} onDrive={restart} />}
+      {screen === 'garage' && <Garage key={progressKey} onBack={toTitle} onDrive={restart} onCoins={() => openCoins('garage')} />}
+      {screen === 'levels' && (
+        <Levels
+          key={progressKey}
+          onBack={toTitle}
+          onDrive={restart}
+          onTestDrive={testDrive}
+          onAccount={(fromEditor) => {
+            setLevelsEditor(!!fromEditor);
+            openAccount('levels');
+          }}
+          onCoins={() => openCoins('levels')}
+          startInEditor={levelsEditor}
+        />
+      )}
+      {screen === 'coins' && <CoinStore onBack={() => back(coinsBack)} onAccount={() => openAccount('coins')} />}
       {screen === 'account' && <AccountScreen onBack={() => back(accountBack)} onLeaderboard={() => openLeaderboard('account')} />}
       {screen === 'leaderboard' && <Leaderboard onBack={() => back(boardBack)} onAccount={() => openAccount('leaderboard')} />}
       <RotateHint />

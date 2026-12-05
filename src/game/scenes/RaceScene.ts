@@ -13,8 +13,10 @@ import type { Theme } from '../art/theme';
 import { Weather } from '../art/weather';
 import { Car, wrapAngle, type CarPart } from '../car/Car';
 import { getCar, type CarClass, type VehicleBody } from '../car/carData';
+import { paintedBody } from '../car/paints';
 import { applyUpgrades } from '../car/upgrades';
-import { getLevel, starsFor, type LevelDef } from '../levels';
+import { getLevel, starsFor, testDriveLevel, type LevelDef } from '../levels';
+import { fetchLeader, isMine, type Leader } from '../../net/leader';
 import { ChunkManager, type LiveCoin, type LivePickup } from '../world/chunks';
 import { snowCoverAt, snowGripAt } from '../world/snow';
 import { STAGES, Track } from '../world/track';
@@ -50,6 +52,8 @@ function freshRun(cls: CarClass) {
     lowFuelWarned: false,
     beepTimer: 0,
     recordToasted: false,
+    /** Passed the leaderboard's record (someone else's) in this run. */
+    leaderPassed: false,
     /** The road's stage of difficulty reached so far (index into STAGES). */
     stage: 0,
     overTimer: -1,
@@ -85,6 +89,13 @@ export class RaceScene extends Phaser.Scene {
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
 
   private save: SaveData = loadSave();
+  /** Driving a level from the editor: nothing is saved or counted. */
+  private testDrive = false;
+  /** The level's leaderboard record, once the server has said (see net/leader.ts). */
+  private leader: Leader | null = null;
+  /** Bumped on every (re)start, so a late answer about the leader doesn't reach the next run. */
+  private runToken = 0;
+  private fireworks: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   private body: VehicleBody = getCar(this.save.selected).body;
   private cls: CarClass = getCar(this.save.selected).cls;
   private run = freshRun(this.cls);
@@ -113,12 +124,16 @@ export class RaceScene extends Phaser.Scene {
     // Phaser reuses this object on restart, so reset all state here.
     this.mode = 'ready';
     this.save = loadSave();
-    this.level = getLevel(this.save.level);
+    const test = testDriveLevel();
+    this.testDrive = test !== null;
+    this.level = test ?? getLevel(this.save.level);
+    this.leader = null;
+    const token = ++this.runToken;
     this.theme = this.level.theme;
     this.countdown = 0;
     this.lightsShown = -1;
     const model = getCar(this.save.selected);
-    this.body = model.body;
+    this.body = paintedBody(model.body, this.save.paints[model.cls.id]);
     this.cls = applyUpgrades(model.cls, levelsFor(this.save, model.cls.id));
     this.run = freshRun(this.cls);
     this.touch = { gas: false, brake: false };
@@ -130,6 +145,7 @@ export class RaceScene extends Phaser.Scene {
     this.hudTimer = 0;
     this.timeScale = 1;
     this.offs = [];
+    this.fireworks = []; // the old ones went with the last run's scene
 
     const W = this.scale.width;
     const H = this.scale.height;
@@ -199,7 +215,8 @@ export class RaceScene extends Phaser.Scene {
       this.weather = weather;
     }
 
-    this.world = new World({ gravity: new Vec2(0, this.theme.gravity) });
+    // Players' levels may change the gravity of their place.
+    this.world = new World({ gravity: new Vec2(0, this.level.gravity ?? this.theme.gravity) });
     this.world.on('begin-contact', (c) => this.onContact(c, 1));
     this.world.on('end-contact', (c) => this.onContact(c, -1));
     this.world.on('post-solve', (c, imp) => this.onImpact(c, imp));
@@ -219,6 +236,15 @@ export class RaceScene extends Phaser.Scene {
       new Set(),
       best > 0 ? START_X + best : 0,
     );
+
+    // The leaderboard's record gets a flag on the road (unless it's this player's own: their BEST flag shows it).
+    if (!this.testDrive) {
+      void fetchLeader(this.level.id).then((leader) => {
+        if (token !== this.runToken || !leader || leader.distance < 20) return;
+        this.leader = leader;
+        if (!isMine(leader)) this.chunks.setLeader(START_X + leader.distance, `★ ${leader.username}`);
+      });
+    }
 
     // The three start lights hang under the gate's banner (drawn above the gate art).
     const lampY = -2.34; // meters: gate base (0.05) minus the lamp height in the gate drawing (2.39)
@@ -241,7 +267,8 @@ export class RaceScene extends Phaser.Scene {
     telemetry.redline = this.cls.redline;
     telemetry.tachMax = this.cls.redline > 8000 ? 16 : 8;
     telemetry.speedMax = this.cls.topSpeed * 3.6 > 112 ? 160 : 120;
-    telemetry.cluster = this.body.kind === 'bike' ? this.body.bike.type : 'car';
+    // Race bikes have a colour screen; the others (trail and street bikes) a simple LCD.
+    telemetry.cluster = this.body.kind === 'bike' ? (this.body.bike.type === 'race' ? 'race' : 'trail') : 'car';
     telemetry.gears = this.car.gearbox.count;
 
     this.makeEmitters();
@@ -424,7 +451,8 @@ export class RaceScene extends Phaser.Scene {
     this.lightsShown = 0;
     this.setLamps(0, false);
     bus.emit('game:lights', { lit: 0, green: false, show: true });
-    bus.emit('game:runstart', { levelId: this.level.id, carId: this.cls.id });
+    bus.emit('game:runstart', { levelId: this.level.id, carId: this.cls.id, test: this.testDrive });
+    if (this.testDrive) this.toast('Test drive: no coins or records', 'info');
   }
 
   private updateCountdown(dt: number): void {
@@ -593,6 +621,11 @@ export class RaceScene extends Phaser.Scene {
         run.stage++;
         this.toast(`${next.name} hills ahead`, 'info');
       }
+      const leader = this.leader;
+      if (leader && !run.leaderPassed && !isMine(leader) && run.maxX - START_X > leader.distance) {
+        run.leaderPassed = true;
+        this.celebrate(leader);
+      }
       if (!run.recordToasted && this.levelBest > 20 && run.maxX - START_X > this.levelBest) {
         run.recordToasted = true;
         this.toast('New record!', 'bonus');
@@ -630,12 +663,15 @@ export class RaceScene extends Phaser.Scene {
     // Read the save again: a sync may have brought in progress from another device during the run.
     const saved = loadSave();
     const prevBest = saved.levelBest[this.level.id] ?? 0;
-    const newBest = distance > prevBest;
+    const newBest = !this.testDrive && distance > prevBest;
     const earned = run.coins + run.bonus;
-    this.save = writeSave({
-      bank: saved.bank + earned,
-      levelBest: { ...saved.levelBest, [this.level.id]: Math.max(prevBest, distance) },
-    });
+    // A test drive from the level editor keeps nothing.
+    if (!this.testDrive) {
+      this.save = writeSave({
+        bank: saved.bank + earned,
+        levelBest: { ...saved.levelBest, [this.level.id]: Math.max(prevBest, distance) },
+      });
+    }
     run.result = {
       reason,
       levelId: this.level.id,
@@ -652,6 +688,8 @@ export class RaceScene extends Phaser.Scene {
       bank: this.save.bank,
       flips: run.flips,
       bestAir: +run.bestAir.toFixed(1),
+      test: this.testDrive,
+      beatLeader: run.leaderPassed && this.leader ? { username: this.leader.username, distance: this.leader.distance } : null,
     };
     run.overTimer = reason === 'wreck' ? 1.3 : 0.9;
     if (reason === 'wreck') {
@@ -920,6 +958,41 @@ export class RaceScene extends Phaser.Scene {
       health: run.health / cls.health,
       speedKmh: Math.round(Math.abs(this.car.speed) * 3.6),
     });
+  }
+
+  /** The run passed the leaderboard's record: a fanfare, fireworks over the car, and a banner in the HUD. */
+  private celebrate(leader: Leader): void {
+    sound.play('record');
+    bus.emit('game:celebrate', { username: leader.username, distance: leader.distance });
+    if (this.fireworks.length === 0 || !this.fireworks[0].active) {
+      this.fireworks = ['fw-gold', 'fw-red', 'fw-green', 'fw-blue', 'fw-pink'].map((key) => {
+        const e = this.add.particles(0, 0, key, {
+          emitting: false,
+          lifespan: { min: 700, max: 1300 },
+          speed: { min: 90, max: 300 },
+          angle: { min: 0, max: 360 },
+          scale: { start: 0.85, end: 0 },
+          alpha: { start: 1, end: 0.2 },
+          gravityY: 140,
+        });
+        this.fxFront.add(e);
+        return e;
+      });
+    }
+    const bursts = 6;
+    for (let i = 0; i < bursts; i++) {
+      this.time.delayedCall(120 + i * 260, () => {
+        if (this.mode === 'paused' || !this.car) return;
+        const p = this.car.position;
+        const x = (p.x + Phaser.Math.FloatBetween(-5, 12)) * PPM;
+        const y = (p.y - Phaser.Math.FloatBetween(5, 9)) * PPM;
+        const a = this.fireworks[i % this.fireworks.length];
+        const b = this.fireworks[(i + 2) % this.fireworks.length];
+        a.emitParticleAt(x, y, 26);
+        b.emitParticleAt(x, y, 12);
+        if (i % 2 === 0) sound.play('firework', 0.8);
+      });
+    }
   }
 
   private toast(text: string, kind: Toast['kind']): void {

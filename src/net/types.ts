@@ -9,9 +9,25 @@
 // GET  /api/race/leaderboard/:levelId?limit=50   -> RaceBoard
 // GET  /api/race/perks                          -> RacePerks
 //
+// Players' levels (ids "u12"; see game/userLevels.ts):
+// GET  /api/race/levels?sort=top|new|mine&offset=0&limit=30 -> RaceLevelList   (anyone; mine: signed in)
+// GET  /api/race/levels/:id                     -> RaceLevelInfo
+// POST /api/race/levels           RaceLevelCreate -> RaceLevelInfo     (signed in)
+// PUT  /api/race/levels/:id       RaceLevelUpdate -> RaceLevelInfo     (its creator)
+// POST /api/race/levels/:id/unlock RaceLevelUnlock -> RaceLevelUnlocked (coins from the server's copy of the save;
+//                                                     409 price_changed with `level` when the price isn't the one seen)
+// POST /api/race/levels/:id/rate  RaceLevelRate   -> RaceLevelInfo     (after finishing a run on it)
+//
+// Coins for money (Cafe Bazaar and Myket in-app purchases; see net/store.ts):
+// GET  /api/race/store                           -> RaceStoreInfo
+// POST /api/race/purchases        RacePurchase    -> RacePurchaseResult (signed in; verified with the store)
+//
 // Signed-in requests send `Authorization: Bearer <token>`. Errors are JSON { error, message }.
 
+import type { FinishId, PaintChoice } from '../game/car/paints';
 import type { UpgradeId } from '../game/car/upgrades';
+import type { UserLevelSettings } from '../game/userLevels';
+import type { CoinPack, CoinStore } from './store';
 
 /** A player's progress as the server keeps it: the device save without device settings (sound). */
 export interface RaceProgress {
@@ -28,8 +44,12 @@ export interface RaceProgress {
   levels: string[];
   /** The level unlocked with the player's one free pick (null: not picked yet). The first level is free anyway. */
   freeLevel: string | null;
-  /** Best distance per level id, in meters. */
+  /** Best distance per level id (players' levels too), in meters. */
   levelBest: Record<string, number>;
+  /** The paint job per car class id (none: the factory paint). */
+  paints: Record<string, PaintChoice>;
+  /** Paint finishes bought per car class id (gloss comes with every car). */
+  finishes: Record<string, FinishId[]>;
 }
 
 export interface RaceSaveResponse {
@@ -99,4 +119,123 @@ export interface RaceBoard {
 export interface RacePerks {
   /** Coins the wallet is topped up to when the game starts; 0 for everyone else. */
   testCoins: number;
+}
+
+// ---------------------------------------------------------------- players' levels
+
+export type RaceLevelStatus = 'published' | 'hidden' | 'removed';
+
+export interface RaceLevelInfo {
+  /** "u12". */
+  id: string;
+  name: string;
+  creator: { id: number; username: string };
+  settings: UserLevelSettings;
+  /** Coins to open it. */
+  price: number;
+  /** published: listed; hidden: by its creator (still open to whoever bought it); removed: by an admin. */
+  status: RaceLevelStatus;
+  /** Average stars (0 while nobody has rated it) and how many players rated it. */
+  rating: number;
+  ratings: number;
+  plays: number;
+  unlocks: number;
+  createdAt: string;
+  /** The viewer made it. */
+  mine: boolean;
+  /** The viewer may drive it: theirs, or bought. */
+  unlocked: boolean;
+  /** The viewer's own stars, if they rated it. */
+  myRating: number | null;
+  /** Coins its creator got from it (shown to the creator only, else 0). */
+  earned: number;
+}
+
+/** top: best rated first; new: newest first; mine: the viewer's own; bought: the ones the viewer bought. */
+export type RaceLevelSort = 'top' | 'new' | 'mine' | 'bought';
+
+export interface RaceLevelList {
+  levels: RaceLevelInfo[];
+  /** How many levels the list has in all (for paging). */
+  total: number;
+}
+
+export interface RaceLevelCreate {
+  name: string;
+  settings: UserLevelSettings;
+  price: number;
+}
+
+export interface RaceLevelUpdate {
+  name?: string;
+  price?: number;
+  status?: 'published' | 'hidden';
+}
+
+/** After a coin change made on the server: the new save, for the device to take in (see net/sync.ts). */
+export interface RaceLevelUnlocked {
+  level: RaceLevelInfo;
+  save: RaceSaveResponse;
+}
+
+export interface RaceLevelRate {
+  /** 1 to 5. */
+  stars: number;
+}
+
+export interface RaceLevelUnlock {
+  /** The price the player was shown: the server won't charge another. */
+  price: number;
+}
+
+// ---------------------------------------------------------------- coins
+
+export interface RaceStoreInfo {
+  packs: CoinPack[];
+  /** The stores this server can check purchases with (it needs their keys). */
+  stores: CoinStore[];
+}
+
+export interface RacePurchase {
+  store: CoinStore;
+  productId: string;
+  /** The store's purchase token. */
+  purchaseToken: string;
+  orderId?: string;
+}
+
+export interface RacePurchaseResult {
+  /** Coins added by this purchase (0 when it had been counted before). */
+  coins: number;
+  /** The purchase had been counted already (sent again after a lost answer, say). */
+  already: boolean;
+  save: RaceSaveResponse;
+}
+
+// ---------------------------------------------------------------- signing in with a code
+
+// The accounts are the games server's, shared with Matchday: these mirror CodeChannel, CodeSent and
+// VerifyRequest in its contract (games/match3/src/content/types.ts in the games repository).
+
+/** A code sent by email, or by text message (SMS) to an Iranian mobile number. */
+export type CodeChannel = 'email' | 'sms';
+
+export interface CodeSent {
+  /** The address or number as the server keeps it (lower case; phones as +98912...). */
+  to: string;
+  /** Sent back with the code to verify it: only the device that asked for the code has it. */
+  challenge: string;
+  /** Seconds the code works for, and before another one can be sent. */
+  expiresIn: number;
+  resendIn: number;
+}
+
+export interface VerifyRequest {
+  channel: CodeChannel;
+  to: string;
+  code: string;
+  /** CodeSent's challenge for this code. */
+  challenge: string;
+  /** For a new account: the server answers 409 username_required without one (the code still works). */
+  username?: string;
 }

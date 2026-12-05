@@ -1,13 +1,26 @@
 import { currentAccount, type Account } from './session';
 import type {
+  CodeChannel,
+  CodeSent,
   RaceBoard,
+  RaceLevelCreate,
+  RaceLevelInfo,
+  RaceLevelList,
+  RaceLevelSort,
+  RaceLevelUnlock,
+  RaceLevelUnlocked,
+  RaceLevelUpdate,
   RacePerks,
   RaceProgress,
+  RacePurchase,
+  RacePurchaseResult,
   RaceRunFinish,
   RaceRunResult,
   RaceRunStart,
   RaceRunStarted,
   RaceSaveResponse,
+  RaceStoreInfo,
+  VerifyRequest,
 } from './types';
 
 /**
@@ -80,5 +93,23 @@ export const api = {
   startRun: (start: RaceRunStart): Promise<RaceRunStarted> => call<RaceRunStarted>('POST', '/race/runs', start, { timeoutMs: 5000 }),
   finishRun: (runId: number, finish: RaceRunFinish): Promise<RaceRunResult> => call<RaceRunResult>('POST', `/race/runs/${runId}/finish`, finish),
   perks: (): Promise<RacePerks> => call<RacePerks>('GET', '/race/perks', undefined, { timeoutMs: 5000 }),
-  leaderboard: (levelId: string): Promise<RaceBoard> => call<RaceBoard>('GET', `/race/leaderboard/${encodeURIComponent(levelId)}?limit=50`),
+  leaderboard: (levelId: string, limit = 50): Promise<RaceBoard> => call<RaceBoard>('GET', `/race/leaderboard/${encodeURIComponent(levelId)}?limit=${limit}`),
+
+  /** Sends a one-time sign-in code by email or SMS. */
+  sendCode: (channel: CodeChannel, to: string): Promise<CodeSent> => call<CodeSent>('POST', '/auth/code', { channel, to }, { token: null, timeoutMs: 15000 }),
+  /** Signs in with the code (or signs up, with a username). */
+  verifyCode: (req: VerifyRequest): Promise<Account> => call<Account>('POST', '/auth/verify', req, { token: null }),
+
+  levels: (sort: RaceLevelSort, offset = 0, limit = 30): Promise<RaceLevelList> => call<RaceLevelList>('GET', `/race/levels?sort=${sort}&offset=${offset}&limit=${limit}`),
+  level: (id: string): Promise<RaceLevelInfo> => call<RaceLevelInfo>('GET', `/race/levels/${encodeURIComponent(id)}`),
+  createLevel: (level: RaceLevelCreate): Promise<RaceLevelInfo> => call<RaceLevelInfo>('POST', '/race/levels', level),
+  updateLevel: (id: string, change: RaceLevelUpdate): Promise<RaceLevelInfo> => call<RaceLevelInfo>('PUT', `/race/levels/${encodeURIComponent(id)}`, change),
+  /** Buys a player's level at the price the player was shown (409 price_changed if it's no longer that). */
+  unlockLevel: (id: string, price: number): Promise<RaceLevelUnlocked> =>
+    call<RaceLevelUnlocked>('POST', `/race/levels/${encodeURIComponent(id)}/unlock`, { price } satisfies RaceLevelUnlock),
+  rateLevel: (id: string, stars: number): Promise<RaceLevelInfo> => call<RaceLevelInfo>('POST', `/race/levels/${encodeURIComponent(id)}/rate`, { stars }),
+
+  store: (): Promise<RaceStoreInfo> => call<RaceStoreInfo>('GET', '/race/store', undefined, { timeoutMs: 6000 }),
+  /** The server checks the purchase with the store before adding the coins, which can take a while. */
+  purchase: (purchase: RacePurchase): Promise<RacePurchaseResult> => call<RacePurchaseResult>('POST', '/race/purchases', purchase, { timeoutMs: 30000 }),
 };

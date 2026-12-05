@@ -34,7 +34,36 @@ describe('cleanProgress', () => {
       levels: ['alps', 'tokyo', 'rasht'],
       freeLevel: null,
       levelBest: { alps: 1950, shiraz: 420 },
+      paints: {},
+      finishes: {},
     });
+  });
+
+  it('keeps paint jobs on owned vehicles only, in finishes bought for them', () => {
+    const p = cleanProgress({
+      owned: [COROLLA],
+      finishes: { [COROLLA]: ['metallic', 'gloss', 'glitter', 'metallic'], [PRADO]: ['chrome'], sedan: ['matte'] },
+      paints: {
+        [COROLLA]: { color: 'red', finish: 'metallic' },
+        [PRADO]: { color: 'blue', finish: 'gloss' },
+        [STARTER]: { color: 'teal', finish: 'chrome' },
+      },
+    });
+    // Gloss comes with every vehicle, so it isn't stored; the old id 'sedan' is the Corolla.
+    expect(p.finishes).toEqual({ [COROLLA]: ['metallic', 'matte'] });
+    // The Prado isn't owned, and the starter car has no chrome.
+    expect(p.paints).toEqual({ [COROLLA]: { color: 'red', finish: 'metallic' } });
+    expect(isFresh(p)).toBe(false);
+  });
+
+  it('drops unknown colours, and the factory paint (that is no paint job)', () => {
+    const p = cleanProgress({
+      paints: { [STARTER]: { color: 'factory', finish: 'gloss' } },
+    });
+    expect(p.paints).toEqual({});
+    expect(cleanProgress({ paints: { [STARTER]: { color: 'tartan', finish: 'gloss' } } }).paints).toEqual({});
+    expect(cleanProgress({ paints: { [STARTER]: { color: 'gold', finish: 'gloss' } } }).paints).toEqual({ [STARTER]: { color: 'gold', finish: 'gloss' } });
+    expect(cleanProgress({ paints: { [STARTER]: 'red' } }).paints).toEqual({});
   });
 
   it('falls back to the starter car and first level when the selection is not unlocked', () => {
@@ -84,6 +113,19 @@ describe('merging', () => {
     // The guest was just playing, so their car and level stay selected.
     expect(merged.selected).toBe(COROLLA);
     expect(merged.level).toBe('tokyo');
+  });
+
+  it('keeps the finishes bought on either, and this device paint jobs first', () => {
+    const account = progress({
+      owned: [STARTER, PRADO],
+      finishes: { [PRADO]: ['matte'], [STARTER]: ['pearl'] },
+      paints: { [PRADO]: { color: 'black', finish: 'matte' }, [STARTER]: { color: 'red', finish: 'pearl' } },
+    });
+    const guest = progress({ owned: [STARTER], finishes: { [STARTER]: ['chrome'] }, paints: { [STARTER]: { color: 'silver', finish: 'chrome' } } });
+    const merged = addGuest(account, guest);
+    expect(merged.finishes[PRADO]).toEqual(['matte']);
+    expect([...merged.finishes[STARTER]].sort()).toEqual(['chrome', 'pearl']);
+    expect(merged.paints).toEqual({ [PRADO]: { color: 'black', finish: 'matte' }, [STARTER]: { color: 'silver', finish: 'chrome' } });
   });
 
   it('rebases on another device: keeps both purchases and adds this device coin change', () => {

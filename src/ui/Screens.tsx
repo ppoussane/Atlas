@@ -3,6 +3,9 @@ import { bus, type RunRank, type RunResult } from '../bus';
 import { GAME_TITLE } from '../config';
 import { getCar } from '../game/car/carData';
 import { getLevel } from '../game/levels';
+import { isUserLevelId } from '../game/userLevels';
+import { api, ApiFailure } from '../net/api';
+import { myLevels, rememberLevel } from '../net/levels';
 import { lastRunRank } from '../net/runs';
 import type { SaveData } from '../storage';
 import { SYNC_TEXT, useAccount } from './Account';
@@ -44,6 +47,7 @@ export function TitleScreen({
   onLevels,
   onLeaderboard,
   onAccount,
+  onCoins,
   onMute,
 }: {
   save: SaveData;
@@ -53,6 +57,7 @@ export function TitleScreen({
   onLevels: () => void;
   onLeaderboard: () => void;
   onAccount: () => void;
+  onCoins: () => void;
   onMute: () => void;
 }) {
   const [first, ...rest] = GAME_TITLE.split(' ');
@@ -77,12 +82,14 @@ export function TitleScreen({
             </span>
             <span className="stat-value">{best.toLocaleString()} m</span>
           </div>
-          <div className="stat">
+          <button className="stat stat-btn" onClick={onCoins} aria-label="Coins: get more">
             <span className="stat-label">
               <CoinIcon size={16} /> Coins
             </span>
-            <span className="stat-value">{save.bank.toLocaleString()}</span>
-          </div>
+            <span className="stat-value">
+              {save.bank.toLocaleString()} <span className="stat-plus">+</span>
+            </span>
+          </button>
         </div>
 
         <div className="chip-row">
@@ -175,23 +182,108 @@ const REASONS: Record<RunResult['reason'], { title: string; icon: ReactNode }> =
   flip: { title: 'Flipped over', icon: <RestartIcon size={30} /> },
 };
 
+/** Stars for a player's level, after a run on it (the server takes them once it has counted a finished run). */
+function RateLevel({ levelId }: { levelId: string }) {
+  const known = myLevels().find((l) => l.id === levelId);
+  const [stars, setStars] = useState<number | null>(known?.myRating ?? null);
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const [message, setMessage] = useState('');
+  if (!known || known.mine) return null;
+
+  const rate = async (n: number) => {
+    setStars(n);
+    setState('busy');
+    try {
+      let info;
+      try {
+        info = await api.rateLevel(levelId, n);
+      } catch (e) {
+        // The run may still be on its way to the server: give it a moment.
+        if (!(e instanceof ApiFailure && e.code === 'not_played')) throw e;
+        await new Promise((r) => setTimeout(r, 1800));
+        info = await api.rateLevel(levelId, n);
+      }
+      rememberLevel(info);
+      setState('done');
+    } catch (e) {
+      setState('error');
+      setMessage(e instanceof ApiFailure ? e.message : "Couldn't send your stars. Try again.");
+    }
+  };
+
+  return (
+    <div className="rate-level">
+      <span>{state === 'done' ? 'Thanks for rating!' : `Rate “${known.name}”`}</span>
+      <span className="rate-stars" role="radiogroup" aria-label="Your stars">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} disabled={state === 'busy'} onClick={() => void rate(n)}>
+            <StarIcon size={24} filled={stars !== null && n <= stars} />
+          </button>
+        ))}
+      </span>
+      {state === 'error' && <small className="form-error">{message}</small>}
+    </div>
+  );
+}
+
 export function GameOver({
   result,
   onRetry,
   onGarage,
   onTitle,
   onAccount,
+  onEditor,
 }: {
   result: RunResult;
   onRetry: () => void;
   onGarage: () => void;
   onTitle: () => void;
   onAccount: () => void;
+  /** After a test drive: back to the level editor. */
+  onEditor: () => void;
 }) {
   const reason =
     result.bike && result.reason === 'flip' ? { title: 'Rider down!', icon: REASONS.flip.icon } : REASONS[result.reason];
   const { account } = useAccount();
   const ranked = useRunRank(result.levelId);
+  if (result.test) {
+    return (
+      <div className="overlay overlay-dim">
+        <div className="card card-result">
+          <div className="result-main">
+            <div className={`reason reason-${result.reason}`}>
+              {reason.icon}
+              <span>Test drive: {reason.title.toLowerCase()}</span>
+            </div>
+            <div className="result-distance">
+              {result.distance.toLocaleString()}
+              <span className="unit">m</span>
+            </div>
+            <div className="result-stars" title="The star goals of your level">
+              {result.goals.map((g, i) => (
+                <span key={g} className="result-star">
+                  <StarIcon size={30} filled={i < result.stars} />
+                  <small>{g.toLocaleString()} m</small>
+                </span>
+              ))}
+            </div>
+            <div className="sub">The goals come from how hard the road is. Test drives keep no coins or records.</div>
+          </div>
+          <div className="result-side">
+            <button className="btn btn-primary" onClick={onEditor} autoFocus>
+              <MapIcon /> Back to the editor
+            </button>
+            <button className="btn" onClick={onRetry}>
+              <RestartIcon /> Drive it again
+            </button>
+            <button className="btn btn-ghost" onClick={onTitle}>
+              <HomeIcon /> Menu
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="overlay overlay-dim">
       <div className="card card-result">
@@ -213,23 +305,29 @@ export function GameOver({
               </span>
             ))}
           </div>
-          {result.newBest ? (
+          {result.beatLeader && (
+            <div className="ribbon ribbon-leader">
+              <TrophyIcon size={18} /> You beat {result.beatLeader.username}'s record of {result.beatLeader.distance.toLocaleString()} m!
+            </div>
+          )}
+          {result.newBest && !result.beatLeader ? (
             <div className="ribbon">New best in {result.level}!</div>
-          ) : (
+          ) : result.newBest ? null : (
             <div className="sub">
               Best in {result.level}: {result.best.toLocaleString()} m
             </div>
           )}
           {ranked?.newBest && ranked.rank !== null && (
-            <div className="rank-line">
-              <TrophyIcon size={20} /> #{ranked.rank.toLocaleString()} on the {result.level} leaderboard
+            <div className={`rank-line${ranked.rank === 1 ? ' rank-first' : ''}`}>
+              <TrophyIcon size={20} /> {ranked.rank === 1 ? `No. 1 on the ${result.level} leaderboard!` : `#${ranked.rank.toLocaleString()} on the ${result.level} leaderboard`}
             </div>
           )}
-          {!account && result.newBest && result.distance > 0 && (
+          {!account && (result.newBest || result.beatLeader) && result.distance > 0 && (
             <button className="btn btn-ghost btn-small rank-cta" onClick={onAccount}>
-              <UserIcon size={16} /> Sign in to put your runs on the leaderboard
+              <UserIcon size={16} /> {result.beatLeader ? 'Sign in to take the top spot on the leaderboard' : 'Sign in to put your runs on the leaderboard'}
             </button>
           )}
+          {account && isUserLevelId(result.levelId) && <RateLevel levelId={result.levelId} />}
         </div>
 
         <div className="result-side">

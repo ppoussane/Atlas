@@ -4,6 +4,8 @@ import '@fontsource/fredoka/700.css';
 import './styles.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { recoverPurchases } from './net/coins';
+import { startLevels } from './net/levels';
 import { startRunReporting } from './net/runs';
 import { applyPerks } from './net/perks';
 import { startSync } from './net/sync';
@@ -31,6 +33,10 @@ async function boot() {
   // Accounts: keep a signed-in player's progress in step with the server, and send runs to the leaderboards.
   startSync();
   startRunReporting();
+  // The players' levels this player made or bought, so the game can drive them (net/levels.ts).
+  startLevels();
+  // Coins paid for in the store app whose purchase never reached the server (net/coins.ts).
+  void recoverPurchases();
   // An admin testing the game gets plenty of coins (net/perks.ts).
   void applyPerks();
   createRoot(document.getElementById('root')!).render(<App />);

@@ -48,11 +48,12 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
 
 ## What's in it
 
-- **Vehicles by brand**: the garage lists brands (Toyota, Mercedes-Benz, BMW for cars; Kawasaki, Honda, Ducati, Yamaha
-  for motorcycles), then each brand's models. Brand and model names only, no logos (the brands' licences are being
-  arranged; official artwork can replace the drawings later). Every car is drawn from its real side profile (the 2026
-  models): the outline, window line, lamps, creases, arches and wheel design follow the real car, traced over photos
-  lined up on the wheels where a clean side view exists. Each model is a class (physics and price) plus a body (look):
+- **Vehicles by brand**: the garage lists brands (Toyota, Saipa, Iran Khodro, Peugeot, Mercedes-Benz, BMW, Porsche,
+  Maserati, Bentley and Rolls-Royce for cars; Kawasaki, Honda, Ducati and Yamaha for motorcycles), then each brand's
+  models. Brand and model names only, no logos (the brands' licences are being arranged; official artwork can replace
+  the drawings later). Every car is drawn from its real side profile (the current model, or the last one built): the
+  outline, window line, lamps, creases, arches and wheel design follow the real car, traced over photos lined up on the
+  wheels where a clean side view exists. Each model is a class (physics and price) plus a body (look):
 
   | Brand | Model | Kind | Price | Character |
   |---|---|---|---|---|
@@ -61,13 +62,29 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
   | Toyota | RAV4 | compact SUV | 3,000 | a little more grip and strength than the starter |
   | Toyota | Land Cruiser Prado | SUV | 5,000 | strong 4x4, high, tougher body |
   | Toyota | Land Cruiser 300 | big SUV | 12,000 | huge power, fuel tank and armor, but heavy and slower |
+  | Saipa | Pride 111 | small hatchback | 400 | the cheapest car: light, slow and fragile |
+  | Saipa | Pride 132 | small sedan | 500 | the Pride with a boot, a touch steadier |
+  | Saipa | Tiba 2 | hatchback | 700 | a little faster and tougher than the Pride |
+  | Saipa | Tiba | sedan | 800 | the Tiba 2 with a boot, a touch faster |
+  | Iran Khodro | Samand | family sedan | 1,300 | the toughest of the cheap cars |
+  | Peugeot | 206 | hatchback | 1,000 | light and nimble, good grip |
+  | Peugeot | 405 | family sedan | 1,200 | quicker on the straight, steady |
   | Mercedes-Benz | C-Class | sedan | 4,000 | rear-wheel drive, quick |
   | Mercedes-Benz | GLE | SUV | 8,000 | heavy, strong and comfortable |
-  | Mercedes-Benz | G-Class | off-roader | 16,000 | the strongest climber, the most armor |
+  | Mercedes-Benz | G-Class | off-roader | 16,000 | the best grip, a great climber |
   | BMW | 3 Series | sports sedan | 4,500 | rear-wheel drive, nimble |
   | BMW | X5 | sports SUV | 7,500 | fast for its size |
-  | BMW | M4 Coupe | sports coupe | 14,000 | the fastest car |
+  | BMW | M4 Coupe | sports coupe | 14,000 | very fast |
+  | Porsche | Cayenne | performance SUV | 9,500 | a fast all-wheel-drive SUV |
+  | Porsche | 911 Carrera | sports car | 15,000 | light, the quickest to accelerate, fragile |
+  | Maserati | Grecale | sports SUV | 9,000 | lighter and a little quicker than the Cayenne |
+  | Maserati | MC20 | supercar | 17,500 | the fastest car; very low and the most fragile |
+  | Bentley | Bentayga | luxury SUV | 13,000 | heavy, powerful and tough |
+  | Bentley | Continental GT | grand tourer | 18,500 | heavy with big torque, all-wheel drive, strong for a coupe |
+  | Rolls-Royce | Phantom | limousine | 22,000 | very heavy and soft, rear-wheel drive: no climber |
+  | Rolls-Royce | Cullinan | big luxury SUV | 24,000 | the heaviest and toughest car, a top climber once upgraded |
   | Kawasaki | KLX300 | trail bike | 2,500 | light, soft suspension, knobbly tyres, flips easily |
+  | Honda | CG125 | street bike | 1,800 | the cheapest bike: a thrifty 125 single, slow and steady, road tyres |
   | Honda | CRF300L | trail bike | 2,800 | a touch faster and tougher than the KLX |
   | Kawasaki | Ninja ZX-10RR | race bike | 11,000 | very fast, the toughest race bike |
   | Honda | CBR1000RR-R Fireblade | race bike | 11,500 | very fast, balanced |
@@ -76,15 +93,24 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
 
   The first four cars had made-up names (Blue Jay, Red Fox, Moose, Mammoth). They are now the Corolla, Corolla Cross,
   Prado and Land Cruiser 300 with the same physics; saves and leaderboards that hold the old ids are read as the new ones.
-- **Motorcycles** have a rider: trail riders in motocross gear, and race bikes ridden by a woman in one-piece leathers
-  (ponytail out of the helmet). The swingarm and fork move with the suspension. Bikes are light and flip easily;
-  hitting the ground with the rider hurts, and the run ends once the rider is down. Like real modern bikes they have
+- **Motorcycles** have a rider: trail riders in motocross gear, race bikes ridden by a woman in one-piece leathers
+  (ponytail out of the helmet), and the CG125 street bike by a commuter in an open-face helmet, jacket and jeans. The
+  swingarm and fork move with the suspension. Bikes are light and flip easily; hitting the ground with the rider hurts,
+  and the run ends once the rider is down. Like real modern bikes they have
   **wheelie control**: once the front wheel is up, the power fades out as the nose rises (from about 17° to 41° against
   the road), so even a fully upgraded bike doesn't flip over backwards at full throttle. In the air the rider leans the
   bike at a steady rate (gas back, rear forward) and holds it still when neither is pressed. The rear pedal brakes the
   back wheel only, so a landing with it still pressed doesn't throw the rider over the bars.
-- **Garage**: pick a brand, then a model; buy it with coins, pick the one you drive, and buy upgrades. Each vehicle has
-  its own upgrades: Engine, Tires, Suspension, Fuel tank and Body armor, 8 levels each, getting pricier per level.
+- **Garage**: a catalog of every brand and model that scrolls up and down (brand by brand, with the brand's country and
+  how many of its models you have), with a search box and filters for cars, bikes and the ones you own, so it keeps
+  working as brands and models are added. Beside it is the chosen model: buy it, pick the one you drive, and buy
+  upgrades. Each vehicle has its own upgrades: Engine, Tires, Suspension, Fuel tank and Body armor, 8 levels each,
+  getting pricier per level.
+- **Paint shop** (the garage's Paint tab): 18 colours and the factory colour, in six finishes: gloss (free), metallic
+  (300), pearl (600), matte (800), candy (1,200) and chrome (2,500). A finish is bought once per vehicle, and then every
+  colour in it is free for that vehicle. Any paint can be tried on the preview first, even on a vehicle you don't own.
+  The paint is drawn on the car in the race (flakes, a pearly sheen, mirror streaks...) and on a motorcycle's tank and
+  plastics. Paint jobs are part of the saved progress (`paints` and `finishes`).
 - **Levels** (3 stars each for goal distances). Jaddeye Shomal is free, and every player may unlock **one more level
   of their choice for free**; the rest cost coins. Every level starts **easy and quickly gets harder** (easy, then
   medium from 200 m, hard from 600 m, harder from 1.3 km, hardest from 2.4 km and extreme from 4.5 km, with a message
@@ -141,8 +167,13 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
 - Coins (lines and arcs, bigger 25-coin gems), fuel cans that get further apart, distance signs, your best-distance flag.
 - Damage: roof hits hurt most; the run ends when the car is wrecked, flipped over, or out of fuel.
 - Bonuses for flips and big air.
-- **Accounts** (top left of the title screen): sign up with a username and password, or sign in. The account is the
-  platform's, so it works in Matchday too, and signing in or out in one game does the same in the other.
+- **Accounts** (top left of the title screen): sign in or sign up with a one-time code sent by **email** or **SMS** (a new
+  address picks a username and becomes an account; no password to remember), or with a username and password. The
+  account is the platform's, so it works in Matchday too, and signing in or out in one game does the same in the other.
+  Until SMTP and an SMS vendor are set up (`.env.example`), the codes are written to the server log. Texts go to
+  Iranian mobile numbers only (anyone can use email). A code works once, for 10 minutes, and only with the challenge
+  the server gave the device that asked for it, so nobody else can use up its five tries; an address gets at most 5
+  codes an hour and 10 a day.
 - **Saved progress**: coins, cars, upgrades, unlocked levels and best distances are saved in the browser. When signed
   in, they also go to the server a moment later (or when the connection is back) and come back on any device. Two
   devices never lose each other's purchases; each one's coins earned and spent are added up. On signing in, a guest's
@@ -150,9 +181,24 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
 - **Leaderboards** per level (the trophy on the title screen): the furthest distance of each signed-in player. The
   server times each run from the start lights and refuses distances the car couldn't drive in that time. A new best
   shows its place on the game-over screen.
+- **Beating the leader**: the level's record stands on the road as a crowned flag with the leader's name. Driving past
+  it sets off a fanfare, fireworks over the road and a "New record!" banner with confetti, and the game-over screen
+  says you are No. 1 (a guest who beats it is asked to sign in to keep the record).
+- **Players' levels** (the Levels screen has three tabs: Road Atlas, Players' and Mine). Signed-in players make levels
+  in the editor: a place (any of the game's themes), hill height and length, bumps, a steady climb, gravity, speed
+  bumps, mud and bridges, a road shape (seed), a name and a price to open (100 to 2,000 coins). A test drive tries the
+  level first (no coins, bests or runs count). Players' levels are listed **top rated first** (average stars, pulled
+  towards 3 until a level has a few votes) or newest; opening one costs its price, and **its maker gets half**. Players
+  rate a level (1 to 5 stars) after driving it. The server does the buying: it takes the coins from the account's saved
+  progress, and only at the price the player was shown (if the maker changed it meanwhile, the player sees the new
+  price first). A player may have 30 levels and make 5 a day; they can hide their own levels, and admins can
+  remove any (admin panel, Road Atlas page). Bought and own levels are kept on the device, so they play offline too.
+- **Coins for money** (the coin store: the + on the coins, anywhere): packs of 3,000 to 120,000 coins, bought in the
+  Android app through **Cafe Bazaar** or **Myket**. The server checks each purchase with the store before adding the
+  coins (see "Coins for money" below). The web game shows the packs but has no store.
 - React menus and HUD over the Phaser canvas: title, garage, pause, game over, toasts, touch pedals, "rotate your phone" hint.
-  On short screens (a phone held sideways) the menus switch to compact layouts: levels become a row to swipe, the game
-  over card has two columns, the sign-in form goes side by side. Screens under about 350 px tall zoom the menus out
+  On short screens (a phone held sideways) the menus switch to compact layouts: the level lists and the garage's
+  catalog scroll up and down in smaller rows, the game over card has two columns, the sign-in form goes side by side. Screens under about 350 px tall zoom the menus out
   (`--ui-zoom`, set in `main.tsx`) instead of scrolling.
 - All art and sound are generated in code (Canvas 2D and Web Audio), so there are no asset files yet.
 
@@ -163,12 +209,15 @@ src/
   config.ts              title, scale (pixels per meter), camera framing
   bus.ts                 events between the React UI and the game
   storage.ts             saves on the device: the guest's, each signed-in account's copy, and the sound setting
-  progress.ts            garage and level actions: buy/select car, buy upgrade, unlock/select level
+  progress.ts            garage and level actions: buy/select car, buy upgrade, buy a finish, paint, unlock/select level
   net/                   accounts: types.ts (the API, shared with the server), progress.ts (cleaning and merging
                          saves, shared with the server), session.ts (sign-in shared with Matchday), sync.ts (cloud
-                         saves), runs.ts (leaderboard runs), perks.ts (an admin's testing coins), api.ts
+                         saves), runs.ts (leaderboard runs), perks.ts (an admin's testing coins), levels.ts (players'
+                         levels kept on the device), leader.ts (each level's record holder), store.ts (coin packs,
+                         shared with the server), coins.ts (buying coins through the app's store), api.ts
   telemetry.ts           live rpm, speed and gear for the dashboard
-  App.tsx, ui/           menus, HUD, pedals, garage, level select, dashboard, start lights, account, leaderboard
+  App.tsx, ui/           menus, HUD, pedals, garage, levels (Levels.tsx) and the level editor (LevelEditor.tsx), coin
+                         store (Coins.tsx), dashboard, start lights, account, leaderboard
   game/
     createGame.ts        Phaser setup (WebGL, falls back to Canvas)
     scenes/RaceScene.ts  game loop: physics, camera, pickups, damage, bonuses
@@ -176,14 +225,16 @@ src/
     world/snow.ts        snow that comes with the distance: how hard it falls, how much lies, grip
     world/chunks.ts      streams 16 m chunks: ground physics, drawn hill, props, pickups
     car/carData.ts       brands, the vehicle types (CLASS = physics, BODY = look), old car ids, lookups
-    car/models/          the models: toyota.ts, mercedes.ts, bmw.ts, bikes.ts
+    car/models/          the models, a file per brand (bikes.ts has the motorcycles)
+    car/paints.ts        paint colours and finishes, and a vehicle with a paint job
     car/upgrades.ts      upgrade list, prices, effects, garage stat bars
     car/Car.ts           chassis + wheels + suspension + motor (cars and bikes)
     car/gearbox.ts       automatic gearbox: rpm, torque curve, shift logic
     car/carDraw.ts       draws a car body and wheels from its drawing data (BodyStyle in carData.ts), game and garage
     car/bikeDraw.ts      draws a motorcycle and its rider, swingarm and fork
     car/carArt.ts        turns a vehicle into game textures
-    levels.ts            the level list (place, theme, track, price, star goals)
+    levels.ts            the level list (place, theme, track, price, star goals), plus the players' levels in play
+    userLevels.ts        players' levels: the editor's settings and limits, prices, and the level they make
     art/theme.ts         theme packs (sky, background layers, ground, props, gravity, grip, weather)
     art/backdrop.ts      sky, sun/moon, clouds, skylines, mountains, sea, islands, villages (+ level thumbnails)
     art/landmarks.ts     Azadi and Milad towers, Rasht's municipality, Si-o-se-pol, Naqsh-e Jahan, Persepolis
@@ -212,11 +263,18 @@ src/
   `MUD_GRIP` in `RaceScene.ts` and each vehicle's `mudGrip`.
 - **The look and feel of a place:** the themes in `src/game/art/theme.ts` (colours, layers, landmarks, props, the
   near row of trees, gravity, grip, weather odds and wet grip, where the snow falls and lies).
+- **Paint:** colours and finish prices in `src/game/car/paints.ts`; how each finish is drawn in `finishLayer` in
+  `carDraw.ts`.
+- **Coin packs:** `COIN_PACKS` in `src/net/store.ts` (the ids must match the products in both stores' panels; the
+  stores set the real prices).
+- **Players' levels:** the editor's ranges, prices and the maker's share in `src/game/userLevels.ts`; how many levels a
+  player may make, and how "top rated" weighs few votes, in `server/src/userlevels.ts`.
 
 ### Adding a level
 
 Add an entry to `LEVELS` in `src/game/levels.ts` with a name, place, one of the themes and track numbers.
-To make a new kind of place, add a theme in `theme.ts` (and any new props in `props.ts`, landmarks in `landmarks.ts`).
+To make a new kind of place, add a theme in `theme.ts` (and any new props in `props.ts`, landmarks in `landmarks.ts`);
+add it to `LEVEL_THEMES` in `userLevels.ts` too if players may build levels there.
 
 ### Adding a car or motorcycle
 
@@ -225,11 +283,47 @@ Add a model to its brand's file in `src/game/car/models/` (a new brand also goes
 race frame and picks its colours). It shows up in the garage automatically. The admin panel will later create these
 entries from an uploaded picture instead.
 
+## Coins for money
+
+Coin packs are in-app products in the Android app, sold through **Cafe Bazaar** or **Myket**: one build per store,
+since each store requires its own payment library. Create the products in both developer panels with the ids in
+`COIN_PACKS` (`coins_3000` ... `coins_120000`), as consumable products.
+
+The game talks to the store through a small Capacitor plugin the Android project provides, `AtlasBilling`
+(`window.Capacitor.Plugins.AtlasBilling`, see `src/net/coins.ts`), built on the store's library: Poolakey 2.3.0
+(`com.github.cafebazaar.Poolakey`) in the Bazaar build, Myket's billing library (`ir.myket:billing:2.3`) in the
+Myket build. It has five methods:
+
+| Method | Does |
+|---|---|
+| `info()` | `{ store: 'bazaar' \| 'myket', ready }`: this build's store, and whether its app is installed and signed in |
+| `prices({ productIds })` | optional: `{ prices }`, the store's own price text for each product |
+| `buy({ productId, payload })` | opens the store's payment screen; resolves `{ productId, purchaseToken, orderId? }`, rejects with code `cancelled` when the player backs out |
+| `consume({ purchaseToken })` | consumes a purchase, so the pack can be bought again |
+| `pending()` | `{ purchases }`: paid purchases not consumed yet |
+
+A purchase goes: `buy` with the payload `atlas:<user id>` (the server only counts a purchase for the account that made
+it), then `POST /api/race/purchases`, where the server asks the store's API whether the purchase is real and paid
+(Bazaar: `BAZAAR_PACKAGE`, `BAZAAR_API_SECRET`; Myket: `MYKET_PACKAGE`, `MYKET_ACCESS_TOKEN`), adds the coins to the
+saved progress once per purchase token, and answers with the new save. Only then does the app consume the purchase.
+If the app closes in between, the next start sends the purchases from `pending()` again; counting is idempotent.
+A purchase the store says is fake is refused for good; when the store can't be asked (a network or settings problem),
+or its answer has no payload to check the account by, the server answers 503 and the app keeps the purchase to try
+again later. Each check uses some of the store's daily API quota, so a player whose purchases the store turns down
+10 times in a day has to wait until the next day. Purchases are listed in the admin panel
+(Road Atlas page, "Coins bought"). For development, `RACE_TEST_PURCHASES=1` adds a test store that takes made-up
+purchases, so the packs can be tried in the browser.
+
 ## Roadmap
 
 1. ~~Driving prototype~~
 2. ~~Garage: car classes, buying cars, upgrades; themes (city, seaside, desert, jungle, sky) and level select~~
 3. ~~Accounts, cloud saves and leaderboards, on the games server shared with Matchday~~. Still to do: continuing a run
-   later from where it was left, and moving coins to the server (so they can't be edited on the device).
-4. Admin panel: car body editor (upload picture, place wheels, set outline) and level editor.
-5. Content (countries and cities), polish, Android/iOS builds with Capacitor.
+   later from where it was left, and moving every coin change to the server. Buying levels and coin packs happens
+   there already, but the coin balance is still written by the device (runs earn coins there; cars, upgrades and paint
+   are bought there), so a tampered save can still give itself coins. **Do this before coin packs go on sale to
+   everyone**: otherwise paid coins and makers' earnings can be had for free.
+4. ~~Players' levels: editor, ratings, prices and the maker's share; coin packs through Cafe Bazaar and Myket~~.
+   Still to do: the Android project's `AtlasBilling` plugin, and the SMS vendor for sign-in codes.
+5. Admin panel: car body editor (upload picture, place wheels, set outline).
+6. Content (countries and cities), polish, Android/iOS builds with Capacitor.

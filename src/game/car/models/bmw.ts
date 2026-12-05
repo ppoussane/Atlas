@@ -1,6 +1,6 @@
 import type { CarModel } from '../carData';
 
-// BMW: a rear-wheel-drive sports sedan, a sporty SUV and the fastest car in the game, the M4 coupe.
+// BMW: a rear-wheel-drive sports sedan, a sporty SUV and a very fast sports coupe, the M4.
 // The rear side windows have the brand's kink at the bottom of the last pillar.
 
 const SERIES_3: CarModel = {

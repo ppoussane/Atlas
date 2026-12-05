@@ -1,9 +1,10 @@
 import type { BikeBodyDef, BikeStyle, CarClass, CarModel, RiderStyle } from '../carData';
-import { BIKE_GEAR_RATIOS } from '../gearbox';
+import { BIKE_GEAR_RATIOS, GEAR_RATIOS } from '../gearbox';
 
-// Motorcycles: trail bikes (Kawasaki, Honda) and race bikes in the style of the MotoGP grid (Kawasaki, Honda,
-// Ducati, Yamaha). Each kind shares one frame geometry; the models differ in physics and colours. Trail riders
-// wear motocross gear; the race bikes have a woman rider in one-piece leathers.
+// Motorcycles: trail bikes (Kawasaki, Honda), race bikes in the style of the MotoGP grid (Kawasaki, Honda,
+// Ducati, Yamaha) and a street bike, the Honda CG125 that every Iranian city runs on. Each kind shares one frame
+// geometry; the models differ in physics and colours. Trail riders wear motocross gear; the race bikes have a
+// woman rider in one-piece leathers; the CG125's rider is in his everyday jacket and jeans.
 
 type Geometry = Omit<BikeBodyDef, 'id' | 'classId' | 'name' | 'paint' | 'bike' | 'rider' | 'kind'>;
 
@@ -35,6 +36,24 @@ const RACE: Geometry = {
     { kind: 'cabin', points: [[-0.52, -0.42], [-0.3, -0.7], [0.12, -0.8], [0.42, -0.76], [0.38, -0.52], [-0.1, -0.44]] },
   ],
   tailpipe: { x: -0.5, y: 0.14 },
+};
+
+/**
+ * A street bike, the CG125: a small upright commuter (18-inch wheels, 1.25 m wheelbase, seat 0.77 m up, 1.95 m
+ * long), rider sitting upright. Ground at y = 0.585.
+ */
+const STREET: Geometry = {
+  art: { left: -0.98, top: -1.02, right: 0.95, bottom: 0.6 },
+  wheelRadius: 0.295,
+  wheelRear: { x: -0.62, y: 0.29 },
+  wheelFront: { x: 0.63, y: 0.29 },
+  head: [0.32, -0.36],
+  pivot: [-0.1, 0.12],
+  hull: [
+    { kind: 'body', points: [[-0.9, -0.26], [0.3, -0.38], [0.54, -0.3], [0.52, -0.12], [0.3, 0.38], [-0.12, 0.4], [-0.56, 0.04]] },
+    { kind: 'cabin', points: [[-0.42, -0.21], [-0.45, -0.6], [-0.3, -0.98], [-0.1, -1.0], [0.02, -0.86], [-0.08, -0.5], [-0.16, -0.21]] },
+  ],
+  tailpipe: { x: -0.92, y: 0.28 },
 };
 
 interface Spec {
@@ -120,6 +139,40 @@ const RACE_CLASS: Omit<CarClass, 'id' | 'name'> = {
   mudGrip: 0.45, // road tyres
 };
 
+/**
+ * Physics of the street bike: the cheapest motorcycle. A small air-cooled single: weak, slow and thrifty, with
+ * ordinary suspension, road tyres and a rider sitting up high on a short bike.
+ */
+const STREET_CLASS: Omit<CarClass, 'id' | 'name'> = {
+  price: 1800,
+  upgradeBase: 220,
+  enginePitch: 1.5,
+  idleRpm: 1400,
+  redline: 9000,
+  mass: 4.8,
+  comY: -0.09,
+  gyration: 0.46,
+  wheelDensity: 1.3,
+  torque: 21,
+  rearShare: 1,
+  topSpeed: 16,
+  reverseSpeed: 3.5,
+  brakeTorque: 28,
+  rollResist: 0.42,
+  airTorque: 7.5,
+  suspensionHz: 4.6,
+  suspensionDamping: 0.58,
+  grip: 1.12,
+  fuelCapacity: 65,
+  fuelUse: 1.7,
+  fuelIdle: 0.2,
+  health: 60,
+  bodyHitScale: 0.9,
+  gears: GEAR_RATIOS, // a five-speed box, like the later CG125s (the cars' ratios)
+  shiftTime: 0.18,
+  mudGrip: 0.6, // road tyres
+};
+
 const trailRider = (suit: string, suit2: string, stripe: string, helmet: string, helmet2: string): RiderStyle => ({
   woman: false,
   suit,
@@ -168,6 +221,28 @@ export const BIKES: CarModel[] = [
     paint: { light: '#9fe25a', base: '#5cb82a', dark: '#357812' },
     bike: { type: 'race', main: '#5cb82a', second: '#1d2127', stripe: '#f4f6f8', frame: '#2b3038', seat: '#1d2026', rim: '#2b3038', fork: '#d8a531', number: '65', decal: 'ZX-10RR' },
     rider: raceRider('#1d2127', '#5cb82a', '#f4f6f8', '#5cb82a', '#1d2127', '#2a1c14'),
+  }),
+  bike({
+    brand: 'honda',
+    id: 'honda-cg125',
+    name: 'CG125',
+    segment: 'Street bike',
+    geometry: STREET,
+    cls: { ...STREET_CLASS },
+    paint: { light: '#f0505a', base: '#c8102e', dark: '#7c0a1c' },
+    bike: { type: 'street', main: '#c8102e', second: '#d9a93a', stripe: '#f4f6f8', frame: '#1f2228', seat: '#1a1c21', rim: '#d7dce3', fork: '#d7dce3', number: '125', decal: 'CG125' },
+    rider: {
+      woman: false,
+      suit: '#4a3427', // brown leather jacket
+      suit2: '#3a5a8c', // jeans
+      stripe: '#c9a476',
+      helmet: '#f2f3f5',
+      helmet2: '#c8102e',
+      visor: '#3a4656',
+      hair: '#2a1d16',
+      boots: '#3b2a1f',
+      gloves: '#24272d',
+    },
   }),
   bike({
     brand: 'honda',

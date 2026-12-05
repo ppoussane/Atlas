@@ -402,6 +402,58 @@ function drawFlag(ctx: CanvasRenderingContext2D, color: string, edge: string, te
   ctx.fillText(text, 0.62, -2.26);
 }
 
+/** The leaderboard's record: a taller pole with a gold crown and a chequered flag. */
+function drawLeaderFlag(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#eceff3';
+  ctx.fillRect(-0.035, -2.98, 0.07, 3.03);
+  ctx.fillStyle = '#c7ced6';
+  ctx.fillRect(0.005, -2.98, 0.03, 3.03);
+  // The crown.
+  ctx.beginPath();
+  ctx.moveTo(-0.17, -2.96);
+  ctx.lineTo(-0.19, -3.13);
+  ctx.lineTo(-0.09, -3.04);
+  ctx.lineTo(0, -3.18);
+  ctx.lineTo(0.09, -3.04);
+  ctx.lineTo(0.19, -3.13);
+  ctx.lineTo(0.17, -2.96);
+  ctx.closePath();
+  ctx.fillStyle = '#ffcf3a';
+  ctx.fill();
+  ctx.lineWidth = 0.025;
+  ctx.strokeStyle = '#a77a00';
+  ctx.stroke();
+  // The flag, waving: a chequer clipped to its shape.
+  const x0 = 0.035;
+  const top = -2.9;
+  const w = 1.22;
+  const h = 0.66;
+  const shape = () => {
+    ctx.beginPath();
+    ctx.moveTo(x0, top);
+    ctx.quadraticCurveTo(x0 + w * 0.5, top - 0.16, x0 + w, top + 0.06);
+    ctx.lineTo(x0 + w, top + 0.06 + h);
+    ctx.quadraticCurveTo(x0 + w * 0.5, top + h - 0.16, x0, top + h);
+    ctx.closePath();
+  };
+  ctx.save();
+  shape();
+  ctx.clip();
+  const cell = 0.165;
+  for (let i = 0; i * cell < w; i++) {
+    for (let j = -1; j * cell < h + 0.2; j++) {
+      const y = top - 0.16 + j * cell + Math.sin((i * cell) / w * Math.PI) * -0.06;
+      ctx.fillStyle = (i + j) % 2 === 0 ? '#1d2433' : '#ffffff';
+      ctx.fillRect(x0 + i * cell, y, cell + 0.005, cell + 0.005);
+    }
+  }
+  ctx.restore();
+  shape();
+  ctx.lineWidth = 0.035;
+  ctx.strokeStyle = '#1d2433';
+  ctx.stroke();
+}
+
 function drawGate(ctx: CanvasRenderingContext2D): void {
   for (const x of [-2.4, 2.4]) {
     ctx.fillStyle = '#e9edf2';
@@ -540,6 +592,7 @@ export function makeWorldTextures(scene: Phaser.Scene, s: number): void {
   meterTexture(scene, 'sign', 1.6, 2.0, 0.8, 1.95, s, drawSign);
   meterTexture(scene, 'bumpsign', 1.1, 2.3, 0.55, 2.22, s, drawBumpSign);
   meterTexture(scene, 'flag-best', 1.4, 2.8, 0.1, 2.74, s, (c) => drawFlag(c, '#ffcc29', '#a77a00', 'BEST'));
+  meterTexture(scene, 'flag-leader', 1.5, 3.3, 0.2, 3.24, s, drawLeaderFlag);
   meterTexture(scene, 'gate', 5.2, 3.6, 2.6, 3.42, s, drawGate);
   meterTexture(scene, 'fence', 3.4, 1.4, 1.7, 1.32, s, drawFence);
 
@@ -570,6 +623,23 @@ export function makeWorldTextures(scene: Phaser.Scene, s: number): void {
     c.fillStyle = g;
     c.fillRect(0, 0, 24, 24);
   });
+  // Fireworks for a beaten record, one texture per colour.
+  for (const [key, core] of [
+    ['fw-gold', '255,214,74'],
+    ['fw-red', '255,90,90'],
+    ['fw-green', '110,255,140'],
+    ['fw-blue', '110,190,255'],
+    ['fw-pink', '255,120,220'],
+  ] as const) {
+    pixelTexture(scene, key, 24, 24, (c) => {
+      const g = c.createRadialGradient(12, 12, 0, 12, 12, 11);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.35, `rgba(${core},1)`);
+      g.addColorStop(1, `rgba(${core},0)`);
+      c.fillStyle = g;
+      c.fillRect(0, 0, 24, 24);
+    });
+  }
   pixelTexture(scene, 'twinkle', 48, 48, (c) => {
     c.translate(24, 24);
     starPath(c, 4, 22, 5);

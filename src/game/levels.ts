@@ -15,6 +15,10 @@ export interface LevelDef {
   feature: string; // what makes it play differently
   track: TrackSpec;
   goals: [number, number, number]; // distances for 1, 2 and 3 stars
+  /** Gravity in m/s² when it differs from the theme's (players' levels can pick low or high gravity). */
+  gravity?: number;
+  /** Who made it: a player's username (players' levels only; see userLevels.ts). */
+  creator?: string;
 }
 
 // Every road starts easy and gets harder the further you drive (see STAGES in track.ts); a level's numbers set its
@@ -30,7 +34,7 @@ const track = (seed: number, hillHeight: number, bumpiness: number, wavelength: 
 });
 
 /** How grippy a place's road is at its worst (snow) or on a wet day: the road never climbs steeper than that allows. */
-const roadGrip = (t: Theme): number => t.friction * (1 - (t.snow?.grip ?? 0)) * (1 - (t.weather?.wetGrip ?? 0) / 2);
+export const roadGrip = (t: Theme): number => t.friction * (1 - (t.snow?.grip ?? 0)) * (1 - (t.weather?.wetGrip ?? 0) / 2);
 
 const ALL: LevelDef[] = [
   {
@@ -160,9 +164,36 @@ export const LEVELS: LevelDef[] = ALL.map((l) => ({ ...l, track: { ...l.track, g
 
 export const FIRST_LEVEL = LEVELS[0].id;
 
-export function getLevel(id: string): LevelDef {
-  return LEVELS.find((l) => l.id === id) ?? LEVELS[0];
+/** Players' levels this device knows (from the server, or its saved copy): see net/levels.ts. */
+const extra = new Map<string, LevelDef>();
+
+export function registerLevels(defs: LevelDef[]): void {
+  for (const d of defs) extra.set(d.id, d);
 }
+
+/** The players' levels the game can play now (the signed-in player's own and bought ones): replaces the last set. */
+export function setPlayerLevels(defs: LevelDef[]): void {
+  extra.clear();
+  registerLevels(defs);
+}
+
+/** A built-in level or a known player's level, or null. */
+export function findLevel(id: string): LevelDef | null {
+  return LEVELS.find((l) => l.id === id) ?? extra.get(id) ?? null;
+}
+
+export function getLevel(id: string): LevelDef {
+  return findLevel(id) ?? LEVELS[0];
+}
+
+/** A level being test-driven from the level editor: played instead of the saved level, and nothing is saved. */
+let testDrive: LevelDef | null = null;
+
+export function setTestDrive(def: LevelDef | null): void {
+  testDrive = def;
+}
+
+export const testDriveLevel = (): LevelDef | null => testDrive;
 
 export function starsFor(level: LevelDef, distance: number): number {
   return level.goals.filter((g) => distance >= g).length;
