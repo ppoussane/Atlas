@@ -45,6 +45,7 @@ async function boot() {
 void boot();
 
 // Installed on a phone, the game starts without a connection too (public/sw.js). Browsers allow this on HTTPS only.
-if (import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext) {
+// The Android app (the "app" build) has the game's files inside it, so it needs no service worker.
+if (import.meta.env.PROD && import.meta.env.MODE !== 'app' && 'serviceWorker' in navigator && window.isSecureContext) {
   window.addEventListener('load', () => void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined));
 }

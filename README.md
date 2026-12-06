@@ -35,7 +35,9 @@ address).
 To try it on a phone on the same Wi-Fi, run `npm run dev:race -- --host` and open the "Network" address it prints.
 
 Other scripts (in this folder, or from the root with `-w games/race`): `npm run build` (type-check + production
-build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm run preview`.
+build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm run preview`, and for the Android app
+`npm run build:app` (its copy of the game, into `dist-app/`) and `npm run android:sync` (that, copied into `android/`;
+see "Coins for money").
 
 ## Controls
 
@@ -247,6 +249,13 @@ src/
                          Tehran blocks, Gilan houses
     art/textures.ts      coins, fuel can, toolbox, trees, signs, start lights, particles; snow-capped copies
     audio/sound.ts       synthesised engine and sound effects
+android/                 the Android app (Capacitor): app/build.gradle (store flavors, signing, Myket's key)
+  app/src/main/java/ir/chareharch/race/
+    MainActivity.java    full screen, the back button as Esc
+    billing/             the AtlasBilling plugin: the queue of store calls, errors, recovering an owned purchase
+  app/src/bazaar/        Cafe Bazaar's side of the plugin (Poolakey) and its permission
+  app/src/myket/         Myket's side (Myket's billing library) and its permission
+  app/src/test/          unit tests for the plugin (./gradlew testBazaarDebugUnitTest)
 ```
 
 ### Tuning
@@ -292,9 +301,9 @@ since each store requires its own payment library. Create the products in both d
 `COIN_PACKS` (`coins_3000` ... `coins_120000`), as consumable products.
 
 The game talks to the store through a small Capacitor plugin the Android project provides, `AtlasBilling`
-(`window.Capacitor.Plugins.AtlasBilling`, see `src/net/coins.ts`), built on the store's library: Poolakey 2.3.0
-(`com.github.cafebazaar.Poolakey`) in the Bazaar build, Myket's billing library (`ir.myket:billing:2.3`) in the
-Myket build. It has five methods:
+(`window.Capacitor.Plugins.AtlasBilling`, see `src/net/coins.ts` and `android/`), built on the store's library:
+Poolakey 2.3.0 (`com.github.cafebazaar.Poolakey`) in the Bazaar build, Myket's billing library (`ir.myket:billing:2.3`)
+in the Myket build. It has five methods:
 
 | Method | Does |
 |---|---|
@@ -316,6 +325,111 @@ again later. Each check uses some of the store's daily API quota, so a player wh
 (Road Atlas page, "Coins bought"). For development, `RACE_TEST_PURCHASES=1` adds a test store that takes made-up
 purchases, so the packs can be tried in the browser.
 
+### The Android app
+
+`android/` is a Capacitor 9 project around the game (app id `ir.chareharch.race`, landscape, full screen). It has two
+product flavors, `bazaar` and `myket`: the same app, each with its own store's library and permission. It shows the
+game's app build: `npm run build:app` builds into `dist-app/` with vite's `app` mode, which serves the game from the
+app's own files (no `/race/` base, no service worker) and calls the server at `VITE_API_URL` from `.env.app`
+(`https://games.chareharch.ir`). Android's back button works as Esc (pause, close a menu); on the title screen it
+leaves the game.
+
+It needs Node 24 or later (Capacitor 9's tools), JDK 21 and the Android SDK with platform 37: point `ANDROID_HOME` at
+the SDK, or write `sdk.dir=/path/to/sdk` in `android/local.properties` (git ignores it). From the root of JLB3Match:
+
+```bash
+npm run android:sync -w games/race
+cd games/race/android
+./gradlew assembleBazaarDebug assembleMyketDebug
+```
+
+`android:sync` builds the app copy and copies it into the Android project (`npx cap sync android`). Run it after every
+change to the game: Gradle packs whatever copy is there. The APKs land in `android/app/build/outputs/apk/<flavor>/debug/`;
+`./gradlew installBazaarDebug` (or `installMyketDebug`) puts one on a phone connected with USB debugging, and
+`adb logcat -s AtlasBilling` shows what the plugin says.
+
+**Signing.** Make one upload key and sign both stores' builds with it (`keytool` comes with the JDK):
+
+```bash
+keytool -genkeypair -v -keystore games/race/android/atlas-upload.jks -alias atlas -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then write `android/keystore.properties` next to it:
+
+```properties
+storeFile=atlas-upload.jks
+storePassword=...
+keyAlias=atlas
+keyPassword=...
+```
+
+Git ignores both files. Keep copies somewhere safe: a store only takes an update signed with the same key. Without
+`keystore.properties`, release builds come out unsigned.
+
+**Myket's key.** Myket's library checks each purchase's signature with the app's RSA public key from the Myket panel.
+Give it to Gradle as `myketRsaKey`: in `android/gradle.properties` (it's a public key, so it may be committed), in
+`~/.gradle/gradle.properties` or as `-PmyketRsaKey=...`. A Myket release build won't build without it, and no build
+takes a key that isn't an RSA public key. A debug build without it still opens Myket's payment screen, but Myket's
+library then can't list the purchases already owned, so `pending()` fails.
+
+**Releases.** Raise `versionCode` (and `versionName`) in `android/app/build.gradle` for every upload, run
+`npm run android:sync -w games/race` (without `VITE_API_URL` in the shell), then
+`./gradlew assembleBazaarRelease assembleMyketRelease`. Upload
+`app/build/outputs/apk/bazaar/release/app-bazaar-release.apk` to Cafe Bazaar and
+`app/build/outputs/apk/myket/release/app-myket-release.apk` to Myket, never the other way round.
+
+### Setting up the stores
+
+**Cafe Bazaar**, in the Pishkhan developer panel:
+
+1. Add the app with the package name `ir.chareharch.race` and upload the signed bazaar APK.
+2. Add the five coin packs as in-app products, with the ids in `COIN_PACKS` and their prices.
+3. On the app's "API پیشخان بازار" page, make an API secret for the server (`BAZAAR_API_SECRET`).
+
+The app needs no key from Bazaar: Poolakey doesn't check purchases on the phone (`SecurityCheck.Disable`), since the
+server checks each one with Bazaar.
+
+**Myket**, in the Myket developer panel:
+
+1. Add the app with the package name `ir.chareharch.race` and upload the signed myket APK.
+2. Add the same five products with the same ids.
+3. Copy the app's RSA public key for in-app billing into `myketRsaKey`, and the access token for checking purchases
+   into the server's `MYKET_ACCESS_TOKEN`.
+
+**The server** needs, in its `.env` (see `.env.example` in JLB3Match):
+
+```bash
+BAZAAR_PACKAGE=ir.chareharch.race
+BAZAAR_API_SECRET=...           # from Pishkhan
+MYKET_PACKAGE=ir.chareharch.race
+MYKET_ACCESS_TOKEN=...          # from the Myket panel
+CORS_ORIGINS=https://localhost  # the app: Capacitor serves the game from https://localhost
+```
+
+A store whose two values are empty is off: the server answers its purchases with 503 and the app keeps them for later.
+While the server runs with `ADMIN_ONLY=1`, the app can't use it, because the admin's sign-in is a cookie that only the
+server's own pages carry. Try the app against a local server until the games open.
+
+### Trying the app
+
+With a phone connected (USB debugging), from the root of JLB3Match:
+
+```bash
+PORT=3555 CORS_ORIGINS=https://localhost npm run dev:memory
+adb reverse tcp:3555 tcp:3555
+VITE_API_URL=http://localhost:3555 npm run android:sync -w games/race
+cd games/race/android && ./gradlew installBazaarDebug
+```
+
+Run the server in its own terminal, and use `installMyketDebug` for the Myket build. `adb reverse` makes the phone's
+`localhost:3555` the computer's. Debug builds may call plain http on localhost; release builds only call https. Sign in
+and open the coin store: it shows the store's own prices when the store answers, and the `priceToman` of each pack
+otherwise. Bazaar needs its app installed and signed in; Myket also takes payments on its website, without its app. A
+purchase counts only when the app and its products are in that store's panel and the server has that store's settings; a
+local server can have them too (`BAZAAR_PACKAGE=... BAZAAR_API_SECRET=... PORT=3555 ...`). The payment is real, so try
+the smallest pack. It shows up in the admin panel under "Coins bought". Sync again without `VITE_API_URL` before a
+release build: the app keeps the server address it was last synced with.
+
 ## Roadmap
 
 1. ~~Driving prototype~~
@@ -326,6 +440,6 @@ purchases, so the packs can be tried in the browser.
    are bought there), so a tampered save can still give itself coins. **Do this before coin packs go on sale to
    everyone**: otherwise paid coins and makers' earnings can be had for free.
 4. ~~Players' levels: editor, ratings, prices and the maker's share; coin packs through Cafe Bazaar and Myket~~.
-   Still to do: the Android project's `AtlasBilling` plugin, and the SMS vendor for sign-in codes.
+   Still to do: the SMS vendor for sign-in codes, and the first uploads to the two stores.
 5. Admin panel: car body editor (upload picture, place wheels, set outline).
 6. Content (countries and cities), polish, Android/iOS builds with Capacitor.

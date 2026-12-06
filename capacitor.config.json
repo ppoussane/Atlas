@@ -1,0 +1,15 @@
+{
+  "appId": "ir.chareharch.race",
+  "appName": "Road Atlas",
+  "webDir": "dist-app",
+  "backgroundColor": "#8fd0ff",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
