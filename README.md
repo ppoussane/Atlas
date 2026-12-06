@@ -146,7 +146,9 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
   and grip less (45% less; knobbly trail-bike tyres only 15%, a race bike's road tyres 55%). A speed bump sits just past
   every 500 m sign, painted yellow and black, with a warning sign before it.
 - **Automatic gearbox**: engine rpm comes from wheel speed and gear; it shifts up and down based on rpm,
-  throttle, climbing and being in the air, with a short power cut while the clutch is open. Cars have 5 speeds;
+  throttle, climbing and being in the air, with a short power cut while the clutch is open. It holds its gear while
+  the driven wheel spins (a front-drive car starting up a steep hill, whose front wheels lose their weight) and never
+  shifts up rolling backwards, since a higher gear would pull less and the car would roll back. Cars have 5 speeds;
   motorcycles have a sequential 6-speed with quicker shifts (the race bikes' quickshifter quickest) and shift at the
   same share of their higher rev range. Each shift has a clunk sound, and the engine's tone and a gearbox whine change
   with the gear.

@@ -202,8 +202,10 @@ export class Car {
     this.throttle += (throttleIn - this.throttle) * (1 - Math.exp(-dt * 8));
 
     const driven = cls.rearShare >= 0.5 ? this.wheelRear : this.wheelFront;
+    const dv = driven.getLinearVelocity();
     gearbox.update(dt, {
       wheelOmega: driven.getAngularVelocity(),
+      groundOmega: (dv.x * Math.cos(ground) + dv.y * Math.sin(ground)) / r,
       throttle: this.throttle,
       airborne,
       uphill: !airborne && a < -0.2,

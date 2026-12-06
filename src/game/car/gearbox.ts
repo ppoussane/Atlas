@@ -1,6 +1,7 @@
 // An automatic gearbox. It works out engine rpm from wheel speed and the
 // current gear, shifts up and down based on rpm, throttle, hills and whether
-// the car is in the air, and briefly cuts power while the clutch is open.
+// the car is in the air, holds its gear while the driven wheel spins, and
+// briefly cuts power while the clutch is open.
 
 export interface GearboxSpec {
   ratios: number[]; // forward gear ratios, 1st gear first
@@ -14,6 +15,8 @@ export interface GearboxSpec {
 
 export interface GearboxInput {
   wheelOmega: number; // driven wheel angular speed (rad/s)
+  /** How fast the driven wheel moves along the road, as the angular speed (rad/s) it would turn at without slipping. */
+  groundOmega: number;
   throttle: number; // 0..1
   airborne: boolean;
   uphill: boolean;
@@ -27,6 +30,12 @@ export const GEAR_RATIOS = [3.3, 2.15, 1.55, 1.18, 0.95];
 export const BIKE_GEAR_RATIOS = [3.3, 2.15, 1.65, 1.33, 1.1, 0.95];
 const SHIFT_TIME = 0.22; // seconds with the clutch open
 const SHIFT_COOLDOWN = 0.5; // seconds before the next shift
+/**
+ * Wheelspin: the driven tyre's tread runs at least this much faster than the wheel moves along the road (m/s), and by
+ * at least this share of its speed.
+ */
+const SPIN_SLIP = 1.5;
+const SPIN_SHARE = 1.25;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -35,6 +44,8 @@ export class Gearbox {
   reverse = false;
   rpm: number;
   shiftTimer = 0;
+  /** The driven wheel turns much faster than the car moves (wheelspin): the gearbox holds its gear. */
+  spinning = false;
   private cooldown = 0;
   onShift: ((dir: 1 | -1, gear: number) => void) | null = null;
 
@@ -80,10 +91,11 @@ export class Gearbox {
   }
 
   update(dt: number, s: GearboxInput): void {
-    const { idle, redline } = this.spec;
+    const { idle, redline, wheelRadius } = this.spec;
     this.shiftTimer = Math.max(0, this.shiftTimer - dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.reverse = s.reverse;
+    this.spinning = (s.wheelOmega - s.groundOmega) * wheelRadius > SPIN_SLIP && s.wheelOmega > s.groundOmega * SPIN_SHARE;
 
     let target: number;
     if (s.freeRev) {
@@ -97,12 +109,15 @@ export class Gearbox {
       // Shift points move with the throttle: gentle driving shifts early, flat out shifts late.
       // Climbing holds lower gears longer. No shifting in the air.
       // Engines that rev past 7000 (motorcycles) shift at the same share of their range as the cars.
+      // No shifting up while the wheel spins (a front-drive car starting up a steep hill, where the weight leaves its
+      // front wheels) or while the car rolls backwards: the car isn't going as fast as its wheel, and a higher gear
+      // would pull less, with the power cut while the clutch is open on top, so on a hill it would roll back.
       if (!s.airborne && this.cooldown === 0 && this.shiftTimer === 0) {
         const k = Math.max(1, redline / 7000);
-        const wheelRpm = this.rpmFor(s.wheelOmega);
+        const wheelRpm = this.rpmFor(Math.max(0, s.wheelOmega));
         const up = Math.min(redline - 150, lerp(3300 * k, redline - 250, s.throttle) + (s.uphill ? 450 * k : 0));
         const down = (lerp(1300, 2600, s.throttle) + (s.uphill ? 600 : 0)) * k;
-        if (wheelRpm > up && this.gear < this.count) this.shift(1);
+        if (wheelRpm > up && this.gear < this.count && !this.spinning) this.shift(1);
         else if (wheelRpm < down && this.gear > 1) this.shift(-1);
       }
       target = Math.max(idle + s.throttle * 400, this.rpmFor(s.wheelOmega));
