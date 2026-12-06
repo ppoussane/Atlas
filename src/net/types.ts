@@ -1,6 +1,7 @@
 // The Road Atlas part of the game server's API, shared by the game and the server (server/src/routes/race.ts).
-// Accounts belong to the whole platform: POST /api/auth/register, /api/auth/login and /api/auth/logout
-// (see games/match3/src/content/types.ts), so one account works in every game.
+// Accounts belong to the whole platform: GET /api/auth/options, POST /api/auth/code, /api/auth/verify,
+// /api/auth/google, /api/auth/login and /api/auth/logout (see games/match3/src/content/types.ts), so one account
+// works in every game.
 //
 // GET  /api/race/save                           -> RaceSaveResponse
 // PUT  /api/race/save            RaceSavePut     -> RaceSaveResponse   (409 save_conflict: RaceSaveConflict)
@@ -212,16 +213,23 @@ export interface RacePurchaseResult {
   save: RaceSaveResponse;
 }
 
-// ---------------------------------------------------------------- signing in with a code
+// ---------------------------------------------------------------- signing in
 
-// The accounts are the games server's, shared with Matchday: these mirror CodeChannel, CodeSent and
-// VerifyRequest in its contract (games/match3/src/content/types.ts in the games repository).
+// The accounts are the games server's, shared with Matchday: these mirror AuthOptions, CodeChannel, CodeSent,
+// VerifyRequest, GoogleSignIn and GoogleUsernameRequired in its contract (games/match3/src/content/types.ts in the
+// games repository).
 
-/** A code sent by email, or by text message (SMS) to an Iranian mobile number. */
-export type CodeChannel = 'email' | 'sms';
+/** Which ways to sign in the server offers (GET /api/auth/options). Texted codes are always there. */
+export interface AuthOptions {
+  /** The OAuth client id for "Continue with Google" (Google Identity Services), or null while it isn't set up. */
+  googleClientId: string | null;
+}
+
+/** A code sent by text message (SMS) to an Iranian mobile number. */
+export type CodeChannel = 'sms';
 
 export interface CodeSent {
-  /** The address or number as the server keeps it (lower case; phones as +98912...). */
+  /** The number as the server keeps it (+98912...). */
   to: string;
   /** Sent back with the code to verify it: only the device that asked for the code has it. */
   challenge: string;
@@ -238,4 +246,21 @@ export interface VerifyRequest {
   challenge: string;
   /** For a new account: the server answers 409 username_required without one (the code still works). */
   username?: string;
+}
+
+/**
+ * Signing in with Google: first the `code` from Google's sign-in popup, which the server exchanges with Google. A
+ * Google account with no account yet gets 409 username_required with a ticket; the player then picks a username and
+ * sends `{ ticket, username }`.
+ */
+export type GoogleSignIn = { code: string } | { ticket: string; username: string };
+
+/** The 409 username_required answer to a new Google account. */
+export interface GoogleUsernameRequired {
+  error: 'username_required';
+  message: string;
+  /** Sent back with the username, within 10 minutes (a taken name can be changed and sent again). */
+  ticket: string;
+  /** The Google account's email address, to show the player. */
+  email: string;
 }

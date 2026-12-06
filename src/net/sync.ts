@@ -6,7 +6,7 @@ import { accountCopy, guestProgress, hasAccountCopy, onProgressChange, setAccoun
 import { api, ApiFailure, isOffline } from './api';
 import { addGuest, cleanProgress, freshProgress, isFresh, rebase, sameProgress } from './progress';
 import { currentAccount, onAccountChangeElsewhere, setAccount, type Account } from './session';
-import type { RaceProgress, RaceSaveResponse, VerifyRequest } from './types';
+import type { GoogleSignIn, RaceProgress, RaceSaveResponse, VerifyRequest } from './types';
 
 /** guest: not signed in. saved: the server has everything. syncing: sending. offline/error: will try again. */
 export type SyncState = 'guest' | 'syncing' | 'saved' | 'offline' | 'error';
@@ -219,7 +219,7 @@ export async function flushSave(): Promise<boolean> {
   return !accountCopy(account.user.id).dirty;
 }
 
-/** Signs in, or signs up with a username, with a code sent by email or SMS; then brings this device's progress into the account. */
+/** Signs in, or signs up with a username, with a texted code; then brings this device's progress into the account. */
 export async function signInWithCode(req: VerifyRequest): Promise<Account> {
   const account = await api.verifyCode(req);
   setAccount(account);
@@ -227,9 +227,17 @@ export async function signInWithCode(req: VerifyRequest): Promise<Account> {
   return account;
 }
 
-/** Signs in or creates an account, then brings this device's progress into it. */
-export async function signIn(mode: 'login' | 'register', username: string, password: string): Promise<Account> {
-  const account = mode === 'register' ? await api.register(username, password) : await api.login(username, password);
+/** Signs in with Google, or signs up with the server's ticket and a username; then brings this device's progress into the account. */
+export async function signInWithGoogle(req: GoogleSignIn): Promise<Account> {
+  const account = await api.googleSignIn(req);
+  setAccount(account);
+  await join(account.user.id);
+  return account;
+}
+
+/** Signs in to an account made with a password (before codes), then brings this device's progress into it. */
+export async function signIn(username: string, password: string): Promise<Account> {
+  const account = await api.login(username, password);
   setAccount(account);
   await join(account.user.id);
   return account;

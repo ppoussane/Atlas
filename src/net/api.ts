@@ -1,8 +1,10 @@
 import { lang, t } from '../i18n';
 import { currentAccount, type Account } from './session';
 import type {
+  AuthOptions,
   CodeChannel,
   CodeSent,
+  GoogleSignIn,
   RaceBoard,
   RaceLevelCreate,
   RaceLevelInfo,
@@ -86,8 +88,7 @@ async function call<T>(method: string, path: string, body?: unknown, opts: { tim
 }
 
 export const api = {
-  /** Road Atlas accounts start without a Matchday club; the player picks one there. */
-  register: (username: string, password: string): Promise<Account> => call<Account>('POST', '/auth/register', { username, password }, { token: null }),
+  /** Accounts made with a password before sign-in codes (new accounts come from a texted code or Google). */
   login: (username: string, password: string): Promise<Account> => call<Account>('POST', '/auth/login', { username, password }, { token: null }),
   logout: (token: string): Promise<unknown> => call('POST', '/auth/logout', undefined, { token, timeoutMs: 4000 }),
   getSave: (): Promise<RaceSaveResponse> => call<RaceSaveResponse>('GET', '/race/save'),
@@ -98,10 +99,14 @@ export const api = {
   perks: (): Promise<RacePerks> => call<RacePerks>('GET', '/race/perks', undefined, { timeoutMs: 5000 }),
   leaderboard: (levelId: string, limit = 50): Promise<RaceBoard> => call<RaceBoard>('GET', `/race/leaderboard/${encodeURIComponent(levelId)}?limit=${limit}`),
 
-  /** Sends a one-time sign-in code by email or SMS. */
+  /** The ways to sign in the server offers besides texted codes (Google, when it has a client id for it). */
+  authOptions: (): Promise<AuthOptions> => call<AuthOptions>('GET', '/auth/options', undefined, { token: null, timeoutMs: 6000 }),
+  /** Texts a one-time sign-in code. */
   sendCode: (channel: CodeChannel, to: string): Promise<CodeSent> => call<CodeSent>('POST', '/auth/code', { channel, to }, { token: null, timeoutMs: 15000 }),
   /** Signs in with the code (or signs up, with a username). */
   verifyCode: (req: VerifyRequest): Promise<Account> => call<Account>('POST', '/auth/verify', req, { token: null }),
+  /** Signs in with Google's code (or signs up, with the ticket and a username). The server asks Google first, which can take a while. */
+  googleSignIn: (req: GoogleSignIn): Promise<Account> => call<Account>('POST', '/auth/google', req, { token: null, timeoutMs: 20000 }),
 
   levels: (sort: RaceLevelSort, offset = 0, limit = 30): Promise<RaceLevelList> => call<RaceLevelList>('GET', `/race/levels?sort=${sort}&offset=${offset}&limit=${limit}`),
   level: (id: string): Promise<RaceLevelInfo> => call<RaceLevelInfo>('GET', `/race/levels/${encodeURIComponent(id)}`),

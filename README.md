@@ -169,13 +169,16 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
 - Coins (lines and arcs, bigger 25-coin gems), fuel cans that get further apart, distance signs, your best-distance flag.
 - Damage: roof hits hurt most; the run ends when the car is wrecked, flipped over, or out of fuel.
 - Bonuses for flips and big air.
-- **Accounts** (top left of the title screen): sign in or sign up with a one-time code sent by **email** or **SMS** (a new
-  address picks a username and becomes an account; no password to remember), or with a username and password. The
-  account is the platform's, so it works in Matchday too, and signing in or out in one game does the same in the other.
-  Until SMTP and an SMS vendor are set up (`.env.example`), the codes are written to the server log. Texts go to
-  Iranian mobile numbers only (anyone can use email). A code works once, for 10 minutes, and only with the challenge
-  the server gave the device that asked for it, so nobody else can use up its five tries; an address gets at most 5
-  codes an hour and 10 a day.
+- **Accounts** (top left of the title screen): sign in or sign up with a one-time code texted (**SMS**) to an Iranian
+  mobile number, or with **Continue with Google** (a new number or Google account picks a username and becomes an
+  account; no password to remember). Accounts made with a username and password before codes still sign in with them.
+  The account is the platform's, so it works in Matchday too, and signing in or out in one game does the same in the
+  other. Nothing goes by email (no SMTP): players without an Iranian mobile number use Google, and until an SMS vendor
+  is set up (`.env.example`), the codes are written to the server log. A code works once, for 10 minutes, and only
+  with the challenge the server gave the device that asked for it, so nobody else can use up its five tries; a number
+  gets at most 5 codes an hour and 10 a day. The Google button shows once the server has a Google OAuth client
+  (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`): Google's popup hands the game a one-time code, which the server
+  exchanges with Google.
 - **Saved progress**: coins, cars, upgrades, unlocked levels and best distances are saved in the browser. When signed
   in, they also go to the server a moment later (or when the connection is back) and come back on any device. Two
   devices never lose each other's purchases; each one's coins earned and spent are added up. On signing in, a guest's
@@ -216,7 +219,8 @@ src/
                          saves, shared with the server), session.ts (sign-in shared with Matchday), sync.ts (cloud
                          saves), runs.ts (leaderboard runs), perks.ts (an admin's testing coins), levels.ts (players'
                          levels kept on the device), leader.ts (each level's record holder), store.ts (coin packs,
-                         shared with the server), coins.ts (buying coins through the app's store), api.ts
+                         shared with the server), coins.ts (buying coins through the app's store), google.ts
+                         ("Continue with Google"), api.ts
   telemetry.ts           live rpm, speed and gear for the dashboard
   App.tsx, ui/           menus, HUD, pedals, garage, levels (Levels.tsx) and the level editor (LevelEditor.tsx), coin
                          store (Coins.tsx), dashboard, start lights, account, leaderboard

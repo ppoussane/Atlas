@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { sound } from '../game/audio/sound';
 import { api, ApiFailure } from '../net/api';
+import { GoogleCodeError, googleClientId, googleReady, loadGoogle, requestGoogleCode } from '../net/google';
 import { isFresh } from '../net/progress';
 import { currentAccount, onAccountChange } from '../net/session';
-import { onSyncState, signIn, signInWithCode, signOut, syncNow, syncState, type SyncState } from '../net/sync';
-import type { CodeChannel } from '../net/types';
+import { onSyncState, signIn, signInWithCode, signInWithGoogle, signOut, syncNow, syncState, type SyncState } from '../net/sync';
+import type { GoogleUsernameRequired } from '../net/types';
 import { digits, t } from '../i18n';
 import { tx } from '../i18n/react';
 import { guestProgress } from '../storage';
@@ -28,25 +29,76 @@ export function useAccount() {
 }
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * How a guest signs in: a code by text message to their mobile number, first and foremost. Email codes are for
- * players without an Iranian mobile number (texts go to those only), and a password for accounts made with one
- * before codes came in. New accounts are made with a code only.
+ * How a guest signs in: a code by text message to their mobile number, first and foremost, or their Google account
+ * (texts go to Iranian mobile numbers only). A password is for accounts made with one before codes came in. New
+ * accounts are made with a code or Google only.
  */
-type Method = 'email' | 'sms' | 'password';
+type Method = 'sms' | 'password';
 type CodeStep = 'address' | 'code' | 'username';
+/** A Google account new here, picking its username: the server's ticket, and the Google account's address. */
+type GoogleSignup = Pick<GoogleUsernameRequired, 'ticket' | 'email'>;
 
-const errorText = (err: unknown): string => (err instanceof ApiFailure ? err.message : t('Something went wrong. Try again.'));
+const errorText = (err: unknown): string => (err instanceof ApiFailure || err instanceof GoogleCodeError ? err.message : t('Something went wrong. Try again.'));
+
+/** The ticket and address in the server's answer to a Google account new here (409 username_required), if that's what `err` is. */
+function googleSignup(err: unknown): GoogleSignup | null {
+  if (!(err instanceof ApiFailure) || err.code !== 'username_required') return null;
+  const { ticket, email } = err.body as Partial<GoogleUsernameRequired>;
+  return typeof ticket === 'string' && typeof email === 'string' ? { ticket, email } : null;
+}
+
+/**
+ * "Continue with Google": the server's client id once it has said it offers Google (null until then, or for good),
+ * and Google's script, which the button waits for. After a failed load the button works anyway, to say so and try again.
+ */
+function useGoogle(wanted: boolean) {
+  const [clientId, setClientId] = useState<string | null>(null);
+  const [script, setScript] = useState<'loading' | 'ready' | 'failed'>(() => (googleReady() ? 'ready' : 'loading'));
+  const load = useCallback(() => {
+    if (googleReady()) return setScript('ready');
+    setScript('loading');
+    loadGoogle().then(
+      () => setScript('ready'),
+      () => setScript('failed'),
+    );
+  }, []);
+  useEffect(() => {
+    if (!wanted) return;
+    let open = true;
+    void googleClientId().then((id) => {
+      if (!open || !id) return;
+      setClientId(id);
+      load();
+    });
+    return () => {
+      open = false;
+    };
+  }, [wanted, load]);
+  return { clientId, script, load };
+}
 
 export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; onLeaderboard: () => void }) {
   const { account, sync } = useAccount();
   const [method, setMethod] = useState<Method>('sms');
   /** A code is on its way: the other ways to sign in wait until "Change" goes back. */
   const [codeSent, setCodeSent] = useState(false);
+  /** A Google account new here is picking its username: the same. */
+  const [signup, setSignup] = useState<GoogleSignup | null>(null);
+  /** What went wrong with "Continue with Google", shown under its button. */
+  const [googleError, setGoogleError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const google = useGoogle(!account);
   const hasGuestProgress = !isFresh(guestProgress());
+
+  // Signed in or out: the form starts over (not at a new Google account's username from before).
+  const accountId = account?.user.id;
+  useEffect(() => {
+    setMethod('sms');
+    setSignup(null);
+    setGoogleError(null);
+  }, [accountId]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -60,6 +112,62 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
     setBusy(true);
     await signOut();
     setBusy(false);
+  };
+
+  const switchTo = (next: Method) => {
+    setMethod(next);
+    setGoogleError(null);
+  };
+
+  /** A code on its way: Google's last problem is old news by the time "Change" comes back. */
+  const onCodeSent = useCallback((sent: boolean) => {
+    setCodeSent(sent);
+    if (sent) setGoogleError(null);
+  }, []);
+
+  const signInGoogle = async (code: string) => {
+    setBusy(true);
+    try {
+      await signInWithGoogle({ code });
+      sound.play('upgrade');
+    } catch (err) {
+      const next = googleSignup(err);
+      if (next) {
+        setSignup(next);
+      } else {
+        sound.play('denied');
+        setGoogleError(errorText(err));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Opens Google's window straight from the click (an await first and browsers block it), then signs in with its code. */
+  const continueWithGoogle = () => {
+    if (!google.clientId || busy) return;
+    if (google.script === 'failed') {
+      sound.play('denied');
+      setGoogleError(t("Couldn't load Google sign-in. Check your connection and try again."));
+      google.load();
+      return;
+    }
+    setGoogleError(null);
+    requestGoogleCode(google.clientId).then(
+      (code) => void signInGoogle(code),
+      (err: unknown) => {
+        // Closing Google's window or saying no there needs no message.
+        if (err instanceof GoogleCodeError && err.problem === 'cancelled') return;
+        sound.play('denied');
+        setGoogleError(errorText(err));
+      },
+    );
+  };
+
+  /** Back to the start from a new Google account's username, with what went wrong if anything did. */
+  const leaveSignup = (error?: string) => {
+    setSignup(null);
+    setGoogleError(error ?? null);
   };
 
   return (
@@ -100,29 +208,39 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
             <p className="sub">{t('Save your cars and coins, play on any device, make levels and race other players on the leaderboards.')}</p>
             {method === 'password' ? (
               <PasswordForm key="password" busy={busy} setBusy={setBusy} />
+            ) : signup ? (
+              <GoogleUsernameForm key={signup.ticket} signup={signup} busy={busy} setBusy={setBusy} onLeave={leaveSignup} />
             ) : (
-              <CodeForm key={method} channel={method} busy={busy} setBusy={setBusy} onCodeSent={setCodeSent} />
+              <CodeForm key="sms" busy={busy} setBusy={setBusy} onCodeSent={onCodeSent} />
             )}
-            {hasGuestProgress && <p className="hint">{t('The coins, cars and levels you have now are added to your account.')}</p>}
-            {(method === 'password' || !codeSent) && (
+            {method === 'sms' && !codeSent && !signup && google.clientId && (
+              <>
+                <p className="account-or">{t('or')}</p>
+                <button type="button" className="btn btn-google" disabled={busy || google.script === 'loading'} onClick={continueWithGoogle}>
+                  <GoogleLogo />
+                  {t('Continue with Google')}
+                </button>
+                {googleError && (
+                  <p className="form-error" role="alert">
+                    {googleError}
+                  </p>
+                )}
+              </>
+            )}
+            {(method === 'password' || (!codeSent && !signup)) && (
               <div className="account-alt">
-                {method !== 'sms' && (
-                  <button type="button" className="link-btn" disabled={busy} onClick={() => setMethod('sms')}>
+                {method === 'password' ? (
+                  <button type="button" className="link-btn" disabled={busy} onClick={() => switchTo('sms')}>
                     {t('Sign in with your mobile number')}
                   </button>
-                )}
-                {method === 'sms' && (
-                  <button type="button" className="link-btn" disabled={busy} onClick={() => setMethod('email')}>
-                    {t('No Iranian mobile number? Use your email')}
-                  </button>
-                )}
-                {method !== 'password' && (
-                  <button type="button" className="link-btn" disabled={busy} onClick={() => setMethod('password')}>
+                ) : (
+                  <button type="button" className="link-btn" disabled={busy} onClick={() => switchTo('password')}>
                     {t('Made your account with a password? Sign in with it')}
                   </button>
                 )}
               </div>
             )}
+            {hasGuestProgress && <p className="hint">{t('The coins, cars and levels you have now are added to your account.')}</p>}
           </div>
         )}
       </div>
@@ -130,8 +248,8 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
   );
 }
 
-/** Signing in or up with a one-time code sent to an email address or a mobile number. */
-function CodeForm({ channel, busy, setBusy, onCodeSent }: { channel: CodeChannel; busy: boolean; setBusy: (b: boolean) => void; onCodeSent: (sent: boolean) => void }) {
+/** Signing in or up with a one-time code texted to a mobile number. */
+function CodeForm({ busy, setBusy, onCodeSent }: { busy: boolean; setBusy: (b: boolean) => void; onCodeSent: (sent: boolean) => void }) {
   const [step, setStep] = useState<CodeStep>('address');
   const [address, setAddress] = useState('');
   const [sentTo, setSentTo] = useState('');
@@ -158,12 +276,11 @@ function CodeForm({ channel, busy, setBusy, onCodeSent }: { channel: CodeChannel
 
   const send = async () => {
     const to = address.trim();
-    if (channel === 'email' && !EMAIL_RE.test(to)) return setError(t('Enter your email address, like name@example.com.'));
-    if (channel === 'sms' && to.replace(/\D/g, '').length < 10 && to.replace(/[^۰-۹٠-٩]/g, '').length < 10) return setError(t('Enter your mobile number, like 0912 345 6789.'));
+    if (to.replace(/\D/g, '').length < 10 && to.replace(/[^۰-۹٠-٩]/g, '').length < 10) return setError(t('Enter your mobile number, like 0912 345 6789.'));
     setBusy(true);
     setError(null);
     try {
-      const sent = await api.sendCode(channel, to);
+      const sent = await api.sendCode('sms', to);
       setSentTo(sent.to);
       setChallenge(sent.challenge);
       setCode('');
@@ -190,7 +307,7 @@ function CodeForm({ channel, busy, setBusy, onCodeSent }: { channel: CodeChannel
     setError(null);
     try {
       await signInWithCode({
-        channel,
+        channel: 'sms',
         to: sentTo,
         code: typed,
         challenge,
@@ -221,18 +338,18 @@ function CodeForm({ channel, busy, setBusy, onCodeSent }: { channel: CodeChannel
     <form onSubmit={submit} noValidate className="code-form">
       {step === 'address' && (
         <label className="field">
-          <span>{channel === 'email' ? t('Email address') : t('Mobile number')}</span>
+          <span>{t('Mobile number')}</span>
           <input
             ref={input}
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            type={channel === 'email' ? 'email' : 'tel'}
-            inputMode={channel === 'email' ? 'email' : 'tel'}
-            autoComplete={channel === 'email' ? 'email' : 'tel'}
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder={channel === 'email' ? 'name@example.com' : digits('0912 345 6789')}
-            maxLength={channel === 'email' ? 190 : 24}
+            placeholder={digits('0912 345 6789')}
+            maxLength={24}
             dir="ltr"
             disabled={busy}
           />
@@ -241,9 +358,7 @@ function CodeForm({ channel, busy, setBusy, onCodeSent }: { channel: CodeChannel
       {step !== 'address' && (
         <>
           <p className="code-sent">
-            {tx(channel === 'email' ? 'We emailed a code to {to}' : 'We texted a code to {to}', {
-              to: <strong dir="ltr">{channel === 'sms' ? digits(sentTo) : sentTo}</strong>,
-            })}{' '}
+            {tx('We texted a code to {to}', { to: <strong dir="ltr">{digits(sentTo)}</strong> })}{' '}
             <button type="button" className="link-btn" disabled={busy} onClick={() => (setStep('address'), setError(null))}>
               {t('Change')}
             </button>
@@ -299,7 +414,84 @@ function CodeForm({ channel, busy, setBusy, onCodeSent }: { channel: CodeChannel
   );
 }
 
-/** Signing in to an account made with a username and password, before sign-in codes. New accounts use a code. */
+/** A Google account new here: the player picks a username, and the account is made. */
+function GoogleUsernameForm({ signup, busy, setBusy, onLeave }: { signup: GoogleSignup; busy: boolean; setBusy: (b: boolean) => void; onLeave: (error?: string) => void }) {
+  const [username, setUsername] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    input.current?.focus();
+  }, []);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const name = username.trim();
+    if (!USERNAME_RE.test(name)) return setError(t('Usernames are 3 to 20 English letters, digits or underscores.'));
+    setBusy(true);
+    setError(null);
+    try {
+      await signInWithGoogle({ ticket: signup.ticket, username: name });
+      sound.play('upgrade');
+    } catch (err) {
+      sound.play('denied');
+      // An old ticket means signing in with Google again; anything else (a taken name) can be fixed here.
+      if (err instanceof ApiFailure && err.code === 'google_expired') onLeave(err.message);
+      else setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={(e) => void submit(e)} noValidate className="code-form">
+      <p className="code-sent">
+        {tx('New account with Google: {email}', { email: <strong dir="ltr">{signup.email}</strong> })}{' '}
+        <button type="button" className="link-btn" disabled={busy} onClick={() => onLeave()}>
+          {t('Change')}
+        </button>
+      </p>
+      <label className="field">
+        <span>{t('Pick a username for your new account')}</span>
+        <input
+          ref={input}
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={20}
+          dir="ltr"
+          disabled={busy}
+        />
+      </label>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="btn btn-primary" type="submit" disabled={busy}>
+        {busy ? t('One moment…') : t('Create account')}
+      </button>
+      <p className="hint">{t('Your username is shown on the leaderboards. Only English letters, digits and _ are allowed.')}</p>
+    </form>
+  );
+}
+
+/** Google's four-colour "G", which its branding puts on the button unchanged. */
+function GoogleLogo() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  );
+}
+
+/** Signing in to an account made with a username and password, before sign-in codes. New accounts use a code or Google. */
 function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) => void }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -318,7 +510,7 @@ function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) 
     setBusy(true);
     setError(null);
     try {
-      await signIn('login', name, password);
+      await signIn(name, password);
       sound.play('upgrade');
       setPassword('');
     } catch (err) {

@@ -2087,7 +2087,7 @@ kbd {
   text-align: start;
 }
 
-/* Other ways in, under the mobile number form: email, or a password from before codes. */
+/* The last way in, under the mobile number form and Google's button: a password from before codes (or back to the number). */
 .account-alt {
   display: flex;
   flex-direction: column;
@@ -2097,6 +2097,37 @@ kbd {
 
 .account-alt .link-btn {
   font-size: 13px;
+}
+
+/* "or" between the mobile number form and Google's button, with a line on either side. */
+.account-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.account-or::before,
+.account-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #d6dde7;
+}
+
+/* Google's branding: white, a grey border, its four-colour G, and "Continue with Google" as written. */
+.btn-google {
+  gap: 10px;
+  border: 1px solid #747775;
+  color: #1f1f1f;
+  background: #fff;
+}
+
+.btn-google svg {
+  flex: none;
 }
 
 .account-form h2 {
@@ -3655,6 +3686,11 @@ kbd {
   font-size: 14px;
   text-align: center;
   color: var(--ink-soft);
+}
+
+/* A long email address breaks rather than widen the card. */
+.code-sent strong {
+  overflow-wrap: anywhere;
 }
 
 .link-btn {
