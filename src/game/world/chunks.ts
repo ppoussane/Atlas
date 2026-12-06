@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Chain, Vec2, type Body, type World } from 'planck';
 import { CHUNK_M, PPM } from '../../config';
+import { isFa, num, t } from '../../i18n';
 import { PROP_INFO } from '../art/props';
 import { IRAN_FIXED_PROPS } from '../art/propsIran';
 import { ORIGINS } from '../art/textures';
@@ -119,7 +120,7 @@ export class ChunkManager {
     this.image(this.layers.props, 'flag-leader', x, gy, objects);
     const text = this.scene.add
       .text(x * PPM, (gy - 3.42) * PPM, label, {
-        fontFamily: 'Fredoka, sans-serif',
+        fontFamily: 'Fredoka, Vazirmatn, sans-serif',
         fontStyle: '700',
         fontSize: `${Math.round(0.34 * PPM)}px`,
         color: '#7a1236',
@@ -674,11 +675,13 @@ export class ChunkManager {
       const gy = track.groundY(m) + 0.1;
       this.image(this.layers.props, 'sign', m, gy, objects);
       const label = this.scene.add
-        .text(m * PPM, (gy - 1.56) * PPM, `${m} m`, {
-          fontFamily: 'Fredoka, sans-serif',
+        .text(m * PPM, (gy - 1.56) * PPM, t('{m} m', { m: num(m, { useGrouping: false }) }), {
+          fontFamily: 'Fredoka, Vazirmatn, sans-serif',
           fontStyle: '700',
           fontSize: `${Math.round(0.36 * PPM)}px`,
           color: '#5a3612',
+          // In Persian the number goes first, on the right ("۱۰۰ متر"): the sign is written right to left.
+          rtl: isFa,
         })
         .setOrigin(0.5)
         .setResolution(Math.max(1, this.texScale));

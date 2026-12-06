@@ -5,16 +5,18 @@ import { isFresh } from '../net/progress';
 import { currentAccount, onAccountChange } from '../net/session';
 import { onSyncState, signIn, signInWithCode, signOut, syncNow, syncState, type SyncState } from '../net/sync';
 import type { CodeChannel } from '../net/types';
+import { digits, t } from '../i18n';
+import { tx } from '../i18n/react';
 import { guestProgress } from '../storage';
 import { ChevronIcon, CloudIcon, TrophyIcon, UserIcon } from './icons';
 
 /** The sync state in a few words, for the account screen and the title screen's account button. */
 export const SYNC_TEXT: Record<SyncState, string> = {
-  guest: 'Playing as a guest',
-  syncing: 'Saving to your account…',
-  saved: 'Progress saved to your account',
-  offline: "Offline: your progress is saved when you're back online",
-  error: "Couldn't save just now: trying again soon",
+  guest: t('Playing as a guest'),
+  syncing: t('Saving to your account…'),
+  saved: t('Progress saved to your account'),
+  offline: t("Offline: your progress is saved when you're back online"),
+  error: t("Couldn't save just now: trying again soon"),
 };
 
 export function useAccount() {
@@ -28,15 +30,21 @@ export function useAccount() {
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** How a guest signs in: a code by email or text message, or a username and password. */
+/**
+ * How a guest signs in: a code by text message to their mobile number, first and foremost. Email codes are for
+ * players without an Iranian mobile number (texts go to those only), and a password for accounts made with one
+ * before codes came in. New accounts are made with a code only.
+ */
 type Method = 'email' | 'sms' | 'password';
 type CodeStep = 'address' | 'code' | 'username';
 
-const errorText = (err: unknown): string => (err instanceof ApiFailure ? err.message : 'Something went wrong. Try again.');
+const errorText = (err: unknown): string => (err instanceof ApiFailure ? err.message : t('Something went wrong. Try again.'));
 
 export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; onLeaderboard: () => void }) {
   const { account, sync } = useAccount();
-  const [method, setMethod] = useState<Method>('email');
+  const [method, setMethod] = useState<Method>('sms');
+  /** A code is on its way: the other ways to sign in wait until "Change" goes back. */
+  const [codeSent, setCodeSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const hasGuestProgress = !isFresh(guestProgress());
 
@@ -59,7 +67,7 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
       <div className="card card-account">
         <div className="card-head">
           <button className="btn btn-ghost btn-back" onClick={onBack} disabled={busy}>
-            <ChevronIcon dir="left" /> Back
+            <ChevronIcon dir="left" /> {t('Back')}
           </button>
         </div>
 
@@ -74,37 +82,47 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
             </p>
             {(sync === 'offline' || sync === 'error') && (
               <button className="btn btn-small" onClick={() => void syncNow()}>
-                Try again now
+                {t('Try again now')}
               </button>
             )}
-            <p className="sub">Your cars, upgrades, coins and levels go with your account, on any device. The same account works in Matchday.</p>
+            <p className="sub">{t('Your cars, upgrades, coins and levels go with your account, on any device. The same account works in Matchday.')}</p>
             <button className="btn btn-primary" onClick={onLeaderboard} disabled={busy}>
-              <TrophyIcon /> Leaderboard
+              <TrophyIcon /> {t('Leaderboard')}
             </button>
             <button className="btn btn-ghost" onClick={() => void leave()} disabled={busy}>
-              Sign out
+              {t('Sign out')}
             </button>
-            <p className="hint">Signing out keeps your progress in your account. This device then starts a new guest game.</p>
+            <p className="hint">{t('Signing out keeps your progress in your account. This device then starts a new guest game.')}</p>
           </>
         ) : (
           <div className="account-form">
-            <h2>Sign in or sign up</h2>
-            <p className="sub">Save your cars and coins, play on any device, make levels and race other players on the leaderboards.</p>
-            <div className="segmented segmented-3" role="tablist">
-              {(
-                [
-                  ['email', 'Email'],
-                  ['sms', 'Phone'],
-                  ['password', 'Password'],
-                ] as const
-              ).map(([m, label]) => (
-                <button key={m} type="button" role="tab" aria-selected={method === m} className={method === m ? 'on' : ''} disabled={busy} onClick={() => setMethod(m)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            {method === 'password' ? <PasswordForm key="password" busy={busy} setBusy={setBusy} /> : <CodeForm key={method} channel={method} busy={busy} setBusy={setBusy} />}
-            {hasGuestProgress && <p className="hint">The coins, cars and levels you have now are added to your account.</p>}
+            <h2>{t('Sign in or sign up')}</h2>
+            <p className="sub">{t('Save your cars and coins, play on any device, make levels and race other players on the leaderboards.')}</p>
+            {method === 'password' ? (
+              <PasswordForm key="password" busy={busy} setBusy={setBusy} />
+            ) : (
+              <CodeForm key={method} channel={method} busy={busy} setBusy={setBusy} onCodeSent={setCodeSent} />
+            )}
+            {hasGuestProgress && <p className="hint">{t('The coins, cars and levels you have now are added to your account.')}</p>}
+            {(method === 'password' || !codeSent) && (
+              <div className="account-alt">
+                {method !== 'sms' && (
+                  <button type="button" className="link-btn" disabled={busy} onClick={() => setMethod('sms')}>
+                    {t('Sign in with your mobile number')}
+                  </button>
+                )}
+                {method === 'sms' && (
+                  <button type="button" className="link-btn" disabled={busy} onClick={() => setMethod('email')}>
+                    {t('No Iranian mobile number? Use your email')}
+                  </button>
+                )}
+                {method !== 'password' && (
+                  <button type="button" className="link-btn" disabled={busy} onClick={() => setMethod('password')}>
+                    {t('Made your account with a password? Sign in with it')}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -113,7 +131,7 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
 }
 
 /** Signing in or up with a one-time code sent to an email address or a mobile number. */
-function CodeForm({ channel, busy, setBusy }: { channel: CodeChannel; busy: boolean; setBusy: (b: boolean) => void }) {
+function CodeForm({ channel, busy, setBusy, onCodeSent }: { channel: CodeChannel; busy: boolean; setBusy: (b: boolean) => void; onCodeSent: (sent: boolean) => void }) {
   const [step, setStep] = useState<CodeStep>('address');
   const [address, setAddress] = useState('');
   const [sentTo, setSentTo] = useState('');
@@ -130,6 +148,8 @@ function CodeForm({ channel, busy, setBusy }: { channel: CodeChannel; busy: bool
     input.current?.focus();
   }, [step]);
 
+  useEffect(() => onCodeSent(step !== 'address'), [step, onCodeSent]);
+
   useEffect(() => {
     if (resendAt <= now) return;
     const t = setTimeout(() => setNow(Date.now()), 500);
@@ -138,8 +158,8 @@ function CodeForm({ channel, busy, setBusy }: { channel: CodeChannel; busy: bool
 
   const send = async () => {
     const to = address.trim();
-    if (channel === 'email' && !EMAIL_RE.test(to)) return setError('Enter your email address, like name@example.com.');
-    if (channel === 'sms' && to.replace(/\D/g, '').length < 10 && to.replace(/[^۰-۹٠-٩]/g, '').length < 10) return setError('Enter your mobile number, like 0912 345 6789.');
+    if (channel === 'email' && !EMAIL_RE.test(to)) return setError(t('Enter your email address, like name@example.com.'));
+    if (channel === 'sms' && to.replace(/\D/g, '').length < 10 && to.replace(/[^۰-۹٠-٩]/g, '').length < 10) return setError(t('Enter your mobile number, like 0912 345 6789.'));
     setBusy(true);
     setError(null);
     try {
@@ -159,14 +179,23 @@ function CodeForm({ channel, busy, setBusy }: { channel: CodeChannel; busy: bool
   };
 
   const verify = async () => {
-    const digits = code.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/\D/g, '');
-    if (digits.length !== 6) return setError('Enter the 6-digit code.');
+    const typed = code
+      .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+      .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/\D/g, '');
+    if (typed.length !== 6) return setError(t('Enter the 6-digit code.'));
     const name = username.trim();
-    if (step === 'username' && !USERNAME_RE.test(name)) return setError('Usernames are 3 to 20 letters, digits or underscores.');
+    if (step === 'username' && !USERNAME_RE.test(name)) return setError(t('Usernames are 3 to 20 English letters, digits or underscores.'));
     setBusy(true);
     setError(null);
     try {
-      await signInWithCode({ channel, to: sentTo, code: digits, challenge, ...(step === 'username' ? { username: name } : {}) });
+      await signInWithCode({
+        channel,
+        to: sentTo,
+        code: typed,
+        challenge,
+        ...(step === 'username' ? { username: name } : {}),
+      });
       sound.play('upgrade');
     } catch (err) {
       if (err instanceof ApiFailure && err.code === 'username_required') {
@@ -192,7 +221,7 @@ function CodeForm({ channel, busy, setBusy }: { channel: CodeChannel; busy: bool
     <form onSubmit={submit} noValidate className="code-form">
       {step === 'address' && (
         <label className="field">
-          <span>{channel === 'email' ? 'Email address' : 'Mobile number'}</span>
+          <span>{channel === 'email' ? t('Email address') : t('Mobile number')}</span>
           <input
             ref={input}
             value={address}
@@ -202,7 +231,7 @@ function CodeForm({ channel, busy, setBusy }: { channel: CodeChannel; busy: bool
             autoComplete={channel === 'email' ? 'email' : 'tel'}
             autoCapitalize="none"
             spellCheck={false}
-            placeholder={channel === 'email' ? 'name@example.com' : '0912 345 6789'}
+            placeholder={channel === 'email' ? 'name@example.com' : digits('0912 345 6789')}
             maxLength={channel === 'email' ? 190 : 24}
             dir="ltr"
             disabled={busy}
@@ -212,13 +241,15 @@ function CodeForm({ channel, busy, setBusy }: { channel: CodeChannel; busy: bool
       {step !== 'address' && (
         <>
           <p className="code-sent">
-            {channel === 'email' ? 'We emailed a code to' : 'We texted a code to'} <strong dir="ltr">{sentTo}</strong>{' '}
+            {tx(channel === 'email' ? 'We emailed a code to {to}' : 'We texted a code to {to}', {
+              to: <strong dir="ltr">{channel === 'sms' ? digits(sentTo) : sentTo}</strong>,
+            })}{' '}
             <button type="button" className="link-btn" disabled={busy} onClick={() => (setStep('address'), setError(null))}>
-              Change
+              {t('Change')}
             </button>
           </p>
           <label className="field">
-            <span>6-digit code</span>
+            <span>{t('6-digit code')}</span>
             <input
               ref={step === 'code' ? input : undefined}
               value={code}
@@ -235,7 +266,7 @@ function CodeForm({ channel, busy, setBusy }: { channel: CodeChannel; busy: bool
       )}
       {step === 'username' && (
         <label className="field">
-          <span>Pick a username for your new account</span>
+          <span>{t('Pick a username for your new account')}</span>
           <input
             ref={input}
             value={username}
@@ -255,21 +286,21 @@ function CodeForm({ channel, busy, setBusy }: { channel: CodeChannel; busy: bool
         </p>
       )}
       <button className="btn btn-primary" type="submit" disabled={busy}>
-        {busy ? 'One moment…' : step === 'address' ? 'Send me a code' : step === 'code' ? 'Sign in' : 'Create account'}
+        {busy ? t('One moment…') : step === 'address' ? t('Send me a code') : step === 'code' ? t('Sign in') : t('Create account')}
       </button>
       {step === 'code' && (
         <button type="button" className="link-btn" disabled={busy || wait > 0} onClick={() => void send()}>
-          {wait > 0 ? `Send a new code in ${wait} s` : 'Send a new code'}
+          {wait > 0 ? t('Send a new code in {s} s', { s: wait }) : t('Send a new code')}
         </button>
       )}
-      {step === 'address' && <p className="hint">New here? The code makes your account. No password to remember.</p>}
+      {step === 'address' && <p className="hint">{t('New here? The code makes your account. No password to remember.')}</p>}
+      {step === 'username' && <p className="hint">{t('Your username is shown on the leaderboards. Only English letters, digits and _ are allowed.')}</p>}
     </form>
   );
 }
 
-/** Signing in or up with a username and password. */
+/** Signing in to an account made with a username and password, before sign-in codes. New accounts use a code. */
 function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) => void }) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -277,19 +308,17 @@ function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) 
 
   useEffect(() => {
     first.current?.focus();
-  }, [mode]);
+  }, []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     const name = username.trim();
-    if (mode === 'register' && !USERNAME_RE.test(name)) return setError('Usernames are 3 to 20 letters, digits or underscores.');
-    if (mode === 'register' && password.length < 6) return setError('Pick a password of at least 6 characters.');
-    if (!name || !password) return setError('Enter your username and password.');
+    if (!name || !password) return setError(t('Enter your username and password.'));
     setBusy(true);
     setError(null);
     try {
-      await signIn(mode, name, password);
+      await signIn('login', name, password);
       sound.play('upgrade');
       setPassword('');
     } catch (err) {
@@ -303,7 +332,7 @@ function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="code-form">
       <label className="field">
-        <span>Username</span>
+        <span>{t('Username')}</span>
         <input
           ref={first}
           value={username}
@@ -312,19 +341,13 @@ function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) 
           autoCapitalize="none"
           spellCheck={false}
           maxLength={20}
+          dir="ltr"
           disabled={busy}
         />
       </label>
       <label className="field">
-        <span>Password</span>
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-          maxLength={200}
-          disabled={busy}
-        />
+        <span>{t('Password')}</span>
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" maxLength={200} dir="ltr" disabled={busy} />
       </label>
       {error && (
         <p className="form-error" role="alert">
@@ -332,10 +355,7 @@ function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) 
         </p>
       )}
       <button className="btn btn-primary" type="submit" disabled={busy}>
-        {busy ? 'One moment…' : mode === 'register' ? 'Create account' : 'Sign in'}
-      </button>
-      <button type="button" className="link-btn" disabled={busy} onClick={() => (setMode(mode === 'login' ? 'register' : 'login'), setError(null))}>
-        {mode === 'login' ? 'New here? Make an account with a password' : 'I have an account: sign in'}
+        {busy ? t('One moment…') : t('Sign in')}
       </button>
     </form>
   );

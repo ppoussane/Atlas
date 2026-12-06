@@ -94,9 +94,10 @@ export function SoundIcon({ muted, size = 22 }: P & { muted: boolean }) {
   );
 }
 
+/** Points back (left) or on (right); in Persian, which reads right to left, it turns around. */
 export function ChevronIcon({ dir, size = 22 }: P & { dir: 'left' | 'right' }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="chev" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       <path
         d={dir === 'left' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}
         fill="none"

@@ -4,6 +4,7 @@
 // player's saved progress, and the app then consumes the purchase so the pack can be bought again. The web game
 // has no store: it shows the packs, and in development it can use the server's test store.
 
+import { t } from '../i18n';
 import { purchasePayload, type CoinPack, type CoinStore } from './store';
 import { api, ApiFailure } from './api';
 import { currentAccount } from './session';
@@ -70,7 +71,7 @@ async function claim(store: CoinStore, p: NativePurchase): Promise<RacePurchaseR
  */
 export async function buyPack(pack: CoinPack, mode: BuyMode): Promise<RacePurchaseResult> {
   const account = currentAccount();
-  if (!account) throw new Error('Sign in first: coins you buy are kept in your account.');
+  if (!account) throw new Error(t('Sign in first: coins you buy are kept in your account.'));
   if (mode.kind === 'test') {
     const token = `test-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
     const res = await api.purchase({ store: 'test', productId: pack.id, purchaseToken: token });
@@ -78,14 +79,14 @@ export async function buyPack(pack: CoinPack, mode: BuyMode): Promise<RacePurcha
     return res;
   }
   const native = billing();
-  if (mode.kind !== 'store' || !native) throw new Error('Coins are sold in the Android app, from Cafe Bazaar or Myket.');
+  if (mode.kind !== 'store' || !native) throw new Error(t('Coins are sold in the Android app, from Cafe Bazaar or Myket.'));
   let bought: NativePurchase;
   try {
     bought = await native.buy({ productId: pack.id, payload: purchasePayload(account.user.id) });
   } catch (e) {
     const code = (e as { code?: string }).code;
     if (code === 'cancelled') throw new PurchaseCancelled();
-    throw new Error((e as Error).message || "The store couldn't finish the purchase.");
+    throw new Error((e as Error).message || t("The store couldn't finish the purchase."));
   }
   return claim(mode.store, bought);
 }

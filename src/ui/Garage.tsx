@@ -3,6 +3,8 @@ import { sound, type Sfx } from '../game/audio/sound';
 import { BRANDS, CARS, getBrand, getCar, type Brand, type CarModel } from '../game/car/carData';
 import { COLORS, FACTORY_PAINT, FINISHES, getColor, getFinish, paintedBody, paintShades, type FinishId, type PaintChoice } from '../game/car/paints';
 import { MAX_LEVEL, STATS, UPGRADES, applyUpgrades, statBars, upgradeCost, type UpgradeId } from '../game/car/upgrades';
+import { num, t } from '../i18n';
+import { tx } from '../i18n/react';
 import { buyCar, buyFinish, buyUpgrade, finishesFor, selectCar, setPaint } from '../progress';
 import { levelsFor, loadSave, type SaveData } from '../storage';
 import { CarPreview, CarThumb } from './CarPreview';
@@ -37,11 +39,14 @@ type Filter = 'all' | 'car' | 'bike' | 'mine';
 type Tab = 'upgrades' | 'paint';
 
 const FILTERS: [Filter, string][] = [
-  ['all', 'All'],
-  ['car', 'Cars'],
-  ['bike', 'Bikes'],
-  ['mine', 'Mine'],
+  ['all', t('All')],
+  ['car', t('Cars')],
+  ['bike', t('Bikes')],
+  ['mine', t('Mine')],
 ];
+
+/** Between the details on a line (a middle dot; Persian has its comma). */
+const SEP = t(' · ');
 
 const pct = (v: number) => `${Math.round(Math.min(1, Math.max(0, v)) * 100)}%`;
 const samePaint = (a: PaintChoice, b: PaintChoice) => a.color === b.color && a.finish === b.finish;
@@ -50,16 +55,23 @@ const brandSize = (b: Brand) => CARS.filter((c) => c.brand === b.id).length;
 /** The model last looked at, so coming back to the garage (from the coin store, say) opens it again. */
 let lastViewed: string | null = null;
 
-/** Lower case without accents, for searching ("Citroën" matches "citroen"). */
+/**
+ * Lower case without accents, for searching ("Citroën" matches "citroen"). Persian matches however it was typed:
+ * with the Arabic ي and ك of some keyboards, and with or without the half-space.
+ */
 const fold = (s: string) =>
   s
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
+    .replace(/[\u0300-\u036f\u200c]/g, '')
+    .replace(/\u064a/g, '\u06cc')
+    .replace(/\u0643/g, '\u06a9');
 
+/** What a model can be found by, in English and in the player's language. */
 const searchText = (m: CarModel) => {
   const b = getBrand(m.brand);
-  return fold(`${b.name} ${m.body.name} ${m.segment} ${b.country} ${m.body.kind === 'bike' ? 'bike motorcycle' : 'car'}`);
+  const kind = m.body.kind === 'bike' ? `bike motorcycle ${t('Bikes')}` : `car ${t('Cars')}`;
+  return fold(`${b.name} ${t(b.name)} ${m.body.name} ${t(m.body.name)} ${m.segment} ${t(m.segment)} ${b.country} ${t(b.country)} ${kind}`);
 };
 
 /** A swatch's background: the colour in the finish, shaded like the bodywork. */
@@ -198,25 +210,25 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
     <div className="overlay overlay-garage">
       <div className="garage garage-catalog">
         <header className="garage-head">
-          <button className="btn btn-ghost btn-back" onClick={onBack} aria-label="Back">
-            <ChevronIcon dir="left" /> <span className="back-label">Back</span>
+          <button className="btn btn-ghost btn-back" onClick={onBack} aria-label={t('Back')}>
+            <ChevronIcon dir="left" /> <span className="back-label">{t('Back')}</span>
           </button>
           <h2>
-            <GarageIcon /> Garage
+            <GarageIcon /> {t('Garage')}
           </h2>
           {onCoins ? (
-            <button key={walletKey} className="wallet wallet-btn" onClick={onCoins} aria-label="Coins: get more">
-              <CoinIcon /> {save.bank.toLocaleString()} <span className="wallet-plus">+</span>
+            <button key={walletKey} className="wallet wallet-btn" onClick={onCoins} aria-label={t('Coins: get more')}>
+              <CoinIcon /> {num(save.bank)} <span className="wallet-plus">+</span>
             </button>
           ) : (
             <div key={walletKey} className="wallet">
-              <CoinIcon /> {save.bank.toLocaleString()}
+              <CoinIcon /> {num(save.bank)}
             </div>
           )}
         </header>
 
         <div className="catalog-body">
-          <section className="catalog" aria-label="Vehicles">
+          <section className="catalog" aria-label={t('Vehicles')}>
             <label className="catalog-search">
               <SearchIcon />
               <input
@@ -224,14 +236,14 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search brands and models"
-                aria-label="Search brands and models"
+                placeholder={t('Search brands and models')}
+                aria-label={t('Search brands and models')}
                 autoComplete="off"
                 spellCheck={false}
                 enterKeyHint="search"
               />
             </label>
-            <div className="chip-row catalog-filters" role="radiogroup" aria-label="Show">
+            <div className="chip-row catalog-filters" role="radiogroup" aria-label={t('Show')}>
               {FILTERS.map(([f, label]) => (
                 <button key={f} type="button" role="radio" aria-checked={filter === f} className={`chip${filter === f ? ' on' : ''}`} onClick={() => setFilter(f)}>
                   {f === 'car' && <CarIcon size={15} />}
@@ -244,10 +256,10 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
             <div className="catalog-list" ref={list}>
               {groups.length === 0 && (
                 <div className="list-state muted">
-                  <p>{filter === 'mine' && !query ? 'Nothing here yet: buy a car or a bike first.' : 'No vehicles match.'}</p>
+                  <p>{filter === 'mine' && !query ? t('Nothing here yet: buy a car or a bike first.') : t('No vehicles match.')}</p>
                   {(query || filter !== 'all') && (
                     <button className="btn btn-small" onClick={() => (setQuery(''), setFilter('all'))}>
-                      Show everything
+                      {t('Show everything')}
                     </button>
                   )}
                 </div>
@@ -258,9 +270,11 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
                 return (
                   <Fragment key={b.id}>
                     <div className="catalog-brand" style={{ '--brand': b.color } as CSSProperties}>
-                      <span className="catalog-brand-name">{b.name}</span>
+                      <span className="catalog-brand-name">{t(b.name)}</span>
                       <span className="catalog-brand-info">
-                        {b.country} · {mineHere > 0 ? `${mineHere} of ${size} yours` : `${size} ${size === 1 ? 'model' : 'models'}`}
+                        {t(b.country)}
+                        {SEP}
+                        {mineHere > 0 ? t('{n} of {total} yours', { n: mineHere, total: size }) : t(size === 1 ? '{n} model' : '{n} models', { n: size })}
                       </span>
                     </div>
                     {models.map((m) => {
@@ -276,20 +290,20 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
                         >
                           <CarThumb body={mine ? paintedBody(m.body, save.paints[m.cls.id]) : m.body} locked={!mine} />
                           <span className="catalog-row-text">
-                            <span className="catalog-row-name">{m.body.name}</span>
-                            <span className="catalog-row-segment">{m.segment}</span>
+                            <span className="catalog-row-name">{t(m.body.name)}</span>
+                            <span className="catalog-row-segment">{t(m.segment)}</span>
                           </span>
                           {inUse ? (
-                            <span className="model-tag tag-use" title="Your ride">
+                            <span className="model-tag tag-use" title={t('Your ride')}>
                               <CheckIcon size={14} />
                             </span>
                           ) : mine ? (
-                            <span className="model-tag tag-owned">Yours</span>
+                            <span className="model-tag tag-owned">{t('Yours')}</span>
                           ) : m.cls.price === 0 ? (
-                            <span className="model-tag">Free</span>
+                            <span className="model-tag">{t('Free')}</span>
                           ) : (
                             <span className={`model-tag${save.bank < m.cls.price ? ' tag-short' : ''}`}>
-                              <CoinIcon size={13} /> {m.cls.price.toLocaleString()}
+                              <CoinIcon size={13} /> {num(m.cls.price)}
                             </span>
                           )}
                         </button>
@@ -301,23 +315,23 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
             </div>
           </section>
 
-          <section className="detail" aria-label={`${brand.name} ${body.name}`}>
+          <section className="detail" aria-label={`${t(brand.name)} ${t(body.name)}`}>
             <div className="stage">
               <CarPreview key={body.id} body={shown} locked={!owned && tab !== 'paint'} />
-              <button className="stage-nav prev" onClick={() => go(-1)} aria-label="Previous model">
+              <button className="stage-nav prev" onClick={() => go(-1)} aria-label={t('Previous model')}>
                 <ChevronIcon dir="left" />
               </button>
-              <button className="stage-nav next" onClick={() => go(1)} aria-label="Next model">
+              <button className="stage-nav next" onClick={() => go(1)} aria-label={t('Next model')}>
                 <ChevronIcon dir="right" />
               </button>
               {!owned && (
                 <div className="stage-tag tag-locked">
-                  <LockIcon /> Locked
+                  <LockIcon /> {t('Locked')}
                 </div>
               )}
               {isSelected && (
                 <div className="stage-tag tag-mine">
-                  <CheckIcon /> Your ride
+                  <CheckIcon /> {t('Your ride')}
                 </div>
               )}
             </div>
@@ -325,11 +339,11 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
             <div className="car-title">
               <span className="car-name">
                 <span className="car-brand" style={{ color: brand.color }}>
-                  {brand.name}
+                  {t(brand.name)}
                 </span>{' '}
-                {body.name}
+                {t(body.name)}
               </span>
-              <span className="car-class">{car.segment}</span>
+              <span className="car-class">{t(car.segment)}</span>
             </div>
 
             <div className="showroom-action">
@@ -337,45 +351,45 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
                 <>
                   {!isSelected && (
                     <button className="btn btn-small" onClick={onSelect}>
-                      <CheckIcon /> Use
+                      <CheckIcon /> {t('Use')}
                     </button>
                   )}
                   <button className="btn btn-primary btn-drive" onClick={onDriveThis}>
-                    <PlayIcon /> Drive
+                    <PlayIcon /> {t('Drive')}
                   </button>
                 </>
               ) : (
                 <>
                   <button className="btn btn-buy" onClick={onBuy} disabled={save.bank < cls.price}>
-                    Buy <CoinIcon size={18} /> {cls.price.toLocaleString()}
+                    {t('Buy')} <CoinIcon size={18} /> {num(cls.price)}
                   </button>
-                  <button className="btn btn-ghost btn-small btn-drive-other" onClick={onDrive} title={`Drive the ${driving.body.name}`}>
-                    <PlayIcon size={18} /> {driving.body.name}
+                  <button className="btn btn-ghost btn-small btn-drive-other" onClick={onDrive} title={t('Drive the {car}', { car: t(driving.body.name) })}>
+                    <PlayIcon size={18} /> {t(driving.body.name)}
                   </button>
                 </>
               )}
             </div>
             {!owned && save.bank < cls.price && (
               <span className="need">
-                Collect {(cls.price - save.bank).toLocaleString()} more coins to buy it
-                {onCoins && (
-                  <>
-                    {' '}
-                    or{' '}
-                    <button className="link-btn" onClick={onCoins}>
-                      get coins
-                    </button>
-                  </>
-                )}
+                {onCoins
+                  ? tx('Collect {n} more coins to buy it or {getCoins}', {
+                      n: cls.price - save.bank,
+                      getCoins: (
+                        <button className="link-btn" onClick={onCoins}>
+                          {t('get coins')}
+                        </button>
+                      ),
+                    })
+                  : t('Collect {n} more coins to buy it', { n: cls.price - save.bank })}
               </span>
             )}
 
             <div className="segmented detail-tabs" role="tablist">
               <button type="button" role="tab" aria-selected={tab === 'upgrades'} className={tab === 'upgrades' ? 'on' : ''} onClick={() => setTab('upgrades')}>
-                <WrenchIcon size={16} /> Upgrades
+                <WrenchIcon size={16} /> {t('Upgrades')}
               </button>
               <button type="button" role="tab" aria-selected={tab === 'paint'} className={tab === 'paint' ? 'on' : ''} onClick={() => setTab('paint')}>
-                <PaintIcon size={16} /> Paint
+                <PaintIcon size={16} /> {t('Paint')}
               </button>
             </div>
 
@@ -384,7 +398,7 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
                 <div className="stats">
                   {STATS.map((s) => (
                     <Fragment key={s.id}>
-                      <span className="stat-name">{s.name}</span>
+                      <span className="stat-name">{t(s.name)}</span>
                       <div className="stat-bar">
                         <div className="stat-boost" style={{ width: pct(now[s.id]) }} />
                         <div className="stat-base" style={{ width: pct(base[s.id]) }} />
@@ -401,8 +415,8 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
                     <div key={u.id} className={`upgrade ${flash === u.id ? 'flash' : ''} ${owned ? '' : 'disabled'}`}>
                       <span className={`upgrade-icon icon-${u.id}`}>{UPGRADE_ICONS[u.id]}</span>
                       <div className="upgrade-info">
-                        <div className="upgrade-name">{u.name}</div>
-                        <div className="upgrade-desc">{u.desc}</div>
+                        <div className="upgrade-name">{t(u.name)}</div>
+                        <div className="upgrade-desc">{t(u.desc)}</div>
                         <div className="pips">
                           {Array.from({ length: MAX_LEVEL }, (_, i) => (
                             <span key={i} className={i < level ? 'pip on' : 'pip'} />
@@ -413,13 +427,13 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
                         className={`btn btn-upgrade ${maxed ? 'maxed' : ''} ${short && !maxed ? 'short' : ''}`}
                         disabled={!owned || maxed || short}
                         onClick={() => onUpgrade(u.id)}
-                        aria-label={maxed ? `${u.name} fully upgraded` : `Upgrade ${u.name} for ${cost} coins`}
+                        aria-label={maxed ? t('{name} fully upgraded', { name: t(u.name) }) : t('Upgrade {name} for {n} coins', { name: t(u.name), n: cost })}
                       >
                         {maxed ? (
-                          'MAX'
+                          t('MAX')
                         ) : (
                           <>
-                            <CoinIcon size={16} /> {cost.toLocaleString()}
+                            <CoinIcon size={16} /> {num(cost)}
                           </>
                         )}
                       </button>
@@ -428,13 +442,13 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
                 })}
                 {!owned && (
                   <p className="locked-note">
-                    <LockIcon /> Buy the {body.name} to upgrade it.
+                    <LockIcon /> {t('Buy the {car} to upgrade it.', { car: t(body.name) })}
                   </p>
                 )}
               </div>
             ) : (
               <div className="detail-pane paint-shop" role="tabpanel">
-                <span className="editor-label">Finish</span>
+                <span className="editor-label">{t('Finish')}</span>
                 <div className="finish-list">
                   {FINISHES.map((f) => {
                     const has = owned && finishes.includes(f.id);
@@ -445,20 +459,20 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
                         className={`finish${trial.finish === f.id ? ' on' : ''}`}
                         onClick={() => setTrial((t) => ({ ...t, finish: f.id }))}
                         aria-pressed={trial.finish === f.id}
-                        title={f.desc}
+                        title={t(f.desc)}
                       >
                         <span className={`finish-sample finish-${f.id}`} style={{ background: swatchPaint(trial.color, f.id, body.paint.base) }} />
-                        <span className="finish-name">{f.name}</span>
+                        <span className="finish-name">{t(f.name)}</span>
                         <span className="finish-price">
                           {f.price === 0 ? (
-                            'Free'
+                            t('Free')
                           ) : has ? (
                             <>
-                              <CheckIcon size={12} /> Yours
+                              <CheckIcon size={12} /> {t('Yours')}
                             </>
                           ) : (
                             <>
-                              <CoinIcon size={12} /> {f.price.toLocaleString()}
+                              <CoinIcon size={12} /> {num(f.price)}
                             </>
                           )}
                         </span>
@@ -468,17 +482,17 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
                 </div>
 
                 <span className="editor-label">
-                  Colour <b>{trial.color === 'factory' ? 'Factory' : getColor(trial.color).name}</b>
+                  {t('Colour')} <b>{t(getColor(trial.color).name)}</b>
                 </span>
-                <div className="swatches" role="radiogroup" aria-label="Colour">
+                <div className="swatches" role="radiogroup" aria-label={t('Colour')}>
                   {COLORS.map((c) => (
                     <button
                       key={c.id}
                       type="button"
                       role="radio"
                       aria-checked={trial.color === c.id}
-                      aria-label={c.id === 'factory' ? 'Factory colour' : c.name}
-                      title={c.id === 'factory' ? 'Factory colour' : c.name}
+                      aria-label={c.id === 'factory' ? t('Factory colour') : t(c.name)}
+                      title={c.id === 'factory' ? t('Factory colour') : t(c.name)}
                       className={`swatch${trial.color === c.id ? ' on' : ''}${c.id === 'factory' ? ' swatch-factory' : ''}`}
                       style={{ background: swatchPaint(c.id, trial.finish, body.paint.base) }}
                       onClick={() => setTrial((t) => ({ ...t, color: c.id }))}
@@ -489,30 +503,32 @@ export function Garage({ onBack, onDrive, onCoins }: { onBack: () => void; onDri
                 <div className="paint-action">
                   {!owned ? (
                     <p className="locked-note">
-                      <LockIcon /> Try any paint here. Buy the {body.name} to paint it.
+                      <LockIcon /> {t('Try any paint here. Buy the {car} to paint it.', { car: t(body.name) })}
                     </p>
                   ) : samePaint(trial, savedPaint) ? (
                     <span className="paint-current">
-                      <CheckIcon /> Your {vehicle} is painted like this
+                      <CheckIcon /> {vehicle === 'bike' ? t('Your bike is painted like this') : t('Your car is painted like this')}
                     </span>
                   ) : finishOwned ? (
                     <>
                       <button className="btn btn-primary" onClick={onPaint}>
-                        <PaintIcon /> Paint it
+                        <PaintIcon /> {t('Paint it')}
                       </button>
                       <button className="link-btn" onClick={() => setTrial(savedPaint)}>
-                        Undo
+                        {t('Undo')}
                       </button>
                     </>
                   ) : (
                     <>
                       <button className="btn btn-buy" onClick={onPaint} disabled={save.bank < trialFinish.price}>
-                        {trialFinish.name} paint <CoinIcon size={18} /> {trialFinish.price.toLocaleString()}
+                        {t('{finish} paint', { finish: t(trialFinish.name) })} <CoinIcon size={18} /> {num(trialFinish.price)}
                       </button>
                       <span className="need">
                         {save.bank < trialFinish.price
-                          ? `Collect ${(trialFinish.price - save.bank).toLocaleString()} more coins for it`
-                          : `Then every colour in ${trialFinish.name.toLowerCase()} is free for this ${vehicle}`}
+                          ? t('Collect {n} more coins for it', { n: trialFinish.price - save.bank })
+                          : t(vehicle === 'bike' ? 'Then every colour in {finish} is free for this bike' : 'Then every colour in {finish} is free for this car', {
+                              finish: t(trialFinish.name).toLowerCase(),
+                            })}
                       </span>
                     </>
                   )}

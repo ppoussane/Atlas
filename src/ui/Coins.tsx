@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { sound } from '../game/audio/sound';
+import { num, t } from '../i18n';
 import { ApiFailure, api } from '../net/api';
 import { billing, buyMode, buyPack, PurchaseCancelled, recoverPurchases, type BuyMode } from '../net/coins';
 import { COIN_PACKS, STORE_NAMES, type CoinPack } from '../net/store';
@@ -44,7 +45,7 @@ export function CoinStore({ onBack, onAccount }: { onBack: () => void; onAccount
     void recoverPurchases().then((added) => {
       if (added > 0) {
         setBank(loadSave().bank);
-        setMessage({ text: `${added.toLocaleString()} coins from an earlier purchase were added.`, good: true });
+        setMessage({ text: t('{n} coins from an earlier purchase were added.', { n: added }), good: true });
       }
     });
   }, [account]);
@@ -67,11 +68,11 @@ export function CoinStore({ onBack, onAccount }: { onBack: () => void; onAccount
       setBank(loadSave().bank);
       setPopKey((k) => k + 1);
       sound.play('buy');
-      setMessage({ text: res.already ? 'That purchase was already added to your account.' : `${res.coins.toLocaleString()} coins added. Have fun!`, good: true });
+      setMessage({ text: res.already ? t('That purchase was already added to your account.') : t('{n} coins added. Have fun!', { n: res.coins }), good: true });
     } catch (e) {
       if (e instanceof PurchaseCancelled) return;
       sound.play('denied');
-      setMessage({ text: e instanceof ApiFailure || e instanceof Error ? e.message : 'The purchase didn’t go through.' });
+      setMessage({ text: e instanceof ApiFailure || e instanceof Error ? e.message : t('The purchase didn’t go through.') });
     } finally {
       setBusy(null);
     }
@@ -83,28 +84,29 @@ export function CoinStore({ onBack, onAccount }: { onBack: () => void; onAccount
       <div className="card card-coins">
         <div className="card-head">
           <button className="btn btn-ghost btn-back" onClick={onBack} disabled={busy !== null}>
-            <ChevronIcon dir="left" /> Back
+            <ChevronIcon dir="left" /> {t('Back')}
           </button>
           <div key={popKey} className={`wallet${popKey ? ' wallet-pop' : ''}`}>
-            <CoinIcon /> {bank.toLocaleString()}
+            <CoinIcon /> {num(bank)}
           </div>
         </div>
-        <h2>Get coins</h2>
-        <p className="sub">Coins buy cars, upgrades, paint and levels, including the ones other players make.</p>
+        <h2>{t('Get coins')}</h2>
+        <p className="sub">{t('Coins buy cars, upgrades, paint and levels, including the ones other players make.')}</p>
 
         <div className="coin-packs">
           {packs.map((p) => (
             <div key={p.id} className={`coin-pack${p.tag ? ` coin-pack-${p.tag}` : ''}`}>
-              {p.tag && <span className="coin-tag">{p.tag === 'popular' ? 'Popular' : 'Best value'}</span>}
+              {p.tag && <span className="coin-tag">{p.tag === 'popular' ? t('Popular') : t('Best value')}</span>}
               <div className="coin-art" aria-hidden>
                 {Array.from({ length: Math.min(5, 1 + COIN_PACKS.findIndex((x) => x.id === p.id)) }, (_, i) => (
                   <CoinIcon key={i} size={26} />
                 ))}
               </div>
-              <div className="coin-amount">{p.coins.toLocaleString()}</div>
-              {p.bonus > 0 ? <div className="coin-bonus">+{p.bonus}% more</div> : <div className="coin-bonus coin-bonus-none">&nbsp;</div>}
+              <div className="coin-amount">{num(p.coins)}</div>
+              {p.bonus > 0 ? <div className="coin-bonus">{t('+{pct} more', { pct: num(p.bonus / 100, { style: 'percent' }) })}</div> : <div className="coin-bonus coin-bonus-none">&nbsp;</div>}
               <button className="btn btn-primary btn-small coin-buy" disabled={busy !== null || (!!account && !canBuy)} onClick={() => void buy(p)}>
-                {busy === p.id ? 'One moment…' : (prices[p.id] ?? `${p.priceToman.toLocaleString('en')} Toman`)}
+                {/* The store writes its own prices, in its own language. */}
+                {busy === p.id ? t('One moment…') : (prices[p.id] ?? t('{n} Toman', { n: p.priceToman }))}
               </button>
             </div>
           ))}
@@ -117,19 +119,19 @@ export function CoinStore({ onBack, onAccount }: { onBack: () => void; onAccount
         )}
         {!account ? (
           <div className="coin-note">
-            <span>Sign in first: the coins you buy are kept in your account, on every device.</span>
+            <span>{t('Sign in first: the coins you buy are kept in your account, on every device.')}</span>
             <button className="btn btn-small btn-primary" onClick={onAccount}>
-              <UserIcon /> Sign in
+              <UserIcon /> {t('Sign in')}
             </button>
           </div>
         ) : mode?.kind === 'test' ? (
-          <p className="coin-note">Test store: this server takes made-up purchases, so these packs are free. Real ones are bought in the Android app.</p>
+          <p className="coin-note">{t('Test store: this server takes made-up purchases, so these packs are free. Real ones are bought in the Android app.')}</p>
         ) : mode?.kind === 'store' && !mode.ready ? (
-          <p className="coin-note">Install {STORE_NAMES[mode.store]} and sign in to it to buy coins.</p>
+          <p className="coin-note">{t('Install {store} and sign in to it to buy coins.', { store: t(STORE_NAMES[mode.store]) })}</p>
         ) : mode?.kind === 'store' ? (
-          <p className="coin-note">Paid through {STORE_NAMES[mode.store]}. Prices include tax.</p>
+          <p className="coin-note">{t('Paid through {store}. Prices include tax.', { store: t(STORE_NAMES[mode.store]) })}</p>
         ) : mode ? (
-          <p className="coin-note">Coins are sold in the Road Atlas app for Android, from Cafe Bazaar and Myket.</p>
+          <p className="coin-note">{t('Coins are sold in the Road Atlas app for Android, from Cafe Bazaar and Myket.')}</p>
         ) : null}
       </div>
     </div>

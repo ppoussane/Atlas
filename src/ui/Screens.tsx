@@ -4,11 +4,14 @@ import { GAME_TITLE } from '../config';
 import { getCar } from '../game/car/carData';
 import { getLevel } from '../game/levels';
 import { isUserLevelId } from '../game/userLevels';
+import { isFa, num, setLang, t } from '../i18n';
+import { tx } from '../i18n/react';
 import { api, ApiFailure } from '../net/api';
 import { myLevels, rememberLevel } from '../net/levels';
 import { lastRunRank } from '../net/runs';
 import type { SaveData } from '../storage';
 import { SYNC_TEXT, useAccount } from './Account';
+import { levelName } from './Levels';
 import {
   BikeIcon,
   CarIcon,
@@ -27,13 +30,16 @@ import {
   WrenchIcon,
 } from './icons';
 
+/** Between the details on a line (a middle dot; Persian has its comma). */
+const SEP = t(' · ');
+
 /** Top-left on the title screen: who is signed in (and whether their progress is saved), or a way to sign in. */
 function AccountButton({ onClick }: { onClick: () => void }) {
   const { account, sync } = useAccount();
   return (
     <button className={`pill-btn account-pill ${account ? `sync-${sync}` : ''}`} onClick={onClick} title={SYNC_TEXT[sync]}>
       <UserIcon size={18} />
-      <span>{account ? account.user.username : 'Sign in'}</span>
+      <span>{account ? account.user.username : t('Sign in')}</span>
       {account && <i className="sync-dot" aria-label={SYNC_TEXT[sync]} />}
     </button>
   );
@@ -72,63 +78,75 @@ export function TitleScreen({
           {rest.length > 0 && <span className="logo-b">{rest.join(' ')}</span>}
         </div>
         <p className="tagline">
-          {level.name} · {level.place}
+          {levelName(level)}
+          {SEP}
+          {t(level.place)}
         </p>
 
         <div className="stat-row">
           <div className="stat">
             <span className="stat-label">
-              <FlagIcon /> Best here
+              <FlagIcon /> {t('Best here')}
             </span>
-            <span className="stat-value">{best.toLocaleString()} m</span>
+            <span className="stat-value">{t('{n} m', { n: best })}</span>
           </div>
-          <button className="stat stat-btn" onClick={onCoins} aria-label="Coins: get more">
+          <button className="stat stat-btn" onClick={onCoins} aria-label={t('Coins: get more')}>
             <span className="stat-label">
-              <CoinIcon size={16} /> Coins
+              <CoinIcon size={16} /> {t('Coins')}
             </span>
             <span className="stat-value">
-              {save.bank.toLocaleString()} <span className="stat-plus">+</span>
+              {num(save.bank)} <span className="stat-plus">+</span>
             </span>
           </button>
         </div>
 
         <div className="chip-row">
           <span className="car-chip">
-            <MapIcon size={16} /> {level.name}
+            <MapIcon size={16} /> {levelName(level)}
           </span>
           <span className="car-chip">
-            {car.body.kind === 'bike' ? <BikeIcon /> : <CarIcon />} {car.body.name}
+            {car.body.kind === 'bike' ? <BikeIcon /> : <CarIcon />} {t(car.body.name)}
           </span>
         </div>
 
         <button className="btn btn-primary btn-big" onClick={onStart} autoFocus>
-          <PlayIcon /> Start driving
+          <PlayIcon /> {t('Start driving')}
         </button>
         <div className="btn-row btn-row-even">
           <button className="btn" onClick={onGarage}>
-            <GarageIcon /> Garage
+            <GarageIcon /> {t('Garage')}
           </button>
           <button className="btn" onClick={onLevels}>
-            <MapIcon /> Levels
+            <MapIcon /> {t('Levels')}
           </button>
         </div>
         <p className="hint hint-desktop">
-          <kbd>→</kbd> gas · <kbd>←</kbd> rear · keys also tilt the car in the air
+          {tx('{right} gas · {left} rear · keys also tilt the car in the air', { right: <kbd>→</kbd>, left: <kbd>←</kbd> })}
         </p>
-        <p className="hint hint-touch">Right pedal: gas · Left pedal: rear</p>
+        <p className="hint hint-touch">{t('Right pedal: gas · Left pedal: rear')}</p>
       </div>
       {/* Top left, clear of the title card: account, leaderboard, sound. */}
       <div className="title-corner">
         <AccountButton onClick={onAccount} />
-        <button className="pill-btn" onClick={onLeaderboard} aria-label="Leaderboard">
+        <button className="pill-btn" onClick={onLeaderboard} aria-label={t('Leaderboard')}>
           <TrophyIcon size={20} />
-          <span className="pill-label">Leaderboard</span>
+          <span className="pill-label">{t('Leaderboard')}</span>
         </button>
-        <button className="icon-btn" onClick={onMute} aria-label={muted ? 'Unmute' : 'Mute'}>
+        <button className="icon-btn" onClick={onMute} aria-label={muted ? t('Unmute') : t('Mute')}>
           <SoundIcon muted={muted} />
         </button>
+        <LanguageButton />
       </div>
     </div>
+  );
+}
+
+/** Switches between English and Persian: each language is named in itself. */
+function LanguageButton() {
+  return (
+    <button className="pill-btn lang-pill" onClick={() => setLang(isFa ? 'en' : 'fa')} aria-label={t('Language')}>
+      <span lang={isFa ? 'en' : 'fa'}>{isFa ? 'English' : 'فارسی'}</span>
+    </button>
   );
 }
 
@@ -158,18 +176,18 @@ export function PauseMenu({
   return (
     <div className="overlay overlay-dim">
       <div className="card">
-        <h2>Paused</h2>
+        <h2>{t('Paused')}</h2>
         <button className="btn btn-primary" onClick={onResume} autoFocus>
-          <PlayIcon /> Resume
+          <PlayIcon /> {t('Resume')}
         </button>
         <button className="btn" onClick={onRestart}>
-          <RestartIcon /> Restart
+          <RestartIcon /> {t('Restart')}
         </button>
         <button className="btn" onClick={onMute}>
-          <SoundIcon muted={muted} /> Sound {muted ? 'off' : 'on'}
+          <SoundIcon muted={muted} /> {muted ? t('Sound off') : t('Sound on')}
         </button>
         <button className="btn btn-ghost" onClick={onTitle}>
-          <HomeIcon /> Main menu
+          <HomeIcon /> {t('Main menu')}
         </button>
       </div>
     </div>
@@ -177,9 +195,9 @@ export function PauseMenu({
 }
 
 const REASONS: Record<RunResult['reason'], { title: string; icon: ReactNode }> = {
-  fuel: { title: 'Out of fuel', icon: <FuelIcon size={30} /> },
-  wreck: { title: 'Wrecked!', icon: <WrenchIcon size={30} /> },
-  flip: { title: 'Flipped over', icon: <RestartIcon size={30} /> },
+  fuel: { title: t('Out of fuel'), icon: <FuelIcon size={30} /> },
+  wreck: { title: t('Wrecked!'), icon: <WrenchIcon size={30} /> },
+  flip: { title: t('Flipped over'), icon: <RestartIcon size={30} /> },
 };
 
 /** Stars for a player's level, after a run on it (the server takes them once it has counted a finished run). */
@@ -207,16 +225,16 @@ function RateLevel({ levelId }: { levelId: string }) {
       setState('done');
     } catch (e) {
       setState('error');
-      setMessage(e instanceof ApiFailure ? e.message : "Couldn't send your stars. Try again.");
+      setMessage(e instanceof ApiFailure ? e.message : t("Couldn't send your stars. Try again."));
     }
   };
 
   return (
     <div className="rate-level">
-      <span>{state === 'done' ? 'Thanks for rating!' : `Rate “${known.name}”`}</span>
-      <span className="rate-stars" role="radiogroup" aria-label="Your stars">
+      <span>{state === 'done' ? t('Thanks for rating!') : t('Rate “{name}”', { name: known.name })}</span>
+      <span className="rate-stars" role="radiogroup" aria-label={t('Your stars')}>
         {[1, 2, 3, 4, 5].map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} disabled={state === 'busy'} onClick={() => void rate(n)}>
+          <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={t(n === 1 ? '{n} star' : '{n} stars', { n })} disabled={state === 'busy'} onClick={() => void rate(n)}>
             <StarIcon size={24} filled={stars !== null && n <= stars} />
           </button>
         ))}
@@ -243,9 +261,10 @@ export function GameOver({
   onEditor: () => void;
 }) {
   const reason =
-    result.bike && result.reason === 'flip' ? { title: 'Rider down!', icon: REASONS.flip.icon } : REASONS[result.reason];
+    result.bike && result.reason === 'flip' ? { title: t('Rider down!'), icon: REASONS.flip.icon } : REASONS[result.reason];
   const { account } = useAccount();
   const ranked = useRunRank(result.levelId);
+  const level = levelName({ id: result.levelId, name: result.level });
   if (result.test) {
     return (
       <div className="overlay overlay-dim">
@@ -253,37 +272,38 @@ export function GameOver({
           <div className="result-main">
             <div className={`reason reason-${result.reason}`}>
               {reason.icon}
-              <span>Test drive: {reason.title.toLowerCase()}</span>
+              <span>{t('Test drive: {reason}', { reason: reason.title.toLowerCase() })}</span>
             </div>
             <div className="result-distance">
-              {result.distance.toLocaleString()}
-              <span className="unit">m</span>
+              {num(result.distance)}
+              <span className="unit">{t('m')}</span>
             </div>
-            <div className="result-stars" title="The star goals of your level">
+            <div className="result-stars" title={t('The star goals of your level')}>
               {result.goals.map((g, i) => (
                 <span key={g} className="result-star">
                   <StarIcon size={30} filled={i < result.stars} />
-                  <small>{g.toLocaleString()} m</small>
+                  <small>{t('{n} m', { n: g })}</small>
                 </span>
               ))}
             </div>
-            <div className="sub">The goals come from how hard the road is. Test drives keep no coins or records.</div>
+            <div className="sub">{t('The goals come from how hard the road is. Test drives keep no coins or records.')}</div>
           </div>
           <div className="result-side">
             <button className="btn btn-primary" onClick={onEditor} autoFocus>
-              <MapIcon /> Back to the editor
+              <MapIcon /> {t('Back to the editor')}
             </button>
             <button className="btn" onClick={onRetry}>
-              <RestartIcon /> Drive it again
+              <RestartIcon /> {t('Drive it again')}
             </button>
             <button className="btn btn-ghost" onClick={onTitle}>
-              <HomeIcon /> Menu
+              <HomeIcon /> {t('Menu')}
             </button>
           </div>
         </div>
       </div>
     );
   }
+  const [g1, g2, g3] = result.goals;
   return (
     <div className="overlay overlay-dim">
       <div className="card card-result">
@@ -294,37 +314,35 @@ export function GameOver({
           </div>
 
           <div className="result-distance">
-            {result.distance.toLocaleString()}
-            <span className="unit">m</span>
+            {num(result.distance)}
+            <span className="unit">{t('m')}</span>
           </div>
-          <div className="result-stars" title={`Goals: ${result.goals.map((g) => `${g} m`).join(', ')}`}>
+          <div className="result-stars" title={t('Goals: {a} m, {b} m, {c} m', { a: g1, b: g2, c: g3 })}>
             {result.goals.map((g, i) => (
               <span key={g} className="result-star">
                 <StarIcon size={30} filled={i < result.stars} />
-                <small>{g.toLocaleString()} m</small>
+                <small>{t('{n} m', { n: g })}</small>
               </span>
             ))}
           </div>
           {result.beatLeader && (
             <div className="ribbon ribbon-leader">
-              <TrophyIcon size={18} /> You beat {result.beatLeader.username}'s record of {result.beatLeader.distance.toLocaleString()} m!
+              <TrophyIcon size={18} /> {t("You beat {name}'s record of {n} m!", { name: result.beatLeader.username, n: result.beatLeader.distance })}
             </div>
           )}
           {result.newBest && !result.beatLeader ? (
-            <div className="ribbon">New best in {result.level}!</div>
+            <div className="ribbon">{t('New best in {level}!', { level })}</div>
           ) : result.newBest ? null : (
-            <div className="sub">
-              Best in {result.level}: {result.best.toLocaleString()} m
-            </div>
+            <div className="sub">{t('Best in {level}: {n} m', { level, n: result.best })}</div>
           )}
           {ranked?.newBest && ranked.rank !== null && (
             <div className={`rank-line${ranked.rank === 1 ? ' rank-first' : ''}`}>
-              <TrophyIcon size={20} /> {ranked.rank === 1 ? `No. 1 on the ${result.level} leaderboard!` : `#${ranked.rank.toLocaleString()} on the ${result.level} leaderboard`}
+              <TrophyIcon size={20} /> {ranked.rank === 1 ? t('No. 1 on the {level} leaderboard!', { level }) : t('#{rank} on the {level} leaderboard', { rank: ranked.rank, level })}
             </div>
           )}
           {!account && (result.newBest || result.beatLeader) && result.distance > 0 && (
             <button className="btn btn-ghost btn-small rank-cta" onClick={onAccount}>
-              <UserIcon size={16} /> {result.beatLeader ? 'Sign in to take the top spot on the leaderboard' : 'Sign in to put your runs on the leaderboard'}
+              <UserIcon size={16} /> {result.beatLeader ? t('Sign in to take the top spot on the leaderboard') : t('Sign in to put your runs on the leaderboard')}
             </button>
           )}
           {account && isUserLevelId(result.levelId) && <RateLevel levelId={result.levelId} />}
@@ -333,39 +351,49 @@ export function GameOver({
         <div className="result-side">
           <div className="tally">
             <div className="tally-row">
-              <span>Coins collected</span>
+              <span>{t('Coins collected')}</span>
               <span className="tally-value">
-                <CoinIcon size={18} /> {result.coins.toLocaleString()}
+                <CoinIcon size={18} /> {num(result.coins)}
               </span>
             </div>
             <div className="tally-row">
               <span>
-                Stunt bonus
-                {result.flips > 0 && <em> · {result.flips} flip{result.flips > 1 ? 's' : ''}</em>}
-                {result.bestAir > 0 && <em> · {result.bestAir}s air</em>}
+                {t('Stunt bonus')}
+                {result.flips > 0 && (
+                  <em>
+                    {SEP}
+                    {t(result.flips === 1 ? '{n} flip' : '{n} flips', { n: result.flips })}
+                  </em>
+                )}
+                {result.bestAir > 0 && (
+                  <em>
+                    {SEP}
+                    {t('{s}s air', { s: result.bestAir })}
+                  </em>
+                )}
               </span>
               <span className="tally-value">
-                <CoinIcon size={18} /> {result.bonus.toLocaleString()}
+                <CoinIcon size={18} /> {num(result.bonus)}
               </span>
             </div>
             <div className="tally-row tally-total">
-              <span>Total coins</span>
+              <span>{t('Total coins')}</span>
               <span className="tally-value">
-                <CoinIcon size={18} /> {result.bank.toLocaleString()}
+                <CoinIcon size={18} /> {num(result.bank)}
               </span>
             </div>
           </div>
-          <p className="sub teaser">Spend your coins in the garage on upgrades and new cars.</p>
+          <p className="sub teaser">{t('Spend your coins in the garage on upgrades and new cars.')}</p>
 
           <button className="btn btn-primary" onClick={onRetry} autoFocus>
-            <RestartIcon /> Drive again
+            <RestartIcon /> {t('Drive again')}
           </button>
           <div className="btn-row btn-row-even">
             <button className="btn" onClick={onGarage}>
-              <GarageIcon /> Garage
+              <GarageIcon /> {t('Garage')}
             </button>
             <button className="btn btn-ghost" onClick={onTitle}>
-              <HomeIcon /> Menu
+              <HomeIcon /> {t('Menu')}
             </button>
           </div>
         </div>
@@ -378,7 +406,7 @@ export function RotateHint() {
   return (
     <div className="rotate-hint">
       <div className="rotate-phone" />
-      <p>Turn your phone sideways to play</p>
+      <p>{t('Turn your phone sideways to play')}</p>
     </div>
   );
 }

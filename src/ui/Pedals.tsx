@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { bus } from '../bus';
+import { t } from '../i18n';
+import { tx } from '../i18n/react';
 import { PedalArt } from './icons';
 
 /** The left pedal slows the car down first, then drives it backwards. */
-const LABEL = { gas: 'GAS', brake: 'REAR' } as const;
+const LABEL = { gas: t('GAS'), brake: t('REAR') } as const;
 
 function Pedal({ kind }: { kind: 'gas' | 'brake' }) {
   const [down, setDown] = useState(false);
@@ -14,7 +16,7 @@ function Pedal({ kind }: { kind: 'gas' | 'brake' }) {
   return (
     <button
       className={`pedal pedal-${kind} ${down ? 'down' : ''}`}
-      aria-label={kind === 'gas' ? 'Gas' : 'Rear: slow down, then go backwards'}
+      aria-label={kind === 'gas' ? t('Gas') : t('Rear: slow down, then go backwards')}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         set(true);
@@ -48,14 +50,18 @@ export function KeyHint() {
   const [show, setShow] = useState(!hintShown);
   useEffect(() => {
     hintShown = true;
-    const t = window.setTimeout(() => setShow(false), 6000);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setShow(false), 6000);
+    return () => window.clearTimeout(timer);
   }, []);
   if (!show) return null;
   return (
     <div className="key-hint">
-      <kbd>←</kbd> rear <span className="dot">·</span> <kbd>→</kbd> gas <span className="dot">·</span> tilt in the
-      air with the same keys <span className="dot">·</span> <kbd>Esc</kbd> pause
+      {tx('{left} rear {dot} {right} gas {dot} tilt in the air with the same keys {dot} {esc} pause', {
+        left: <kbd>←</kbd>,
+        right: <kbd>→</kbd>,
+        esc: <kbd>Esc</kbd>,
+        dot: <span className="dot">·</span>,
+      })}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { lang, t } from '../i18n';
 import { currentAccount, type Account } from './session';
 import type {
   CodeChannel,
@@ -52,6 +53,8 @@ async function call<T>(method: string, path: string, body?: unknown, opts: { tim
     const res = await fetch(`${BASE}/api${path}`, {
       method,
       headers: {
+        // The server answers with messages in the game's language.
+        'Accept-Language': lang,
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
@@ -61,22 +64,22 @@ async function call<T>(method: string, path: string, body?: unknown, opts: { tim
     });
     const text = await res.text();
     // A proxy in front with nothing behind it (the Vite dev server without the games server, a restart).
-    if (!text && res.status >= 500) throw new ApiFailure(0, 'offline', "Can't reach the server right now.");
+    if (!text && res.status >= 500) throw new ApiFailure(0, 'offline', t("Can't reach the server right now."));
     let data: unknown = null;
     try {
       data = text ? JSON.parse(text) : null;
     } catch {
       // The Vite dev server without the games server answers with a page or a proxy error.
-      throw new ApiFailure(res.ok || res.status >= 500 ? 0 : res.status, 'bad_response', "Can't reach the server right now.");
+      throw new ApiFailure(res.ok || res.status >= 500 ? 0 : res.status, 'bad_response', t("Can't reach the server right now."));
     }
     if (!res.ok) {
       const err = (data ?? {}) as Record<string, unknown>;
-      throw new ApiFailure(res.status, String(err.error ?? 'error'), String(err.message ?? `Request failed (${res.status}).`), err);
+      throw new ApiFailure(res.status, String(err.error ?? 'error'), String(err.message ?? t('Request failed ({status}).', { status: res.status })), err);
     }
     return data as T;
   } catch (e) {
     if (e instanceof ApiFailure) throw e;
-    throw new ApiFailure(0, 'offline', "Can't reach the server. Check your connection.");
+    throw new ApiFailure(0, 'offline', t("Can't reach the server. Check your connection."));
   } finally {
     clearTimeout(timer);
   }

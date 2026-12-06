@@ -9,7 +9,7 @@
   --primary-dark: #c2361b;
   --blue: #2a9df4;
   --blue-dark: #1a6fb8;
-  --font: 'Fredoka', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font: 'Fredoka', 'Vazirmatn', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --st: env(safe-area-inset-top, 0px);
   --sr: env(safe-area-inset-right, 0px);
   --sb: env(safe-area-inset-bottom, 0px);
@@ -65,6 +65,26 @@ body {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: start;
+}
+
+/* Spacing out letters breaks the joins between Persian ones. */
+[dir='rtl'] :is(.distance, .pedal-label, .dial-label, .bike-dash .dash-label) {
+  letter-spacing: 0;
+}
+
+[dir='rtl'] .chev {
+  transform: scaleX(-1);
+}
+
+[dir='rtl'] .hud {
+  direction: ltr;
+}
+
+[dir='rtl'] .hud-center,
+[dir='rtl'] .toasts,
+[dir='rtl'] .start-lights,
+[dir='rtl'] .celebrate-banner {
+  direction: rtl;
 }
 
 .hud-left {
@@ -154,7 +174,7 @@ body {
 }
 
 .distance .unit {
-  margin-left: 4px;
+  margin-inline-start: 4px;
   font-size: 0.45em;
   opacity: 0.9;
 }
@@ -390,6 +410,12 @@ kbd {
   background: linear-gradient(90deg, transparent 40%, rgba(10, 30, 60, 0.25) 100%);
 }
 
+/* In Persian too the card stays on the right, clear of the car at the start line (the road runs left to right).
+   :where keeps this as weak as the rule above, so narrow screens still centre it. */
+:where([dir='rtl']) .overlay-title {
+  justify-content: flex-start;
+}
+
 .title-card,
 .card {
   display: flex;
@@ -571,7 +597,7 @@ kbd {
 }
 
 .result-distance .unit {
-  margin-left: 4px;
+  margin-inline-start: 4px;
   font-size: 0.4em;
   color: var(--ink-soft);
 }
@@ -596,7 +622,7 @@ kbd {
 .tally {
   padding: 6px 14px;
   border-radius: 16px;
-  text-align: left;
+  text-align: start;
   background: rgba(30, 60, 100, 0.06);
 }
 
@@ -885,7 +911,8 @@ kbd {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 16px 6px 8px;
+  padding-block: 6px;
+  padding-inline: 8px 16px;
   border-radius: 999px;
   font-weight: 700;
   font-size: 22px;
@@ -940,17 +967,17 @@ kbd {
 }
 
 .stage-nav.prev {
-  left: 10px;
+  inset-inline-start: 10px;
 }
 
 .stage-nav.next {
-  right: 10px;
+  inset-inline-end: 10px;
 }
 
 .stage-tag {
   position: absolute;
   top: 10px;
-  left: 12px;
+  inset-inline-start: 12px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1014,7 +1041,7 @@ kbd {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 0;
+  inset-inline-start: 0;
   border-radius: inherit;
   transition: width 0.35s ease;
 }
@@ -1025,6 +1052,14 @@ kbd {
 
 .stat-base {
   background: linear-gradient(90deg, #5cb8ff, #2a7de1);
+}
+
+[dir='rtl'] .stat-boost {
+  background: linear-gradient(270deg, #ffd84a, #ffb01f);
+}
+
+[dir='rtl'] .stat-base {
+  background: linear-gradient(270deg, #5cb8ff, #2a7de1);
 }
 
 .showroom-action {
@@ -1249,7 +1284,8 @@ kbd {
   }
   .wallet {
     font-size: 17px;
-    padding: 3px 12px 3px 6px;
+    padding-block: 3px;
+    padding-inline: 6px 12px;
   }
   .stage {
     min-height: 100px;
@@ -1260,7 +1296,7 @@ kbd {
   }
   .stage-tag {
     top: 6px;
-    left: 8px;
+    inset-inline-start: 8px;
     padding: 2px 9px;
     font-size: 12px;
   }
@@ -1923,7 +1959,8 @@ kbd {
   gap: 8px;
   max-width: min(240px, 34vw);
   height: 46px;
-  padding: 0 16px 0 14px;
+  padding-block: 0;
+  padding-inline: 14px 16px;
   border-radius: 999px;
   font-family: var(--font);
   font-size: 16px;
@@ -1951,6 +1988,15 @@ kbd {
 
 .pill-btn:active {
   transform: scale(0.95);
+}
+
+/* The language switch names the other language in its own script. */
+.lang-pill {
+  padding: 0 14px;
+}
+
+.lang-pill span[lang='fa'] {
+  font-family: 'Vazirmatn', var(--font);
 }
 
 .pill-btn:focus-visible {
@@ -2038,7 +2084,19 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  text-align: left;
+  text-align: start;
+}
+
+/* Other ways in, under the mobile number form: email, or a password from before codes. */
+.account-alt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.account-alt .link-btn {
+  font-size: 13px;
 }
 
 .account-form h2 {
@@ -2201,7 +2259,8 @@ kbd {
   grid-template-columns: 40px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
-  padding: 8px 14px 8px 8px;
+  padding-block: 8px;
+  padding-inline: 8px 14px;
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 2px 0 rgba(30, 60, 100, 0.08);
@@ -2261,7 +2320,7 @@ kbd {
 .board-distance {
   min-width: 80px;
   font-weight: 700;
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2299,7 +2358,7 @@ kbd {
   .pill-label {
     display: none;
   }
-  .title-corner .pill-btn:not(.account-pill) {
+  .title-corner .pill-btn:not(.account-pill):not(.lang-pill) {
     width: 46px;
     padding: 0;
     justify-content: center;
@@ -2313,7 +2372,7 @@ kbd {
     font-size: 15px;
   }
   .title-corner .icon-btn,
-  .title-corner .pill-btn:not(.account-pill) {
+  .title-corner .pill-btn:not(.account-pill):not(.lang-pill) {
     width: 40px;
   }
   .card-account {
@@ -2334,7 +2393,8 @@ kbd {
     padding: 6px 12px;
   }
   .board-row {
-    padding: 5px 12px 5px 6px;
+    padding-block: 5px;
+    padding-inline: 6px 12px;
   }
   .board-rank {
     width: 28px;
@@ -2458,10 +2518,10 @@ kbd {
     height: 30px;
   }
   .stage-nav.prev {
-    left: 6px;
+    inset-inline-start: 6px;
   }
   .stage-nav.next {
-    right: 6px;
+    inset-inline-end: 6px;
   }
   .car-name {
     font-size: 16px;
@@ -2644,6 +2704,11 @@ kbd {
     gap: 10px;
     align-items: baseline;
   }
+  /* The name reads left to right in Persian too, at the card's right edge with its other lines. */
+  [dir='rtl'] .logo {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+  }
   .logo-a,
   .logo-b {
     font-size: 30px;
@@ -2730,7 +2795,7 @@ kbd {
     font-size: 11px;
   }
   .level-thumb .stage-tag {
-    left: 6px;
+    inset-inline-start: 6px;
   }
   .levels .garage-foot {
     padding: 5px 10px 7px;
@@ -2900,7 +2965,8 @@ kbd {
   grid-template-columns: 136px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  padding: 8px 12px 8px 8px;
+  padding-block: 8px;
+  padding-inline: 8px 12px;
   border-radius: 18px;
   background: #fff;
   box-shadow:
@@ -2940,7 +3006,7 @@ kbd {
 
 .level-row-thumb .stage-tag {
   top: 5px;
-  left: 6px;
+  inset-inline-start: 6px;
   padding: 2px 8px;
   font-size: 11px;
 }
@@ -3075,7 +3141,7 @@ kbd {
 }
 
 .chip-count {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 13px;
 }
 
@@ -3087,7 +3153,7 @@ kbd {
   border: 2px dashed #b9c6d8;
   border-radius: 18px;
   font-family: var(--font);
-  text-align: left;
+  text-align: start;
   color: var(--ink);
   background: rgba(255, 255, 255, 0.6);
   cursor: pointer;
@@ -3241,7 +3307,8 @@ kbd {
   flex-direction: column;
   gap: 12px;
   min-height: 0;
-  padding: 2px 6px 10px 2px;
+  padding-block: 2px 10px;
+  padding-inline: 2px 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -3280,7 +3347,7 @@ kbd {
   border: 2px solid transparent;
   border-radius: 12px;
   font: 600 13px/1.1 var(--font);
-  text-align: left;
+  text-align: start;
   color: var(--ink);
   background: #fff;
   box-shadow: 0 1px 4px rgba(10, 30, 60, 0.1);
@@ -3521,7 +3588,7 @@ kbd {
 .stat-btn {
   border: none;
   font-family: var(--font);
-  text-align: left;
+  text-align: start;
   color: inherit;
   cursor: pointer;
   touch-action: manipulation;
@@ -3696,7 +3763,8 @@ kbd {
   .level-row {
     grid-template-columns: 112px minmax(0, 1fr) auto;
     gap: 10px;
-    padding: 6px 10px 6px 6px;
+    padding-block: 6px;
+    padding-inline: 6px 10px;
     border-radius: 14px;
   }
   .level-row-thumb {
@@ -3849,8 +3917,9 @@ kbd {
   justify-content: space-between;
   gap: 8px;
   margin-top: 6px;
-  padding: 6px 4px 4px 12px;
-  border-left: 4px solid var(--brand);
+  padding-block: 6px 4px;
+  padding-inline: 12px 4px;
+  border-inline-start: 4px solid var(--brand);
   background: #f6f8fb;
 }
 
@@ -3877,11 +3946,12 @@ kbd {
   grid-template-columns: 84px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  padding: 4px 10px 4px 4px;
+  padding-block: 4px;
+  padding-inline: 4px 10px;
   border: none;
   border-radius: 14px;
   font-family: var(--font);
-  text-align: left;
+  text-align: start;
   color: var(--ink);
   background: #fff;
   box-shadow:
@@ -3961,7 +4031,8 @@ kbd {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
-  padding: 0 4px 4px 0;
+  padding-block: 0 4px;
+  padding-inline: 0 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -4037,7 +4108,7 @@ kbd {
   border: 2px solid transparent;
   border-radius: 12px;
   font-family: var(--font);
-  text-align: left;
+  text-align: start;
   color: var(--ink);
   background: #fff;
   box-shadow: 0 1px 4px rgba(10, 30, 60, 0.1);
@@ -4202,7 +4273,8 @@ kbd {
   }
   .catalog-row {
     grid-template-columns: 64px minmax(0, 1fr) auto;
-    padding: 3px 8px 3px 3px;
+    padding-block: 3px;
+    padding-inline: 3px 8px;
     border-radius: 12px;
   }
   .car-thumb {

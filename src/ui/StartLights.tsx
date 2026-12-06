@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { bus, type Lights } from '../bus';
+import { t } from '../i18n';
 
 // Remember the latest state even while the HUD isn't mounted yet, so the
 // lights show correctly from the very first frame of a run.
@@ -20,7 +21,7 @@ export function StartLights() {
           <span key={i} className={`lamp ${state.green ? 'green' : i < state.lit ? 'red' : ''}`} />
         ))}
       </div>
-      <div className="lights-text">{state.green ? 'GO!' : state.lit > 0 ? 'Get ready…' : ''}</div>
+      <div className="lights-text">{state.green ? t('GO!') : state.lit > 0 ? t('Get ready…') : ''}</div>
     </div>
   );
 }

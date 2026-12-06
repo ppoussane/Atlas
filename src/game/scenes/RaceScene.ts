@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Box, Vec2, World, type Contact, type ContactImpulse, type Fixture } from 'planck';
 import { bus, type EndReason, type RunResult, type Toast } from '../../bus';
 import { PHYSICS_STEP, PPM, VIEW_MIN_H, VIEW_MIN_W } from '../../config';
+import { num, t } from '../../i18n';
 import { levelsFor, loadSave, writeSave, type SaveData } from '../../storage';
 import { telemetry } from '../../telemetry';
 import { sound } from '../audio/sound';
@@ -197,9 +198,9 @@ export class RaceScene extends Phaser.Scene {
       snow.build(W, H);
       snow.onChange = (kind) => {
         if (this.mode !== 'playing') return;
-        if (kind === 'heavy') this.toast('Heavy snow! The road is slippery', 'info');
-        else if (kind === 'light' && this.run.maxX < 1100) this.toast("It's starting to snow", 'info');
-        else if (kind === 'clear') this.toast('The snow has stopped', 'info');
+        if (kind === 'heavy') this.toast(t('Heavy snow! The road is slippery'), 'info');
+        else if (kind === 'light' && this.run.maxX < 1100) this.toast(t("It's starting to snow"), 'info');
+        else if (kind === 'clear') this.toast(t('The snow has stopped'), 'info');
       };
       this.snowfall = snow;
     }
@@ -208,8 +209,8 @@ export class RaceScene extends Phaser.Scene {
       weather.build(W, H);
       weather.onChange = (s) => {
         if (this.mode !== 'playing') return;
-        if (s === 'storm') this.toast('Downpour! The road is slippery', 'info');
-        else if (s === 'sunny') this.toast('The sun is out', 'info');
+        if (s === 'storm') this.toast(t('Downpour! The road is slippery'), 'info');
+        else if (s === 'sunny') this.toast(t('The sun is out'), 'info');
       };
       weather.onThunder = () => sound.play('thunder');
       this.weather = weather;
@@ -452,7 +453,7 @@ export class RaceScene extends Phaser.Scene {
     this.setLamps(0, false);
     bus.emit('game:lights', { lit: 0, green: false, show: true });
     bus.emit('game:runstart', { levelId: this.level.id, carId: this.cls.id, test: this.testDrive });
-    if (this.testDrive) this.toast('Test drive: no coins or records', 'info');
+    if (this.testDrive) this.toast(t('Test drive: no coins or records'), 'info');
   }
 
   private updateCountdown(dt: number): void {
@@ -567,7 +568,7 @@ export class RaceScene extends Phaser.Scene {
         if (run.health <= 0) this.endRun('wreck');
         else if (run.health < cls.health * 0.3 && !run.lowHealthWarned) {
           run.lowHealthWarned = true;
-          this.toast('Heavy damage! Find a toolbox', 'warn');
+          this.toast(t('Heavy damage! Find a toolbox'), 'warn');
         }
       }
     }
@@ -619,7 +620,9 @@ export class RaceScene extends Phaser.Scene {
       const next = STAGES[run.stage + 1];
       if (next && next.name !== STAGES[run.stage].name && run.maxX - START_X >= next.from) {
         run.stage++;
-        this.toast(`${next.name} hills ahead`, 'info');
+        // "Hard hills ahead"...: each stage's sentence has its own Persian (test/i18n-content.test.ts checks them all).
+        const ahead = `${next.name} hills ahead`;
+        this.toast(t(ahead), 'info');
       }
       const leader = this.leader;
       if (leader && !run.leaderPassed && !isMine(leader) && run.maxX - START_X > leader.distance) {
@@ -628,7 +631,7 @@ export class RaceScene extends Phaser.Scene {
       }
       if (!run.recordToasted && this.levelBest > 20 && run.maxX - START_X > this.levelBest) {
         run.recordToasted = true;
-        this.toast('New record!', 'bonus');
+        this.toast(t('New record!'), 'bonus');
         sound.play('bonus');
       }
     }
@@ -642,15 +645,24 @@ export class RaceScene extends Phaser.Scene {
       const bonus = 50 * flips;
       run.bonus += bonus;
       run.flips += flips;
-      const name = run.airSpin < 0 ? 'Backflip' : 'Frontflip';
-      this.toast(`${name}${flips > 1 ? ` x${flips}` : ''} +${bonus}`, 'bonus');
+      const back = run.airSpin < 0;
+      const text =
+        flips > 1
+          ? back
+            ? t('Backflip x{flips} +{bonus}', { flips, bonus })
+            : t('Frontflip x{flips} +{bonus}', { flips, bonus })
+          : back
+            ? t('Backflip +{bonus}', { bonus })
+            : t('Frontflip +{bonus}', { bonus });
+      this.toast(text, 'bonus');
       sound.play('bonus');
     }
     if (run.airTime > 1.0) {
       const bonus = Math.round(run.airTime * 10);
       run.bonus += bonus;
       run.bestAir = Math.max(run.bestAir, run.airTime);
-      this.toast(`Air time ${run.airTime.toFixed(1)}s +${bonus}`, 'bonus');
+      const s = num(run.airTime, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      this.toast(t('Air time {s}s +{bonus}', { s, bonus }), 'bonus');
       if (flips === 0) sound.play('bonus');
     }
   }
@@ -746,7 +758,7 @@ export class RaceScene extends Phaser.Scene {
       ease: 'Cubic.easeOut',
       onComplete: () => coin.img.setVisible(false),
     });
-    if (coin.spot.value > 5) this.popup(x, y - 0.5 * PPM, `+${coin.spot.value}`, '#ffe066');
+    if (coin.spot.value > 5) this.popup(x, y - 0.5 * PPM, `+${num(coin.spot.value)}`, '#ffe066');
   }
 
   private takePickup(pickup: LivePickup): void {
@@ -760,7 +772,7 @@ export class RaceScene extends Phaser.Scene {
       run.health = this.cls.health;
       run.lowHealthWarned = false;
       sound.play('repair');
-      this.toast('Car repaired!', 'repair');
+      this.toast(t('Car repaired!'), 'repair');
     }
     const x = pickup.spot.x * PPM;
     const y = pickup.spot.y * PPM;
@@ -775,8 +787,8 @@ export class RaceScene extends Phaser.Scene {
         onComplete: () => target.setVisible(false),
       });
     }
-    if (pickup.spot.kind === 'fuel') this.popup(x, y - 0.6 * PPM, 'FUEL', '#9dff8a');
-    else this.popup(x, y - 0.6 * PPM, 'REPAIR', '#9fd8ff');
+    if (pickup.spot.kind === 'fuel') this.popup(x, y - 0.6 * PPM, t('FUEL'), '#9dff8a');
+    else this.popup(x, y - 0.6 * PPM, t('REPAIR'), '#9fd8ff');
     this.emitHud();
   }
 
@@ -785,7 +797,7 @@ export class RaceScene extends Phaser.Scene {
     const frac = run.fuel / this.car.cls.fuelCapacity;
     if (frac < 0.22 && !run.lowFuelWarned) {
       run.lowFuelWarned = true;
-      this.toast('Low fuel!', 'warn');
+      this.toast(t('Low fuel!'), 'warn');
     }
     if (frac < 0.12 && frac > 0) {
       run.beepTimer -= dt;
@@ -884,7 +896,7 @@ export class RaceScene extends Phaser.Scene {
   private popup(x: number, y: number, text: string, color: string): void {
     const t = this.add
       .text(x, y, text, {
-        fontFamily: 'Fredoka, sans-serif',
+        fontFamily: 'Fredoka, Vazirmatn, sans-serif',
         fontStyle: '700',
         fontSize: `${Math.round(0.5 * PPM)}px`,
         color,
