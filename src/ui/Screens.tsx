@@ -66,7 +66,7 @@ export function TitleScreen({
   onCoins: () => void;
   onMute: () => void;
 }) {
-  const [first, ...rest] = GAME_TITLE.split(' ');
+  const [first, ...rest] = t(GAME_TITLE).split(' ');
   const car = getCar(save.selected);
   const level = getLevel(save.level);
   const best = save.levelBest[level.id] ?? 0;

@@ -1,7 +1,7 @@
-# Road Atlas (working title)
+# Jaddeh (جاده)
 
-A 2D physics driving game in the hill-climb genre, part of the Games platform in
-[JLB3Match](https://github.com/ppoussane/JLB3Match): its server hosts Road Atlas at `/race/`, next to Matchday at `/`,
+A 2D physics driving game in the hill-climb genre (code name Road Atlas), part of the Games platform in
+[JLB3Match](https://github.com/ppoussane/JLB3Match): its server hosts Jaddeh at charehco.ir/jaddeh/, next to Tarkib (the match-3),
 and both share player accounts. So far: twelve levels (six Iranian places and the road to the north among them),
 eleven cars from three brands and six motorcycles from four, with upgrades, an automatic gearbox with a retro dashboard (a handlebar screen on the motorcycles),
 start lights, coins, fuel, repair toolboxes, crash damage, stunt bonuses, changing weather and snow, accounts with cloud saves,
@@ -35,7 +35,7 @@ address).
 To try it on a phone on the same Wi-Fi, run `npm run dev:race -- --host` and open the "Network" address it prints.
 
 Other scripts (in this folder, or from the root with `-w games/race`): `npm run build` (type-check + production
-build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm run preview`.
+build into `dist/`, for serving at `/jaddeh/`), `npm test` (the save rules), `npm run preview`.
 
 ## Controls
 
@@ -172,7 +172,7 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
 - **Accounts** (top left of the title screen): sign in or sign up with a one-time code texted (**SMS**) to an Iranian
   mobile number, or with **Continue with Google** (a new number or Google account picks a username and becomes an
   account; no password to remember). Accounts made with a username and password before codes still sign in with them.
-  The account is the platform's, so it works in Matchday too, and signing in or out in one game does the same in the
+  The account is the platform's, so it works in Tarkib too, and signing in or out in one game does the same in the
   other. Nothing goes by email (no SMTP): players without an Iranian mobile number use Google, and until an SMS vendor
   is set up (`.env.example`), the codes are written to the server log. A code works once, for 10 minutes, and only
   with the challenge the server gave the device that asked for it, so nobody else can use up its five tries; a number
@@ -189,7 +189,7 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
 - **Beating the leader**: the level's record stands on the road as a crowned flag with the leader's name. Driving past
   it sets off a fanfare, fireworks over the road and a "New record!" banner with confetti, and the game-over screen
   says you are No. 1 (a guest who beats it is asked to sign in to keep the record).
-- **Players' levels** (the Levels screen has three tabs: Road Atlas, Players' and Mine). Signed-in players make levels
+- **Players' levels** (the Levels screen has three tabs: Jaddeh, Players' and Mine). Signed-in players make levels
   in the editor: a place (any of the game's themes), hill height and length, bumps, a steady climb, gravity, speed
   bumps, mud and bridges, a road shape (seed), a name and a price to open (100 to 2,000 coins). A test drive tries the
   level first (no coins, bests or runs count). Players' levels are listed **top rated first** (average stars, pulled
@@ -197,7 +197,7 @@ build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm 
   rate a level (1 to 5 stars) after driving it. The server does the buying: it takes the coins from the account's saved
   progress, and only at the price the player was shown (if the maker changed it meanwhile, the player sees the new
   price first). A player may have 30 levels and make 5 a day; they can hide their own levels, and admins can
-  remove any (admin panel, Road Atlas page). Bought and own levels are kept on the device, so they play offline too.
+  remove any (admin panel, Jaddeh page). Bought and own levels are kept on the device, so they play offline too.
 - **Coins for money** (the coin store: the + on the coins, anywhere): packs of 3,000 to 120,000 coins, bought in the
   Android app through **Cafe Bazaar** or **Myket**. The server checks each purchase with the store before adding the
   coins (see "Coins for money" below). The web game shows the packs but has no store.
@@ -216,7 +216,7 @@ src/
   storage.ts             saves on the device: the guest's, each signed-in account's copy, and the sound setting
   progress.ts            garage and level actions: buy/select car, buy upgrade, buy a finish, paint, unlock/select level
   net/                   accounts: types.ts (the API, shared with the server), progress.ts (cleaning and merging
-                         saves, shared with the server), session.ts (sign-in shared with Matchday), sync.ts (cloud
+                         saves, shared with the server), session.ts (sign-in shared with Tarkib), sync.ts (cloud
                          saves), runs.ts (leaderboard runs), perks.ts (an admin's testing coins), levels.ts (players'
                          levels kept on the device), leader.ts (each level's record holder), store.ts (coin packs,
                          shared with the server), coins.ts (buying coins through the app's store), google.ts
@@ -317,14 +317,14 @@ A purchase the store says is fake is refused for good; when the store can't be a
 or its answer has no payload to check the account by, the server answers 503 and the app keeps the purchase to try
 again later. Each check uses some of the store's daily API quota, so a player whose purchases the store turns down
 10 times in a day has to wait until the next day. Purchases are listed in the admin panel
-(Road Atlas page, "Coins bought"). For development, `RACE_TEST_PURCHASES=1` adds a test store that takes made-up
+(Jaddeh page, "Coins bought"). For development, `RACE_TEST_PURCHASES=1` adds a test store that takes made-up
 purchases, so the packs can be tried in the browser.
 
 ## Roadmap
 
 1. ~~Driving prototype~~
 2. ~~Garage: car classes, buying cars, upgrades; themes (city, seaside, desert, jungle, sky) and level select~~
-3. ~~Accounts, cloud saves and leaderboards, on the games server shared with Matchday~~. Still to do: continuing a run
+3. ~~Accounts, cloud saves and leaderboards, on the games server shared with Tarkib~~. Still to do: continuing a run
    later from where it was left, and moving every coin change to the server. Buying levels and coin packs happens
    there already, but the coin balance is still written by the device (runs earn coins there; cars, upgrades and paint
    are bought there), so a tampered save can still give itself coins. **Do this before coin packs go on sale to

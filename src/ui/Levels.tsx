@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { GAME_TITLE } from '../config';
 import { sound } from '../game/audio/sound';
 import { LEVELS, getLevel, starsFor, type LevelDef } from '../game/levels';
 import type { UserLevelSettings } from '../game/userLevels';
@@ -123,8 +124,8 @@ export function Levels({
           <div className="level-tabs" role="tablist">
             {(
               [
-                // The game's own levels: named after the game, which keeps its name in every language.
-                ['atlas', 'Road Atlas'],
+                // The game's own levels, named after the game.
+                ['atlas', t(GAME_TITLE)],
                 ['players', t("Players'")],
                 ['mine', t('Mine')],
               ] as const

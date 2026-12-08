@@ -3,6 +3,9 @@
  * Style: friendly, singular "you" (تو), standard written Persian with ی/ک and half-spaces (‌).
  */
 export const FA_UI: Record<string, string> = {
+  // The game's name (config.ts GAME_TITLE): the title screen, the page title and the levels' first tab
+  'Jaddeh': 'جاده',
+
   // Language switch
   'Language': 'زبان',
 
@@ -20,8 +23,8 @@ export const FA_UI: Record<string, string> = {
   'Something went wrong. Try again.': 'مشکلی پیش آمد. دوباره امتحان کن.',
   'Back': 'بازگشت',
   'Try again now': 'همین حالا دوباره امتحان کن',
-  'Your cars, upgrades, coins and levels go with your account, on any device. The same account works in Matchday.':
-    'ماشین‌ها، ارتقاها، سکه‌ها و مرحله‌هایت روی هر دستگاهی همراه حسابت هستند. همین حساب در بازی Matchday هم کار می‌کند.',
+  'Your cars, upgrades, coins and levels go with your account, on any device. The same account works in Tarkib.':
+    'ماشین‌ها، ارتقاها، سکه‌ها و مرحله‌هایت روی هر دستگاهی همراه حسابت هستند. همین حساب در بازی ترکیب هم کار می‌کند.',
   'Leaderboard': 'جدول رکوردها',
   'Sign out': 'خروج از حساب',
   'Signing out keeps your progress in your account. This device then starts a new guest game.':
@@ -279,7 +282,7 @@ export const FA_UI: Record<string, string> = {
     'فروشگاه آزمایشی: این سرور خرید ساختگی می‌پذیرد، پس این بسته‌ها رایگان‌اند. خرید واقعی در اپ اندروید انجام می‌شود.',
   'Install {store} and sign in to it to buy coins.': 'برای خرید سکه، {store} را نصب کن و در آن وارد حسابت شو.',
   'Paid through {store}. Prices include tax.': 'پرداخت از طریق {store}. مالیات در قیمت‌ها حساب شده است.',
-  'Coins are sold in the Road Atlas app for Android, from Cafe Bazaar and Myket.': 'سکه در اپ اندروید Road Atlas فروخته می‌شود؛ از کافه‌بازار و مایکت.',
+  'Coins are sold in the Jaddeh app for Android, from Cafe Bazaar and Myket.': 'سکه در اپ اندروید جاده فروخته می‌شود؛ از کافه‌بازار و مایکت.',
   'Cafe Bazaar': 'کافه‌بازار',
   'Myket': 'مایکت',
   'Test store': 'فروشگاه آزمایشی',

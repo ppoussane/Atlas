@@ -1,9 +1,9 @@
 /*
- * Road Atlas service worker: lets the installed game start without a connection.
+ * Jaddeh's service worker: lets the installed game start without a connection.
  * - Built files under assets/ have hashed names and never change: cached on first use.
  * - The game page itself: from the network when online (so new versions arrive at once), the cached copy offline.
- * - Only Road Atlas's own files (this folder, /race/ on the server) are touched: never the API, Matchday or the
- *   admin panel. Progress is kept on the device anyway and synced when the connection is back.
+ * - Only Jaddeh's own files (this folder, /jaddeh/ on the server) are touched: never the API, Tarkib, the site's
+ *   home page or the admin panel. Progress is kept on the device anyway and synced when the connection is back.
  */
 const CACHE = 'road-atlas-v1';
 const BASE = new URL('./', self.location.href).pathname;
@@ -14,7 +14,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  // Only this game's old caches: Matchday shares the site and keeps its own.
+  // Only this game's old caches: Tarkib shares the site and keeps its own.
   event.waitUntil(
     caches
       .keys()

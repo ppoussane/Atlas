@@ -193,7 +193,7 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
                 {t('Try again now')}
               </button>
             )}
-            <p className="sub">{t('Your cars, upgrades, coins and levels go with your account, on any device. The same account works in Matchday.')}</p>
+            <p className="sub">{t('Your cars, upgrades, coins and levels go with your account, on any device. The same account works in Tarkib.')}</p>
             <button className="btn btn-primary" onClick={onLeaderboard} disabled={busy}>
               <TrophyIcon /> {t('Leaderboard')}
             </button>

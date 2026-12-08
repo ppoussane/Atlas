@@ -442,6 +442,11 @@ kbd {
   letter-spacing: 2px;
 }
 
+/* Persian letters join up: spacing them out would break the word apart. */
+[dir='rtl'] .logo {
+  letter-spacing: 0;
+}
+
 .logo-a {
   font-size: 58px;
   color: var(--primary);

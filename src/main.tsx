@@ -8,7 +8,8 @@ import '@fontsource/vazirmatn/arabic-700.css';
 import './styles.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { isFa, lang } from './i18n';
+import { GAME_TITLE } from './config';
+import { isFa, lang, t } from './i18n';
 import { recoverPurchases } from './net/coins';
 import { startLevels } from './net/levels';
 import { startRunReporting } from './net/runs';
@@ -31,6 +32,7 @@ window.addEventListener('resize', fitMenus);
 // Persian reads right to left: the menus follow (the race itself and the pedals keep their places).
 document.documentElement.lang = lang;
 document.documentElement.dir = isFa ? 'rtl' : 'ltr';
+document.title = t(GAME_TITLE);
 
 // The game draws text onto canvases, so wait for the font before starting.
 async function boot() {

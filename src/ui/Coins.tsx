@@ -131,7 +131,7 @@ export function CoinStore({ onBack, onAccount }: { onBack: () => void; onAccount
         ) : mode?.kind === 'store' ? (
           <p className="coin-note">{t('Paid through {store}. Prices include tax.', { store: t(STORE_NAMES[mode.store]) })}</p>
         ) : mode ? (
-          <p className="coin-note">{t('Coins are sold in the Road Atlas app for Android, from Cafe Bazaar and Myket.')}</p>
+          <p className="coin-note">{t('Coins are sold in the Jaddeh app for Android, from Cafe Bazaar and Myket.')}</p>
         ) : null}
       </div>
     </div>
