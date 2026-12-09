@@ -41,6 +41,10 @@ export interface RunResult {
   bestAir: number;
   /** Driven from the level editor: nothing was saved or counted. */
   test: boolean;
+  /** The free run on a level from a shared link (links.ts): to drive it again, the player unlocks it. */
+  trial: boolean;
+  /** A guest's first run in a browser earns this many coins more (welcome.ts); already in `bank`. */
+  welcome: number;
   /** The leaderboard's record this run passed (someone else's), if it did. */
   beatLeader: { username: string; distance: number } | null;
 }

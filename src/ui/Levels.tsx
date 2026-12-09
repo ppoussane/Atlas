@@ -5,14 +5,15 @@ import { LEVELS, getLevel, starsFor, type LevelDef } from '../game/levels';
 import type { UserLevelSettings } from '../game/userLevels';
 import { isUserLevelId } from '../game/userLevels';
 import { isFa, num, t } from '../i18n';
+import { levelLink, share } from '../links';
 import { api, ApiFailure } from '../net/api';
-import { drivable, levelDef, myLevels, onMyLevels, refreshMyLevels, rememberLevel } from '../net/levels';
-import { flushSave, takeServerSave } from '../net/sync';
+import { buyLevel, drivable, levelDef, myLevels, onMyLevels, refreshMyLevels, rememberLevel } from '../net/levels';
 import type { RaceLevelInfo, RaceLevelSort } from '../net/types';
 import { selectLevel, unlockLevel } from '../progress';
 import { loadSave, type SaveData } from '../storage';
 import { useAccount } from './Account';
 import { CheckIcon, ChevronIcon, CoinIcon, GiftIcon, LockIcon, MapIcon, PlayIcon, StarIcon, UserIcon } from './icons';
+import { levelShareText, ShareButton } from './Share';
 import { LevelEditor } from './LevelEditor';
 import { LevelPreview } from './LevelPreview';
 
@@ -20,13 +21,13 @@ export type LevelsTab = 'atlas' | 'players' | 'mine';
 
 const PAGE = 30;
 
-interface Notice {
+export interface Notice {
   text: string;
   /** A button next to the message. */
   action?: { label: string; run: () => void };
 }
 
-const errorText = (e: unknown): string => (e instanceof ApiFailure ? e.message : e instanceof Error ? e.message : t('Something went wrong. Try again.'));
+export const errorText = (e: unknown): string => (e instanceof ApiFailure ? e.message : e instanceof Error ? e.message : t('Something went wrong. Try again.'));
 
 /** "1 play", "12 plays". */
 const plays = (n: number): string => t(n === 1 ? '{n} play' : '{n} plays', { n });
@@ -46,11 +47,14 @@ export function Levels({
   onTestDrive,
   onAccount,
   onCoins,
+  onCreator,
   startTab,
   startInEditor = false,
 }: {
   onBack: () => void;
   onDrive: () => void;
+  /** Opens a level maker's profile. */
+  onCreator: (creatorId: number) => void;
   /** Drives a level from the editor without saving anything. */
   onTestDrive: (def: LevelDef) => void;
   /** Opens the account screen; `fromEditor`: come back to the editor afterwards. */
@@ -108,7 +112,13 @@ export function Levels({
           setTab('mine');
           selectLevel(info.id);
           setSave(loadSave());
-          setNotice({ text: t("“{name}” is out! Other players can find it in Players' levels.", { name: info.name }) });
+          setNotice({
+            text: t("“{name}” is out! Other players can find it in Players' levels.", { name: info.name }),
+            action: {
+              label: t('Share'),
+              run: () => void share(levelShareText(info.name), levelLink(info.id)).then((r) => r === 'copied' && setNotice({ text: t('Link copied: send it to your friends.') })),
+            },
+          });
         }}
       />
     );
@@ -142,8 +152,21 @@ export function Levels({
         </header>
 
         {tab === 'atlas' && <AtlasList save={save} onPick={pick} onChange={bump} />}
-        {tab === 'players' && <PlayerList save={save} signedIn={!!account} onPick={pick} onBought={bump} onAccount={() => onAccount()} onCoins={onCoins} setNotice={setNotice} />}
-        {tab === 'mine' && <MyList save={save} signedIn={!!account} onPick={pick} onNew={() => setEditing(true)} onAccount={() => onAccount()} setNotice={setNotice} />}
+        {tab === 'players' && (
+          <PlayerList save={save} signedIn={!!account} onPick={pick} onBought={bump} onAccount={() => onAccount()} onCoins={onCoins} onCreator={onCreator} setNotice={setNotice} />
+        )}
+        {tab === 'mine' && (
+          <MyList
+            save={save}
+            signedIn={!!account}
+            onPick={pick}
+            onNew={() => setEditing(true)}
+            onAccount={() => onAccount()}
+            onProfile={() => account && onCreator(account.user.id)}
+            onCreator={onCreator}
+            setNotice={setNotice}
+          />
+        )}
 
         {notice && (
           <div className="level-notice" role="status">
@@ -337,8 +360,24 @@ function Rating({ info }: { info: RaceLevelInfo }) {
   );
 }
 
-/** One player's level in a list. */
-function PlayerLevelRow({ info, save, onPick, action, extra }: { info: RaceLevelInfo; save: SaveData; onPick: (id: string) => void; action?: ReactNode; extra?: ReactNode }) {
+/** One player's level in a list. `onCreator`: its maker's name opens their profile; `byline: false` leaves the name out (their own profile). */
+export function PlayerLevelRow({
+  info,
+  save,
+  onPick,
+  onCreator,
+  byline = true,
+  action,
+  extra,
+}: {
+  info: RaceLevelInfo;
+  save: SaveData;
+  onPick: (id: string) => void;
+  onCreator?: (creatorId: number) => void;
+  byline?: boolean;
+  action?: ReactNode;
+  extra?: ReactNode;
+}) {
   const def = levelDef(info);
   const open = drivable(info);
   const best = save.levelBest[info.id] ?? 0;
@@ -354,10 +393,23 @@ function PlayerLevelRow({ info, save, onPick, action, extra }: { info: RaceLevel
         <>
           <div className="level-place">
             {t(def.place)}
-            {!info.mine && (
+            {!info.mine && byline && (
               <>
                 {SEP}
-                {t('by {name}', { name: info.creator.username })}
+                {onCreator ? (
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={(e) => {
+                      e.stopPropagation(); // not picking the level
+                      onCreator(info.creator.id);
+                    }}
+                  >
+                    {t('by {name}', { name: info.creator.username })}
+                  </button>
+                ) : (
+                  t('by {name}', { name: info.creator.username })
+                )}
               </>
             )}
             {SEP}
@@ -447,6 +499,40 @@ function useSentinel(onVisible: () => void) {
   return ref;
 }
 
+/**
+ * Opens (buys) a player's level for the signed-in player, saying what's missing first (an account, coins) and what
+ * went wrong after. `replace` gets the level's new details (bought, or a price its maker changed meanwhile).
+ */
+export async function openPlayerLevel(
+  info: RaceLevelInfo,
+  ctx: { signedIn: boolean; bank: number; onAccount: () => void; onCoins: () => void; setNotice: (n: Notice) => void; replace: (info: RaceLevelInfo) => void },
+): Promise<RaceLevelInfo | null> {
+  if (!ctx.signedIn) {
+    ctx.setNotice({ text: t("Sign in to open players' levels: they stay in your account."), action: { label: t('Sign in'), run: ctx.onAccount } });
+    return null;
+  }
+  if (ctx.bank < info.price) {
+    sound.play('denied');
+    ctx.setNotice({ text: t('You need {n} more coins to open “{name}”.', { n: info.price - ctx.bank, name: info.name }), action: { label: t('Get coins'), run: ctx.onCoins } });
+    return null;
+  }
+  try {
+    const level = await buyLevel(info);
+    ctx.replace(level);
+    selectLevel(level.id);
+    sound.play('buy');
+    return level;
+  } catch (e) {
+    sound.play('denied');
+    // The creator changed the price since the list loaded: show the new one, and let the player decide again.
+    const changed = e instanceof ApiFailure && e.code === 'price_changed' ? (e.body.level as RaceLevelInfo | undefined) : undefined;
+    if (changed) ctx.replace(changed);
+    const short = e instanceof ApiFailure && e.code === 'not_enough_coins';
+    ctx.setNotice({ text: errorText(e), ...(short ? { action: { label: t('Get coins'), run: ctx.onCoins } } : {}) });
+    return null;
+  }
+}
+
 function PlayerList({
   save,
   signedIn,
@@ -454,6 +540,7 @@ function PlayerList({
   onBought,
   onAccount,
   onCoins,
+  onCreator,
   setNotice,
 }: {
   save: SaveData;
@@ -462,6 +549,7 @@ function PlayerList({
   onBought: () => void;
   onAccount: () => void;
   onCoins: () => void;
+  onCreator: (creatorId: number) => void;
   setNotice: (n: Notice | null) => void;
 }) {
   const [sort, setSort] = useState<'top' | 'new'>('top');
@@ -470,36 +558,10 @@ function PlayerList({
   const sentinel = useSentinel(list.more);
 
   const open = async (info: RaceLevelInfo) => {
-    if (!signedIn) {
-      setNotice({ text: t("Sign in to open players' levels: they stay in your account."), action: { label: t('Sign in'), run: onAccount } });
-      return;
-    }
-    if (save.bank < info.price) {
-      sound.play('denied');
-      setNotice({ text: t('You need {n} more coins to open “{name}”.', { n: info.price - save.bank, name: info.name }), action: { label: t('Get coins'), run: onCoins } });
-      return;
-    }
     setBusy(info.id);
-    try {
-      // The server can only spend coins it knows about: send this device's first.
-      if (!(await flushSave())) throw new Error(t("You're offline. Connect to the internet to open levels."));
-      const res = await api.unlockLevel(info.id, info.price);
-      takeServerSave(res.save);
-      rememberLevel(res.level);
-      list.replace(res.level);
-      selectLevel(res.level.id);
-      onBought();
-      sound.play('buy');
-    } catch (e) {
-      sound.play('denied');
-      // The creator changed the price since the list loaded: show the new one, and let the player decide again.
-      const level = e instanceof ApiFailure && e.code === 'price_changed' ? (e.body.level as RaceLevelInfo | undefined) : undefined;
-      if (level) list.replace(level);
-      const short = e instanceof ApiFailure && e.code === 'not_enough_coins';
-      setNotice({ text: errorText(e), ...(short ? { action: { label: t('Get coins'), run: onCoins } } : {}) });
-    } finally {
-      setBusy(null);
-    }
+    const level = await openPlayerLevel(info, { signedIn, bank: save.bank, onAccount, onCoins, setNotice, replace: list.replace });
+    setBusy(null);
+    if (level) onBought();
   };
 
   return (
@@ -519,6 +581,7 @@ function PlayerList({
           info={info}
           save={save}
           onPick={onPick}
+          onCreator={onCreator}
           action={
             drivable(info) ? undefined : (
               <button className="btn btn-buy btn-small" disabled={busy !== null} onClick={() => void open(info)} aria-label={t('Open for {n} coins', { n: info.price })}>
@@ -559,6 +622,8 @@ function MyList({
   onPick,
   onNew,
   onAccount,
+  onProfile,
+  onCreator,
   setNotice,
 }: {
   save: SaveData;
@@ -566,6 +631,9 @@ function MyList({
   onPick: (id: string) => void;
   onNew: () => void;
   onAccount: () => void;
+  /** The player's own profile, as others see it. */
+  onProfile: () => void;
+  onCreator: (creatorId: number) => void;
   setNotice: (n: Notice | null) => void;
 }) {
   const [levels, setLevels] = useState<RaceLevelInfo[]>(myLevels);
@@ -627,7 +695,14 @@ function MyList({
           <span className="muted">{t('Choose the place, hills, mud, gravity and price')}</span>
         </span>
       </button>
-      {made.length > 0 && <h3 className="level-heading">{t('Made by you')}</h3>}
+      {made.length > 0 && (
+        <h3 className="level-heading level-heading-row">
+          <span>{t('Made by you')}</span>
+          <button type="button" className="btn btn-ghost btn-small" onClick={onProfile}>
+            <UserIcon size={16} /> {t('Your profile')}
+          </button>
+        </h3>
+      )}
       {made.map((info) => (
         <PlayerLevelRow
           key={info.id}
@@ -648,15 +723,26 @@ function MyList({
             </div>
           }
           action={
-            <button className="btn btn-ghost btn-small" disabled={busy !== null} onClick={() => void toggleListed(info)}>
-              {busy === info.id ? '…' : info.status === 'published' ? t('Hide') : t('List')}
-            </button>
+            <>
+              {info.status === 'published' && (
+                <ShareButton
+                  className="btn-small"
+                  iconOnly
+                  label={t('Share “{name}”', { name: info.name })}
+                  text={() => levelShareText(info.name)}
+                  url={() => levelLink(info.id)}
+                />
+              )}
+              <button className="btn btn-ghost btn-small" disabled={busy !== null} onClick={() => void toggleListed(info)}>
+                {busy === info.id ? '…' : info.status === 'published' ? t('Hide') : t('List')}
+              </button>
+            </>
           }
         />
       ))}
       {bought.length > 0 && <h3 className="level-heading">{t('Opened by you')}</h3>}
       {bought.map((info) => (
-        <PlayerLevelRow key={info.id} info={info} save={save} onPick={onPick} />
+        <PlayerLevelRow key={info.id} info={info} save={save} onPick={onPick} onCreator={onCreator} />
       ))}
       {loading && levels.length === 0 && <div className="list-state muted">{t('Loading your levels…')}</div>}
       {!loading && levels.length === 0 && (

@@ -1,26 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bus, type RunResult } from './bus';
 import { sound } from './game/audio/sound';
-import { setTestDrive, type LevelDef } from './game/levels';
+import { setTestDrive, setTrialDrive, type LevelDef } from './game/levels';
+import { forgetOpenedLink, installed, readOpenedLink, type OpenedLink } from './links';
 import { PhaserView } from './game/PhaserView';
 import { onProgressReload } from './net/sync';
 import { loadSave, writeSave } from './storage';
 import { AccountScreen } from './ui/Account';
 import { CoinStore } from './ui/Coins';
+import { CreatorProfile } from './ui/Creator';
 import { Garage } from './ui/Garage';
 import { Hud } from './ui/Hud';
 import { Leaderboard } from './ui/Leaderboard';
 import { Levels } from './ui/Levels';
 import { KeyHint, Pedals } from './ui/Pedals';
 import { GameOver, PauseMenu, RotateHint, TitleScreen } from './ui/Screens';
+import { Landing, SharedLevel } from './ui/SharedLink';
 
-type Screen = 'title' | 'playing' | 'paused' | 'over' | 'garage' | 'levels' | 'account' | 'leaderboard' | 'coins';
+type Screen = 'title' | 'playing' | 'paused' | 'over' | 'garage' | 'levels' | 'account' | 'leaderboard' | 'coins' | 'landing' | 'link' | 'creator';
 
 /** Menus shown over the game's start line (the scene waits behind them, ready to go). */
-const AT_START: readonly Screen[] = ['title', 'account', 'leaderboard'];
+const AT_START: readonly Screen[] = ['title', 'account', 'leaderboard', 'landing', 'link'];
+
+/**
+ * The level link the game was opened with (links.ts). In a browser it first shows the ways to get the app or to
+ * play here; the installed game goes straight to the level.
+ */
+const OPENED = readOpenedLink();
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>('title');
+  const [screen, setScreen] = useState<Screen>(OPENED ? (installed ? 'link' : 'landing') : 'title');
+  const [link] = useState<OpenedLink | null>(OPENED);
   const [result, setResult] = useState<RunResult | null>(null);
   const [save, setSave] = useState(loadSave);
   const [muted, setMuted] = useState(save.muted);
@@ -28,6 +38,8 @@ export function App() {
   const [accountBack, setAccountBack] = useState<Screen>('title');
   const [boardBack, setBoardBack] = useState<Screen>('title');
   const [coinsBack, setCoinsBack] = useState<Screen>('title');
+  const [creatorBack, setCreatorBack] = useState<Screen>('title');
+  const [creatorId, setCreatorId] = useState(0);
   // The levels screen opens on the level editor (coming back from a test drive).
   const [levelsEditor, setLevelsEditor] = useState(false);
   // Remounts the menus when progress changes from outside (sign in or out, another device).
@@ -37,9 +49,16 @@ export function App() {
 
   useEffect(() => sound.setMuted(muted), [muted]);
 
+  // Reloading starts the game as usual once a link has been read.
+  useEffect(() => {
+    if (OPENED) forgetOpenedLink();
+  }, []);
+
   useEffect(
     () =>
       bus.on('game:over', (r) => {
+        // The free run from a link is over: driving the level again takes unlocking it.
+        if (r.trial) setTrialDrive(null);
         setResult(r);
         setSave(loadSave());
         setScreen('over');
@@ -86,6 +105,7 @@ export function App() {
 
   const toTitle = useCallback(() => {
     setTestDrive(null);
+    setTrialDrive(null);
     sound.resume();
     bus.emit('ui:title'); // restarts the scene, so it shows the car picked in the garage
     setResult(null);
@@ -112,6 +132,33 @@ export function App() {
     bus.emit('ui:restart');
     setResult(null);
     setScreen('playing');
+  }, []);
+
+  /** The one free run on a level from a shared link (links.ts): played instead of the saved level. */
+  const trialDrive = useCallback((def: LevelDef) => {
+    setTrialDrive(def);
+    sound.unlock();
+    sound.resume();
+    bus.emit('ui:restart');
+    setResult(null);
+    setScreen('playing');
+  }, []);
+
+  /** Back to the level from the link (after its free run): the start line behind it shows the saved level again. */
+  const backToLink = useCallback(() => {
+    setTrialDrive(null);
+    sound.resume();
+    bus.emit('ui:title');
+    setResult(null);
+    setSave(loadSave());
+    setScreen('link');
+  }, []);
+
+  const openCreator = useCallback((id: number, from: Screen) => {
+    sound.unlock();
+    setCreatorId(id);
+    setCreatorBack(from);
+    setScreen('creator');
   }, []);
 
   const backToEditor = useCallback(() => {
@@ -207,7 +254,7 @@ export function App() {
         <PauseMenu muted={muted} onResume={resume} onRestart={restart} onTitle={toTitle} onMute={toggleMute} />
       )}
       {screen === 'over' && result && (
-        <GameOver result={result} onRetry={restart} onGarage={openGarage} onTitle={toTitle} onAccount={() => openAccount('over')} onEditor={backToEditor} />
+        <GameOver result={result} onRetry={restart} onGarage={openGarage} onTitle={toTitle} onAccount={() => openAccount('over')} onEditor={backToEditor} onLevel={backToLink} />
       )}
       {screen === 'garage' && <Garage key={progressKey} onBack={toTitle} onDrive={restart} onCoins={() => openCoins('garage')} />}
       {screen === 'levels' && (
@@ -221,13 +268,38 @@ export function App() {
             openAccount('levels');
           }}
           onCoins={() => openCoins('levels')}
+          onCreator={(id) => openCreator(id, 'levels')}
           startInEditor={levelsEditor}
+        />
+      )}
+      {screen === 'landing' && link && <Landing link={link} onPlay={() => setScreen('link')} />}
+      {screen === 'link' && link && (
+        <SharedLevel
+          key={progressKey}
+          link={link}
+          onDrive={restart}
+          onTrial={trialDrive}
+          onAccount={() => openAccount('link')}
+          onCoins={() => openCoins('link')}
+          onCreator={(id) => openCreator(id, 'link')}
+          onClose={toTitle}
+        />
+      )}
+      {screen === 'creator' && (
+        <CreatorProfile
+          key={`${creatorId}:${progressKey}`}
+          creatorId={creatorId}
+          onBack={() => back(creatorBack)}
+          onDrive={restart}
+          onAccount={() => openAccount('creator')}
+          onCoins={() => openCoins('creator')}
         />
       )}
       {screen === 'coins' && <CoinStore onBack={() => back(coinsBack)} onAccount={() => openAccount('coins')} />}
       {screen === 'account' && <AccountScreen onBack={() => back(accountBack)} onLeaderboard={() => openLeaderboard('account')} />}
       {screen === 'leaderboard' && <Leaderboard onBack={() => back(boardBack)} onAccount={() => openAccount('leaderboard')} />}
-      <RotateHint />
+      {/* The landing is read before deciding to play, so it shows on an upright phone too. */}
+      {screen !== 'landing' && <RotateHint />}
     </div>
   );
 }

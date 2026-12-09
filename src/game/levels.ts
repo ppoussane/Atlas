@@ -195,6 +195,18 @@ export function setTestDrive(def: LevelDef | null): void {
 
 export const testDriveLevel = (): LevelDef | null => testDrive;
 
+/**
+ * A level opened from a shared link that this player can't drive yet: they get one run on it (links.ts). Played
+ * instead of the saved level; its coins and best distance count, but the level isn't theirs afterwards.
+ */
+let trialDrive: LevelDef | null = null;
+
+export function setTrialDrive(def: LevelDef | null): void {
+  trialDrive = def;
+}
+
+export const trialDriveLevel = (): LevelDef | null => trialDrive;
+
 export function starsFor(level: LevelDef, distance: number): number {
   return level.goals.filter((g) => distance >= g).length;
 }

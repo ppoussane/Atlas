@@ -5,6 +5,7 @@ import { PHYSICS_STEP, PPM, VIEW_MIN_H, VIEW_MIN_W } from '../../config';
 import { num, t } from '../../i18n';
 import { levelsFor, loadSave, writeSave, type SaveData } from '../../storage';
 import { telemetry } from '../../telemetry';
+import { takeWelcomeBonus } from '../../welcome';
 import { sound } from '../audio/sound';
 import { Backdrop } from '../art/backdrop';
 import { makePropTextures } from '../art/props';
@@ -16,7 +17,7 @@ import { Car, wrapAngle, type CarPart } from '../car/Car';
 import { getCar, type CarClass, type VehicleBody } from '../car/carData';
 import { paintedBody } from '../car/paints';
 import { applyUpgrades } from '../car/upgrades';
-import { getLevel, starsFor, testDriveLevel, type LevelDef } from '../levels';
+import { getLevel, starsFor, testDriveLevel, trialDriveLevel, type LevelDef } from '../levels';
 import { fetchLeader, isMine, type Leader } from '../../net/leader';
 import { ChunkManager, type LiveCoin, type LivePickup } from '../world/chunks';
 import { snowCoverAt, snowGripAt } from '../world/snow';
@@ -92,6 +93,8 @@ export class RaceScene extends Phaser.Scene {
   private save: SaveData = loadSave();
   /** Driving a level from the editor: nothing is saved or counted. */
   private testDrive = false;
+  /** The free run on a level from a shared link (setTrialDrive). */
+  private trial = false;
   /** The level's leaderboard record, once the server has said (see net/leader.ts). */
   private leader: Leader | null = null;
   /** Bumped on every (re)start, so a late answer about the leader doesn't reach the next run. */
@@ -126,8 +129,10 @@ export class RaceScene extends Phaser.Scene {
     this.mode = 'ready';
     this.save = loadSave();
     const test = testDriveLevel();
+    const trial = test ? null : trialDriveLevel();
     this.testDrive = test !== null;
-    this.level = test ?? getLevel(this.save.level);
+    this.trial = trial !== null;
+    this.level = test ?? trial ?? getLevel(this.save.level);
     this.leader = null;
     const token = ++this.runToken;
     this.theme = this.level.theme;
@@ -454,6 +459,7 @@ export class RaceScene extends Phaser.Scene {
     bus.emit('game:lights', { lit: 0, green: false, show: true });
     bus.emit('game:runstart', { levelId: this.level.id, carId: this.cls.id, test: this.testDrive });
     if (this.testDrive) this.toast(t('Test drive: no coins or records'), 'info');
+    else if (this.trial) this.toast(t('Free run from a shared link'), 'info');
   }
 
   private updateCountdown(dt: number): void {
@@ -677,10 +683,11 @@ export class RaceScene extends Phaser.Scene {
     const prevBest = saved.levelBest[this.level.id] ?? 0;
     const newBest = !this.testDrive && distance > prevBest;
     const earned = run.coins + run.bonus;
-    // A test drive from the level editor keeps nothing.
+    // A test drive from the level editor keeps nothing. A guest's first run in a browser earns half as much again.
+    const welcome = this.testDrive ? 0 : takeWelcomeBonus(earned);
     if (!this.testDrive) {
       this.save = writeSave({
-        bank: saved.bank + earned,
+        bank: saved.bank + earned + welcome,
         levelBest: { ...saved.levelBest, [this.level.id]: Math.max(prevBest, distance) },
       });
     }
@@ -701,6 +708,8 @@ export class RaceScene extends Phaser.Scene {
       flips: run.flips,
       bestAir: +run.bestAir.toFixed(1),
       test: this.testDrive,
+      trial: this.trial,
+      welcome,
       beatLeader: run.leaderPassed && this.leader ? { username: this.leader.username, distance: this.leader.distance } : null,
     };
     run.overTimer = reason === 'wreck' ? 1.3 : 0.9;

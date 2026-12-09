@@ -4365,3 +4365,370 @@ kbd {
     display: none;
   }
 }
+
+/* ------------------------------------------------------------------ sharing and shared links */
+
+/* A text-like button inside a line: a maker's name, the coins on a shared level. */
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--blue-dark);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.link-btn:hover {
+  color: var(--blue);
+}
+
+.btn-share {
+  color: #fff;
+  background: linear-gradient(180deg, #4fb4ff, var(--blue));
+  box-shadow: 0 4px 0 var(--blue-dark);
+}
+
+.btn-share:active {
+  box-shadow: 0 1px 0 var(--blue-dark);
+}
+
+.share-run {
+  align-self: center;
+}
+
+.level-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* A shared level: its picture and details beside what to do with it. */
+.card-shared {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 22px;
+  width: min(760px, 96vw);
+}
+
+.shared-art,
+.shared-side {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shared-side {
+  justify-content: center;
+}
+
+.shared-thumb {
+  position: relative;
+  flex: none;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #8fd0ff, #d8f0ff);
+  box-shadow: 0 4px 14px rgba(10, 30, 60, 0.18);
+}
+
+.shared-thumb .level-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.card h2.shared-name {
+  margin: 4px 0 0;
+  font-size: 26px;
+  text-align: start;
+}
+
+.shared-place,
+.shared-by {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.shared-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.shared-challenge {
+  margin: 2px 0 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-weight: 700;
+  color: #7a4b00;
+  background: #fff3c4;
+}
+
+.logo-shared {
+  align-items: center;
+}
+
+.logo-shared .logo-a {
+  font-size: 40px;
+}
+
+.shared-lead {
+  margin: 0;
+  text-align: center;
+  font-weight: 600;
+}
+
+.shared-goals {
+  justify-content: center;
+}
+
+.shared-unlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.shared-unlock .level-buy {
+  justify-content: center;
+}
+
+.shared-wallet {
+  font-size: 14px;
+}
+
+.card .shared-notice {
+  margin: 0;
+}
+
+/* The app's stores: badges, each saying "soon" until the app is published there. */
+.store-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.store-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  font-weight: 700;
+  font-size: 16px;
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+  background: #1d2433;
+  box-shadow: 0 4px 0 #0b0f18;
+}
+
+.store-bazaar {
+  background: linear-gradient(180deg, #3fbf6a, #20934a);
+  box-shadow: 0 4px 0 #156b35;
+}
+
+.store-myket {
+  background: linear-gradient(180deg, #4f8bff, #2a5fd6);
+  box-shadow: 0 4px 0 #1c419b;
+}
+
+.store-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.store-soon {
+  filter: saturate(0.55);
+}
+
+.soon-tag {
+  position: absolute;
+  top: -8px;
+  inset-inline-end: -4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: #4a2a00;
+  background: var(--gold);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+}
+
+/* After a guest's first run in a browser: its bonus, and the stores. */
+.get-app {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: #fff3c4;
+  color: #6b4100;
+}
+
+.get-app p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.get-app .store-btn {
+  padding: 7px 10px;
+  font-size: 14px;
+}
+
+.tally-welcome {
+  color: #8a5a00;
+  font-weight: 700;
+}
+
+.tally-welcome svg {
+  vertical-align: -2px;
+}
+
+/* ------------------------------------------------------------------ a level maker's profile */
+
+.creator-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 3px 10px rgba(10, 30, 60, 0.08);
+}
+
+.creator-avatar {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  font-size: 28px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15);
+}
+
+.creator-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.creator-name {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+
+.creator-note {
+  font-size: 13px;
+  color: var(--blue-dark);
+  font-weight: 600;
+}
+
+.creator-stats {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.creator-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 14px;
+  color: var(--ink-soft);
+  background: #eef4fb;
+}
+
+.creator-stat strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ink);
+}
+
+.creator-stat svg {
+  color: #ffc21a;
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  .card-shared {
+    flex-direction: column;
+  }
+}
+
+@media (max-height: 460px) {
+  .card-shared {
+    gap: 14px;
+  }
+  .shared-thumb {
+    aspect-ratio: 2 / 1;
+  }
+  .card h2.shared-name {
+    font-size: 20px;
+  }
+  .shared-place,
+  .shared-by,
+  .shared-challenge {
+    font-size: 13px;
+  }
+  .shared-challenge {
+    padding: 5px 9px;
+  }
+  .logo-shared .logo-a {
+    font-size: 28px;
+  }
+  .shared-lead {
+    font-size: 14px;
+  }
+  .store-btn {
+    padding: 7px 10px;
+    font-size: 14px;
+  }
+  .get-app {
+    gap: 6px;
+    padding: 7px 10px;
+  }
+  .get-app p {
+    font-size: 13px;
+  }
+  .creator-card {
+    padding: 10px 12px;
+  }
+  .creator-avatar {
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
+  }
+  .creator-name {
+    font-size: 18px;
+  }
+}

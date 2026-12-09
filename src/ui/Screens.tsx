@@ -8,10 +8,13 @@ import { isFa, num, setLang, t } from '../i18n';
 import { tx } from '../i18n/react';
 import { api, ApiFailure } from '../net/api';
 import { myLevels, rememberLevel } from '../net/levels';
+import { levelLink } from '../links';
 import { lastRunRank } from '../net/runs';
 import type { SaveData } from '../storage';
 import { SYNC_TEXT, useAccount } from './Account';
 import { levelName } from './Levels';
+import { runShareText, ShareButton } from './Share';
+import { StoreButtons } from './SharedLink';
 import {
   BikeIcon,
   CarIcon,
@@ -19,6 +22,7 @@ import {
   FlagIcon,
   FuelIcon,
   GarageIcon,
+  GiftIcon,
   HomeIcon,
   MapIcon,
   PlayIcon,
@@ -244,6 +248,20 @@ function RateLevel({ levelId }: { levelId: string }) {
   );
 }
 
+/** After a guest's first run in a browser, with its bonus coins: the game in the stores. */
+function GetTheApp() {
+  const [soon, setSoon] = useState<string | null>(null);
+  return (
+    <div className="get-app">
+      <p>
+        <GiftIcon size={18} /> {t('50% more coins for your first run! Get the app to keep playing:')}
+      </p>
+      <StoreButtons onSoon={setSoon} />
+      {soon && <small role="status">{soon}</small>}
+    </div>
+  );
+}
+
 export function GameOver({
   result,
   onRetry,
@@ -251,6 +269,7 @@ export function GameOver({
   onTitle,
   onAccount,
   onEditor,
+  onLevel,
 }: {
   result: RunResult;
   onRetry: () => void;
@@ -259,6 +278,8 @@ export function GameOver({
   onAccount: () => void;
   /** After a test drive: back to the level editor. */
   onEditor: () => void;
+  /** After the free run on a level from a link: back to that level, to unlock it. */
+  onLevel: () => void;
 }) {
   const reason =
     result.bike && result.reason === 'flip' ? { title: t('Rider down!'), icon: REASONS.flip.icon } : REASONS[result.reason];
@@ -346,6 +367,15 @@ export function GameOver({
             </button>
           )}
           {account && isUserLevelId(result.levelId) && <RateLevel levelId={result.levelId} />}
+          {result.welcome > 0 && <GetTheApp />}
+          {result.distance > 0 && (
+            <ShareButton
+              className="btn-small share-run"
+              label={t('Share your run')}
+              text={() => runShareText(level, result.distance, result.stars)}
+              url={() => levelLink(result.levelId, result.distance)}
+            />
+          )}
         </div>
 
         <div className="result-side">
@@ -376,6 +406,16 @@ export function GameOver({
                 <CoinIcon size={18} /> {num(result.bonus)}
               </span>
             </div>
+            {result.welcome > 0 && (
+              <div className="tally-row tally-welcome">
+                <span>
+                  <GiftIcon size={16} /> {t('Welcome bonus +50%')}
+                </span>
+                <span className="tally-value">
+                  <CoinIcon size={18} /> {num(result.welcome)}
+                </span>
+              </div>
+            )}
             <div className="tally-row tally-total">
               <span>{t('Total coins')}</span>
               <span className="tally-value">
@@ -385,9 +425,15 @@ export function GameOver({
           </div>
           <p className="sub teaser">{t('Spend your coins in the garage on upgrades and new cars.')}</p>
 
-          <button className="btn btn-primary" onClick={onRetry} autoFocus>
-            <RestartIcon /> {t('Drive again')}
-          </button>
+          {result.trial ? (
+            <button className="btn btn-primary" onClick={onLevel} autoFocus>
+              <PlayIcon /> {t('Keep driving {level}', { level })}
+            </button>
+          ) : (
+            <button className="btn btn-primary" onClick={onRetry} autoFocus>
+              <RestartIcon /> {t('Drive again')}
+            </button>
+          )}
           <div className="btn-row btn-row-even">
             <button className="btn" onClick={onGarage}>
               <GarageIcon /> {t('Garage')}

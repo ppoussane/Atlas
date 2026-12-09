@@ -161,6 +161,16 @@ export interface RaceLevelList {
   total: number;
 }
 
+/** A player who makes levels, as anyone sees them: GET /api/race/creators/:id (404 creator_not_found). */
+export interface RaceCreatorProfile {
+  /** `since`: when they made their account. */
+  creator: { id: number; username: string; since: string };
+  /** Their listed levels, best rated first (a player has 30 at most). */
+  levels: RaceLevelInfo[];
+  /** Over those levels: plays, opens, and the average stars from all their ratings. */
+  stats: { levels: number; plays: number; unlocks: number; rating: number; ratings: number };
+}
+
 export interface RaceLevelCreate {
   name: string;
   settings: UserLevelSettings;

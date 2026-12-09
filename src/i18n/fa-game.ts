@@ -202,6 +202,7 @@ const CONTENT: Record<string, string> = {
 
   // Messages during the race (scenes/RaceScene.ts)
   'Test drive: no coins or records': 'رانندگی آزمایشی: بدون سکه و رکورد',
+  'Free run from a shared link': 'دور رایگان از لینک',
   'Heavy snow! The road is slippery': 'برف سنگین! جاده لغزنده است',
   "It's starting to snow": 'کم‌کم برف می‌بارد',
   'The snow has stopped': 'برف بند آمد',

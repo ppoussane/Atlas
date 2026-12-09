@@ -198,6 +198,23 @@ build into `dist/`, for serving at `/jaddeh/`), `npm test` (the save rules), `np
   progress, and only at the price the player was shown (if the maker changed it meanwhile, the player sees the new
   price first). A player may have 30 levels and make 5 a day; they can hide their own levels, and admins can
   remove any (admin panel, Jaddeh page). Bought and own levels are kept on the device, so they play offline too.
+- **Makers' profiles**: a maker's name on a players' level (in the lists and on a shared level) opens their profile:
+  when they joined, their listed levels best rated first, how often those were opened and played, and their average
+  rating (`GET /api/race/creators/:id`). Mine has "Your profile", to see yours as others do.
+- **Sharing**: makers share their listed levels (from Mine, their profile, and the notice after publishing), and every
+  player can share a run from the game over card, with the distance reached and its stars. Phones open their share
+  sheet; elsewhere the link is copied. A link names the level and the distance to beat:
+  `https://charehco.ir/jaddeh/l/u12?d=1500` (`src/links.ts`).
+- **Opening a shared link**: an installed copy opens on the level's card (Android sends links under `/jaddeh/` to the
+  web app added to the home screen). A browser shows a landing page, upright phones included: the level and the
+  friend's distance, buttons for Cafe Bazaar and Myket ("Soon" until their addresses are filled in `STORES` in
+  `src/links.ts`), and "Play online", which opens the level's card right there. A level the player hasn't unlocked
+  can be driven **once for free** on each device; after that it unlocks as usual (players' levels need an account).
+  For the Android app to open these links it needs an intent filter for `https://charehco.ir/jaddeh/l/`; the server
+  already publishes `/.well-known/assetlinks.json` from `ANDROID_PACKAGE` and `ANDROID_SHA256`.
+- **Welcome bonus**: a guest playing in a browser (not signed in, not an installed copy) gets **50% more coins** on
+  the first run that earns any, once per device (`src/welcome.ts`); the game over card shows it, with the store
+  buttons.
 - **Coins for money** (the coin store: the + on the coins, anywhere): packs of 3,000 to 120,000 coins, bought in the
   Android app through **Cafe Bazaar** or **Myket**. The server checks each purchase with the store before adding the
   coins (see "Coins for money" below). The web game shows the packs but has no store.
@@ -215,6 +232,8 @@ src/
   bus.ts                 events between the React UI and the game
   storage.ts             saves on the device: the guest's, each signed-in account's copy, and the sound setting
   progress.ts            garage and level actions: buy/select car, buy upgrade, buy a finish, paint, unlock/select level
+  links.ts               shared links: making and reading them, the stores' addresses, free runs from a link, sharing
+  welcome.ts             a browser guest's welcome bonus
   net/                   accounts: types.ts (the API, shared with the server), progress.ts (cleaning and merging
                          saves, shared with the server), session.ts (sign-in shared with Tarkib), sync.ts (cloud
                          saves), runs.ts (leaderboard runs), perks.ts (an admin's testing coins), levels.ts (players'
@@ -223,7 +242,8 @@ src/
                          ("Continue with Google"), api.ts
   telemetry.ts           live rpm, speed and gear for the dashboard
   App.tsx, ui/           menus, HUD, pedals, garage, levels (Levels.tsx) and the level editor (LevelEditor.tsx), coin
-                         store (Coins.tsx), dashboard, start lights, account, leaderboard
+                         store (Coins.tsx), shared links (SharedLink.tsx, Share.tsx), makers' profiles (Creator.tsx),
+                         dashboard, start lights, account, leaderboard
   game/
     createGame.ts        Phaser setup (WebGL, falls back to Canvas)
     scenes/RaceScene.ts  game loop: physics, camera, pickups, damage, bonuses
