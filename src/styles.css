@@ -4853,12 +4853,101 @@ kbd {
   gap: 8px;
 }
 
-.challenge-prize {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.challenge-counted {
   font-weight: 700;
+  color: #17673a;
+}
+
+/* The player's challenge wins and badges, at the top of the challenges (ui/Badges.tsx). */
+.challenge-record {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 3px 10px rgba(10, 30, 60, 0.08);
+}
+
+.challenge-record-new {
+  background: linear-gradient(135deg, #fff4c7, #fff 70%);
+  animation: pop-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.record-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.record-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.record-title {
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.record-badge {
+  font-weight: 700;
+  color: var(--blue-dark);
+}
+
+.record-new {
+  font-weight: 800;
   color: #8a5a00;
+}
+
+.badge-medal {
+  flex: none;
+}
+
+.badge-medal.badge-dim {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+
+.badge-shelf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.badge-slot {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 34px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.badge-slot.earned small {
+  color: var(--ink);
+}
+
+.creator-card .badge-shelf {
+  grid-column: 1 / -1;
+}
+
+/* A player's best badge, next to their name (leaderboards, profiles). */
+.top-badge {
+  display: inline-flex;
+  flex: none;
+  vertical-align: -3px;
+}
+
+.board-name .top-badge {
+  margin-inline-start: 4px;
 }
 
 .challenge-form {
@@ -4966,7 +5055,7 @@ kbd {
   color: inherit;
 }
 
-/* After a challenge's run: whether it got past the distance, and the prize. */
+/* After a challenge's run: whether it got past the distance, and the win (with a new badge). */
 .challenge-outcome {
   padding: 8px 14px;
   border-radius: 12px;
@@ -4990,6 +5079,21 @@ kbd {
   color: #17673a;
   background: #e6f7ec;
   animation: pop-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.challenge-wins {
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+.challenge-wins .badge-medal {
+  vertical-align: -5px;
+}
+
+.challenge-new-badge {
+  margin-top: 2px;
+  font-weight: 800;
+  color: #8a5a00;
 }
 
 @media (max-height: 460px) {

@@ -109,8 +109,8 @@ export interface RaceRunResult {
   rank: number | null;
   /** Challenges this run won (only when it won some). */
   challenges?: RaceChallengeWin[];
-  /** The account's save with the prize in it, when one was paid. */
-  save?: RaceSaveResponse;
+  /** With `challenges`: the player's counted challenge wins after this run (their badges come from it). */
+  wins?: number;
 }
 
 export interface RaceBoardRow {
@@ -119,6 +119,8 @@ export interface RaceBoardRow {
   username: string;
   distance: number;
   carId: string;
+  /** Challenges they've won that count: their badge comes from it (see challengeRules.ts). */
+  wins: number;
 }
 
 export interface RaceBoard {
@@ -195,15 +197,15 @@ export interface RaceChallenge {
   /** The challenged player's best counted run on the level since accepting (null: none yet). */
   best: number | null;
   winnerId: number | null;
-  /** Coins the game paid the winner (0: none, e.g. past the day's limit). */
-  prize: number;
+  /** Whether the win counts towards the winner's total (not when it's past the day's limit; see challengeRules.ts). */
+  counted: boolean;
 }
 
 export interface RaceChallengeList {
   /** Those still going, and those that ended in the last week, newest first. */
   challenges: RaceChallenge[];
-  /** The account's save as the server has it, so prizes (and other coins the server added) show at once. */
-  save: RaceSaveResponse;
+  /** The player's counted challenge wins, all time: their badges come from it. */
+  wins: number;
 }
 
 export interface RaceChallengeLevel {
@@ -230,8 +232,8 @@ export interface RaceChallengeWin {
   id: number;
   /** The challenger, whose distance it beat. */
   rival: string;
-  /** Coins paid (0 past the day's limit). */
-  prize: number;
+  /** Whether it counts towards the player's total (not when it's past the day's limit). */
+  counted: boolean;
 }
 
 export interface RaceCreatorProfile {
@@ -241,6 +243,8 @@ export interface RaceCreatorProfile {
   levels: RaceLevelInfo[];
   /** Over those levels: plays, opens, and the average stars from all their ratings. */
   stats: { levels: number; plays: number; unlocks: number; rating: number; ratings: number };
+  /** Challenges they've won that count: their badges come from it. */
+  wins: number;
 }
 
 export interface RaceLevelCreate {

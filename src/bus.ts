@@ -70,6 +70,8 @@ export interface RunRank {
   rank: number | null;
   /** Challenges the run won. */
   challenges?: RaceChallengeWin[];
+  /** With `challenges`: the player's counted challenge wins after the run (their badges come from it). */
+  wins?: number;
 }
 
 type Events = {

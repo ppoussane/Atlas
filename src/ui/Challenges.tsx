@@ -1,5 +1,6 @@
-// Challenges between players (net/challenges.ts; rules in net/challengeRules.ts): requests to answer, the ones the
-// player is taking on, the ones they sent, and how the last week's ended; and the form that sends a new one.
+// Challenges between players (net/challenges.ts; rules in net/challengeRules.ts): the player's wins and badges,
+// requests to answer, the ones the player is taking on, the ones they sent, and how the last week's ended; and the
+// form that sends a new one.
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { getLevel } from '../game/levels';
@@ -7,11 +8,12 @@ import { isUserLevelId } from '../game/userLevels';
 import { num, t } from '../i18n';
 import { tx } from '../i18n/react';
 import { api } from '../net/api';
-import { CHALLENGE_HOURS, CHALLENGE_PRIZE, CHALLENGE_PRIZES_PER_DAY, CHALLENGE_REQUEST_DAYS } from '../net/challengeRules';
-import { attentionCount, knownChallenges, loadChallenges, markChallengesSeen, onChallenges, putChallenge } from '../net/challenges';
+import { CHALLENGE_HOURS, CHALLENGE_REQUEST_DAYS, COUNTED_WINS_PER_DAY, type ChallengeBadge } from '../net/challengeRules';
+import { attentionCount, knownChallenges, knownWins, loadChallenges, markBadgeSeen, markChallengesSeen, onChallenges, putChallenge, unseenBadge } from '../net/challenges';
 import type { RaceChallenge, RaceChallengeLevel, RaceLevelInfo } from '../net/types';
 import { loadSave } from '../storage';
 import { useAccount } from './Account';
+import { ChallengeRecord } from './Badges';
 import { Avatar } from './Creator';
 import { ChevronIcon, CoinIcon, PlayIcon, SwordsIcon, UserIcon } from './icons';
 import { errorText, levelName } from './Levels';
@@ -25,11 +27,11 @@ export interface ChallengeDraft {
   levelId?: string;
 }
 
-/** The signed-in player's challenges (null until loaded) and how many want their attention; follows changes. */
-export function useChallenges(): { challenges: RaceChallenge[] | null; attention: number } {
+/** The signed-in player's challenges and counted wins (null until loaded), and how many want their attention; follows changes. */
+export function useChallenges(): { challenges: RaceChallenge[] | null; wins: number | null; attention: number } {
   const [, setTick] = useState(0);
   useEffect(() => onChallenges(() => setTick((n) => n + 1)), []);
-  return { challenges: knownChallenges(), attention: attentionCount() };
+  return { challenges: knownChallenges(), wins: knownWins(), attention: attentionCount() };
 }
 
 /** The time now, again every `everyMs`: for the time left on challenges. */
@@ -77,7 +79,9 @@ export function Challenges({
   onProfile: (userId: number) => void;
 }) {
   const { account } = useAccount();
-  const { challenges } = useChallenges();
+  const { challenges, wins } = useChallenges();
+  /** A badge earned since the player was last told, announced while the screen is open. */
+  const [fresh, setFresh] = useState<ChallengeBadge | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [form, setForm] = useState<ChallengeDraft | null>(draft);
   const [busy, setBusy] = useState<number | null>(null);
@@ -99,6 +103,15 @@ export function Challenges({
   useEffect(() => {
     if (challenges) markChallengesSeen();
   }, [challenges]);
+
+  // A new badge (won since the player last looked, say when time ran out on a challenge they sent) is announced once.
+  useEffect(() => {
+    if (wins === null) return;
+    const badge = unseenBadge(wins);
+    if (!badge) return;
+    setFresh(badge);
+    markBadgeSeen(wins);
+  }, [wins]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (form ? setForm(null) : onBack());
@@ -176,16 +189,9 @@ export function Challenges({
       default:
         title = mine ? tx('You took back your challenge to {name}', { name: name(c) }) : tx('{name} took back their challenge', { name: name(c) });
     }
-    const prize =
-      c.status === 'finished' && won ? (
-        c.prize > 0 ? (
-          <span className="challenge-prize">
-            <CoinIcon size={16} /> {t('+{n} coins', { n: c.prize })}
-          </span>
-        ) : (
-          <span className="muted">{t('No prize: daily limit')}</span>
-        )
-      ) : null;
+    // A win adds to the player's count, unless it was past the day's limit.
+    const counted =
+      c.status === 'finished' && won ? <span className={c.counted ? 'challenge-counted' : 'muted'}>{c.counted ? t('+1 win') : t('Not counted: daily limit')}</span> : null;
     return row(
       c,
       title,
@@ -197,10 +203,10 @@ export function Challenges({
             {mine ? t('Their best: {n} m', { n: c.best }) : t('Your best: {n} m', { n: c.best })}
           </>
         )}
-        {prize && (
+        {counted && (
           <>
             {SEP}
-            {prize}
+            {counted}
           </>
         )}
       </>,
@@ -255,6 +261,7 @@ export function Challenges({
             </div>
           )}
           {account && !challenges && !failed && <div className="list-state muted">{t('Loading your challenges…')}</div>}
+          {account && challenges && wins !== null && <ChallengeRecord wins={wins} fresh={fresh} />}
           {account && challenges && list.length === 0 && !form && <div className="list-state">{t("No challenges yet. Send one: pick a player and a level you've driven.")}</div>}
 
           {requests.length > 0 && <h3 className="level-heading">{t('Requests')}</h3>}
@@ -343,7 +350,7 @@ export function Challenges({
         )}
 
         <footer className="garage-foot">
-          <span className="foot-hint">{t('Dare a player to beat your best on a level. The winner gets {n} coins.', { n: CHALLENGE_PRIZE })}</span>
+          <span className="foot-hint">{t('Dare a player to beat your best on a level. Wins earn badges.')}</span>
           {account && (
             <button className="btn btn-primary btn-drive" onClick={() => setForm({})} disabled={form !== null}>
               <SwordsIcon /> {t('New challenge')}
@@ -441,10 +448,9 @@ function ChallengeForm({ draft, onClose, onSent }: { draft: ChallengeDraft; onCl
         )}
       </div>
       <p className="sub">
-        {t('Once they accept, they have {h} hours to beat your best. The winner gets {n} coins, up to {k} prizes a day.', {
+        {t('Once they accept, they have {h} hours to beat your best. Wins earn badges: up to {k} count each day, one per rival.', {
           h: CHALLENGE_HOURS,
-          n: CHALLENGE_PRIZE,
-          k: CHALLENGE_PRIZES_PER_DAY,
+          k: COUNTED_WINS_PER_DAY,
         })}{' '}
         {t("A request that isn't answered in {d} days lapses.", { d: CHALLENGE_REQUEST_DAYS })}
       </p>

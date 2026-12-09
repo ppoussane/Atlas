@@ -198,9 +198,12 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
   their profile, or by typing their username. They have 3 days to accept or decline; once they accept they get **24
   hours**, and every run of theirs on that level that the server counts goes towards it (Save and quit included). The
   first one past your distance wins; if none does in time, you win. The road shows the distance as a flag with your
-  name, passing it sets off a "Challenge won!" banner, and the game over card says how it went. The game pays the
-  winner **300 coins**, at most 3 prizes a day and one from the same rival; there is no betting. One challenge at a
-  time between two players, and 10 open ones at most. A player's level can be used while it is listed, and the player
+  name, passing it sets off a "Challenge won!" banner, and the game over card says how it went. Nothing is paid or
+  staked: a win adds to the winner's **count of challenges won**, at most 3 a day and one against the same rival (a
+  win past that still shows as a win), and the count earns **badges** at 1, 5, 15, 30, 60 and 100 wins (bronze,
+  silver, gold, platinum, diamond, legend). The challenges screen shows your count, your badges and the next one, and
+  announces a new badge once; profiles show a player's count and badges, and leaderboards their best badge next to
+  their name. One challenge at a time between two players, and 10 open ones at most. A player's level can be used while it is listed, and the player
   challenged can drive it during the challenge without opening it. Rules in `src/net/challengeRules.ts`; the server
   settles challenges when they are read (`server/src/challenges.ts`), so nothing has to watch the clock.
 - **Players' levels** (the Levels screen has three tabs: Jaddeh, Players' and Mine). Signed-in players make levels
@@ -257,8 +260,8 @@ src/
                          store), google.ts ("Continue with Google"), api.ts
   telemetry.ts           live rpm, speed and gear for the dashboard
   App.tsx, ui/           menus, HUD, pedals, garage, levels (Levels.tsx) and the level editor (LevelEditor.tsx), coin
-                         store (Coins.tsx), shared links (SharedLink.tsx, Share.tsx), makers' profiles (Creator.tsx),
-                         challenges (Challenges.tsx),
+                         store (Coins.tsx), shared links (SharedLink.tsx, Share.tsx), players' profiles (Creator.tsx),
+                         challenges (Challenges.tsx) and their badges (Badges.tsx),
                          dashboard, start lights, account, leaderboard
   game/
     createGame.ts        Phaser setup (WebGL, falls back to Canvas)
@@ -311,8 +314,8 @@ src/
   stores set the real prices).
 - **Players' levels:** the editor's ranges, prices and the maker's share in `src/game/userLevels.ts`; how many levels a
   player may make, and how "top rated" weighs few votes, in `server/src/userlevels.ts`.
-- **Challenges:** the prize, the time to beat a distance, how long a request waits, the daily prize limit and how many
-  challenges a player may have open, in `src/net/challengeRules.ts`.
+- **Challenges:** the time to beat a distance, how long a request waits, how many wins count a day, how many
+  challenges a player may have open, and the badges and the wins they take, in `src/net/challengeRules.ts`.
 
 ### Adding a level
 

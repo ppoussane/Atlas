@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CHALLENGE_BADGES, nextBadge, topBadge } from '../src/net/challengeRules';
 import { needsAttention } from '../src/net/challenges';
 import type { RaceChallenge } from '../src/net/types';
 
@@ -24,7 +25,7 @@ function challenge(sent: boolean, fields: Partial<RaceChallenge>): RaceChallenge
     finishedAt: null,
     best: null,
     winnerId: null,
-    prize: 0,
+    counted: false,
     ...fields,
   };
 }
@@ -55,5 +56,27 @@ describe('the challenges badge', () => {
     expect(needsAttention([challenge(false, { status: 'declined', finishedAt: at(11) })], ME, SEEN)).toBe(0);
     expect(needsAttention([challenge(true, { status: 'cancelled', finishedAt: at(11) })], ME, SEEN)).toBe(0);
     expect(needsAttention([challenge(false, { status: 'cancelled', finishedAt: at(11) })], ME, SEEN)).toBe(0);
+  });
+});
+
+describe('badges for challenges won', () => {
+  it('climb with the count of wins, from the first', () => {
+    expect(topBadge(0)).toBeNull();
+    expect(topBadge(1)?.id).toBe('bronze');
+    expect(topBadge(4)?.id).toBe('bronze');
+    expect(topBadge(5)?.id).toBe('silver');
+    expect(topBadge(1000)?.id).toBe('legend');
+  });
+
+  it('say which one comes next, until they are all earned', () => {
+    expect(nextBadge(0)).toEqual({ id: 'bronze', wins: 1 });
+    expect(nextBadge(5)).toEqual({ id: 'gold', wins: 15 });
+    expect(nextBadge(CHALLENGE_BADGES.at(-1)!.wins)).toBeNull();
+  });
+
+  it('each take more wins than the one before', () => {
+    const wins = CHALLENGE_BADGES.map((b) => b.wins);
+    expect(wins).toEqual([...wins].sort((a, b) => a - b));
+    expect(new Set(wins).size).toBe(wins.length);
   });
 });

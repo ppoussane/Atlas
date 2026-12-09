@@ -7,6 +7,7 @@ import { api, isOffline } from '../net/api';
 import type { RaceBoard, RaceBoardRow } from '../net/types';
 import { loadSave } from '../storage';
 import { useAccount } from './Account';
+import { TopBadge } from './Badges';
 import { ChevronIcon, SwordsIcon, TrophyIcon, UserIcon } from './icons';
 import { levelName } from './Levels';
 
@@ -21,6 +22,8 @@ function Row({ row, mine, onProfile, onChallenge }: { row: RaceBoardRow; mine: b
         <button type="button" className="link-btn" onClick={onProfile}>
           {row.username}
         </button>
+        {/* Their best badge for challenges won. */}
+        <TopBadge wins={row.wins} />
         {mine && <em> {t('(you)')}</em>}
       </span>
       <span className="board-car">{t(getCar(row.carId).body.name)}</span>

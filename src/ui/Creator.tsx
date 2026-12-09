@@ -1,5 +1,6 @@
-// A level maker's profile: who they are, how their levels have done, and their listed levels to open and drive.
-// Opened from a maker's name in the level lists or on a shared level; makers see their own from Mine.
+// A player's profile: who they are, their challenge wins and badges, how their levels have done, and their listed
+// levels to open and drive. Opened from a name in the level lists, on a shared level, on a leaderboard or in the
+// challenges; makers see their own from Mine.
 
 import { useCallback, useEffect, useState } from 'react';
 import { getLevel } from '../game/levels';
@@ -11,6 +12,7 @@ import type { RaceCreatorProfile, RaceLevelInfo } from '../net/types';
 import { selectLevel } from '../progress';
 import { loadSave } from '../storage';
 import { useAccount } from './Account';
+import { BadgeShelf, TopBadge } from './Badges';
 import { ChevronIcon, CoinIcon, PlayIcon, StarIcon, SwordsIcon } from './icons';
 import { errorText, levelName, openPlayerLevel, PlayerLevelRow, type Notice } from './Levels';
 import { levelShareText, ShareButton } from './Share';
@@ -148,6 +150,12 @@ export function CreatorProfile({
                   <span className="creator-stat">
                     <strong>{num(stats.unlocks)}</strong> {t('opened')}
                   </span>
+                  <span className="creator-stat">
+                    <strong>
+                      <TopBadge wins={profile.wins} size={15} /> {num(profile.wins)}
+                    </strong>{' '}
+                    {t(profile.wins === 1 ? 'challenge won' : 'challenges won')}
+                  </span>
                   {stats.ratings > 0 && (
                     <span
                       className="creator-stat"
@@ -160,6 +168,7 @@ export function CreatorProfile({
                     </span>
                   )}
                 </div>
+                {profile.wins > 0 && <BadgeShelf wins={profile.wins} />}
               </section>
               {profile.levels.length > 0 && <h3 className="level-heading">{t('Levels by {name}', { name })}</h3>}
               {profile.levels.map((info) => (

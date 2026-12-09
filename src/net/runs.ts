@@ -6,7 +6,6 @@ import { api } from './api';
 import { forgetChallenges } from './challenges';
 import { forgetLeader } from './leader';
 import { currentAccount } from './session';
-import { takeServerSave } from './sync';
 
 let open: Promise<number | null> | null = null;
 let last: RunRank | null = null;
@@ -40,10 +39,9 @@ export function startRunReporting(): void {
       if (runId === null || !currentAccount()) return;
       try {
         const res = await api.finishRun(runId, { distance: result.distance, coins: result.coins + result.bonus, reason: result.reason });
-        last = { levelId: result.levelId, best: res.best, newBest: res.newBest, rank: res.rank, challenges: res.challenges };
+        last = { levelId: result.levelId, best: res.best, newBest: res.newBest, rank: res.rank, challenges: res.challenges, wins: res.wins };
         if (res.newBest) forgetLeader(result.levelId);
-        // A challenge won: its prize is in the save the server sent, and the list has changed.
-        if (res.save) takeServerSave(res.save);
+        // A challenge won: the list (and the player's count of wins) has changed.
         if (res.challenges) forgetChallenges();
         bus.emit('net:runresult', last);
       } catch {

@@ -1,12 +1,15 @@
 // Challenges between players, as this device knows them (rules in challengeRules.ts): the signed-in player's list from
-// the server, kept for the menus, and how many of them want the player's attention (the badge on the title screen).
+// the server, kept for the menus, how many of them want the player's attention (the badge on the title screen), and
+// the player's count of wins, with the badge it last announced.
 
+import { topBadge, type ChallengeBadge } from './challengeRules';
 import { api } from './api';
 import { currentAccount, onAccountChange } from './session';
-import { takeServerSave } from './sync';
 import type { RaceChallenge } from './types';
 
 let list: RaceChallenge[] | null = null;
+/** The player's counted wins, from the same answer as the list. */
+let wins = 0;
 let listFor: number | null = null;
 let loadedAt = 0;
 let loading: { userId: number; done: Promise<void> } | null = null;
@@ -15,6 +18,7 @@ let lastLoad = 0;
 let shownLoad = 0;
 const listeners = new Set<() => void>();
 const SEEN_KEY = 'road-atlas.challenges-seen';
+const BADGE_KEY = 'road-atlas.badge-seen';
 
 const notify = () => {
   for (const fn of [...listeners]) fn();
@@ -30,6 +34,12 @@ export function onChallenges(fn: () => void): () => void {
 export function knownChallenges(): RaceChallenge[] | null {
   const id = currentAccount()?.user.id ?? null;
   return id !== null && listFor === id ? list : null;
+}
+
+/** The signed-in player's counted challenge wins (null: not loaded yet, or nobody is signed in). */
+export function knownWins(): number | null {
+  const id = currentAccount()?.user.id ?? null;
+  return id !== null && listFor === id ? wins : null;
 }
 
 /**
@@ -49,10 +59,9 @@ export function loadChallenges(maxAgeMs = 0): Promise<void> {
       if (currentAccount()?.user.id !== userId || n < shownLoad) return;
       shownLoad = n;
       list = res.challenges;
+      wins = res.wins;
       listFor = userId;
       loadedAt = Date.now();
-      // Prizes (and any other coins the server added) show at once.
-      takeServerSave(res.save);
       notify();
     })
     .finally(() => {
@@ -140,9 +149,41 @@ export function markChallengesSeen(): void {
   notify();
 }
 
+/** Wins of the badge each player was last told about, by user id (localStorage), so each new badge is announced once. */
+function badgesSeen(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(BADGE_KEY) ?? '{}') as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+
+/** The signed-in player's best badge, if they haven't been told about it yet (with `wins` counted wins). */
+export function unseenBadge(wins: number): ChallengeBadge | null {
+  const id = currentAccount()?.user.id;
+  const badge = topBadge(wins);
+  if (id === undefined || !badge) return null;
+  return badge.wins > (Number(badgesSeen()[id]) || 0) ? badge : null;
+}
+
+/** The player has been told about the badge `wins` counted wins earn. */
+export function markBadgeSeen(wins: number): void {
+  const id = currentAccount()?.user.id;
+  const badge = topBadge(wins);
+  if (id === undefined || !badge) return;
+  try {
+    const all = badgesSeen();
+    all[id] = Math.max(Number(all[id]) || 0, badge.wins);
+    localStorage.setItem(BADGE_KEY, JSON.stringify(all));
+  } catch {
+    // Storage blocked: it's announced again next time.
+  }
+}
+
 // Someone else signed in (or out): their list is another one.
 onAccountChange(() => {
   list = null;
+  wins = 0;
   listFor = null;
   loadedAt = 0;
   notify();

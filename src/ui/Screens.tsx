@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { bus, type RunRank, type RunResult } from '../bus';
 import { GAME_TITLE } from '../config';
-import { CHALLENGE_PRIZES_PER_DAY } from '../net/challengeRules';
+import { COUNTED_WINS_PER_DAY, topBadge } from '../net/challengeRules';
 import { getCar } from '../game/car/carData';
 import { getLevel } from '../game/levels';
 import { isUserLevelId } from '../game/userLevels';
@@ -10,10 +10,11 @@ import { tx } from '../i18n/react';
 import { api, ApiFailure } from '../net/api';
 import { myLevels, rememberLevel } from '../net/levels';
 import { levelLink } from '../links';
-import { loadChallenges } from '../net/challenges';
+import { loadChallenges, markBadgeSeen } from '../net/challenges';
 import { lastRunRank } from '../net/runs';
 import type { SaveData } from '../storage';
 import { SYNC_TEXT, useAccount } from './Account';
+import { BADGE_NAMES, BadgeMedal, winsText } from './Badges';
 import { timeLeft, useChallenges } from './Challenges';
 import { levelName } from './Levels';
 import { runShareText, ShareButton } from './Share';
@@ -191,11 +192,20 @@ function useRunRank(levelId: string): RunRank | null {
 
 /**
  * A run for a challenge: whether it got past the distance, and once the server has counted the run, whether that won
- * the challenge (and its prize).
+ * the challenge, whether the win counts (the day's limit), the player's count of wins and any new badge.
  */
 function ChallengeOutcome({ result, challenge, ranked }: { result: RunResult; challenge: NonNullable<RunResult['challenge']>; ranked: RunRank | null }) {
   const beaten = result.distance > challenge.target;
   const win = ranked?.challenges?.find((c) => c.id === challenge.id);
+  // The player's count of wins after the run, and the badge it earned if it's a new one.
+  const wins = ranked?.wins ?? null;
+  const counted = ranked?.challenges?.filter((c) => c.counted).length ?? 0;
+  const badge = wins !== null ? topBadge(wins) : null;
+  const fresh = badge && wins !== null && counted > 0 && topBadge(wins - counted) !== badge ? badge : null;
+  // Announced here, so the challenges screen doesn't announce it again.
+  useEffect(() => {
+    if (fresh && wins !== null) markBadgeSeen(wins);
+  }, [fresh, wins]);
   if (!beaten) {
     return (
       <div className="challenge-outcome">
@@ -209,12 +219,15 @@ function ChallengeOutcome({ result, challenge, ranked }: { result: RunResult; ch
       <div>
         <SwordsIcon size={18} /> {t("You beat {name}'s {n} m!", { name: challenge.rival, n: challenge.target })}
       </div>
-      {win && win.prize > 0 && (
-        <div className="challenge-prize">
-          <CoinIcon size={18} /> {t('Challenge prize: +{n} coins', { n: win.prize })}
+      {win?.counted && wins !== null && (
+        <div className="challenge-wins">
+          {badge && <BadgeMedal badge={badge} size={22} />} <strong>{t('Challenge won!')}</strong> {winsText(wins)}
         </div>
       )}
-      {win && win.prize === 0 && <div className="sub">{t('Challenge won. No prize this time: up to {k} a day, one from each player.', { k: CHALLENGE_PRIZES_PER_DAY })}</div>}
+      {win?.counted && fresh && <div className="challenge-new-badge">{t('You earned the {badge}!', { badge: BADGE_NAMES[fresh.id] })}</div>}
+      {win && !win.counted && (
+        <div className="sub">{t("Challenge won, but it doesn't count towards your badges today: up to {k} wins a day, one per rival.", { k: COUNTED_WINS_PER_DAY })}</div>
+      )}
       {ranked && !win && <div className="sub">{t("The server didn't count this run for the challenge.")}</div>}
     </div>
   );
