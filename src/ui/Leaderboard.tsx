@@ -7,26 +7,54 @@ import { api, isOffline } from '../net/api';
 import type { RaceBoard, RaceBoardRow } from '../net/types';
 import { loadSave } from '../storage';
 import { useAccount } from './Account';
-import { ChevronIcon, TrophyIcon, UserIcon } from './icons';
+import { ChevronIcon, SwordsIcon, TrophyIcon, UserIcon } from './icons';
 import { levelName } from './Levels';
 
 type Load = { status: 'loading' } | { status: 'ready'; board: RaceBoard } | { status: 'failed'; offline: boolean };
 
-function Row({ row, mine }: { row: RaceBoardRow; mine: boolean }) {
+/** `onChallenge`: another player's row, for a signed-in player (whose own row keeps the button's place, so the distances line up). */
+function Row({ row, mine, onProfile, onChallenge }: { row: RaceBoardRow; mine: boolean; onProfile: () => void; onChallenge?: () => void }) {
   return (
     <li className={`board-row ${mine ? 'mine' : ''}`}>
       <span className={`board-rank ${row.rank <= 3 ? `medal medal-${row.rank}` : ''}`}>{num(row.rank)}</span>
       <span className="board-name">
-        {row.username}
+        <button type="button" className="link-btn" onClick={onProfile}>
+          {row.username}
+        </button>
         {mine && <em> {t('(you)')}</em>}
       </span>
       <span className="board-car">{t(getCar(row.carId).body.name)}</span>
-      <span className="board-distance">{t('{n} m', { n: row.distance })}</span>
+      <span className="board-distance">
+        {t('{n} m', { n: row.distance })}
+        {onChallenge && (
+          <button
+            type="button"
+            className="icon-btn board-challenge"
+            onClick={onChallenge}
+            aria-label={t('Challenge {name}', { name: row.username })}
+            title={t('Challenge {name}', { name: row.username })}
+          >
+            <SwordsIcon size={16} />
+          </button>
+        )}
+        {!onChallenge && mine && <span className="board-challenge-space" aria-hidden="true" />}
+      </span>
     </li>
   );
 }
 
-export function Leaderboard({ onBack, onAccount }: { onBack: () => void; onAccount: () => void }) {
+export function Leaderboard({
+  onBack,
+  onAccount,
+  onProfile,
+  onChallenge,
+}: {
+  onBack: () => void;
+  onAccount: () => void;
+  onProfile: (userId: number) => void;
+  /** Opens the form for a challenge to this player, on this level. */
+  onChallenge: (opponent: { id: number; username: string }, levelId: string) => void;
+}) {
   const { account } = useAccount();
   const [levelId, setLevelId] = useState(() => loadSave().level);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -97,14 +125,20 @@ export function Leaderboard({ onBack, onAccount }: { onBack: () => void; onAccou
           {board && board.rows.length > 0 && (
             <ol className="board-list">
               {board.rows.map((r) => (
-                <Row key={r.userId} row={r} mine={r.userId === me?.userId} />
+                <Row
+                  key={r.userId}
+                  row={r}
+                  mine={r.userId === me?.userId}
+                  onProfile={() => onProfile(r.userId)}
+                  onChallenge={account && r.userId !== account.user.id ? () => onChallenge({ id: r.userId, username: r.username }, levelId) : undefined}
+                />
               ))}
               {me && !meListed && (
                 <>
                   <li className="board-gap" aria-hidden="true">
                     ⋯
                   </li>
-                  <Row row={me} mine />
+                  <Row row={me} mine onProfile={() => onProfile(me.userId)} />
                 </>
               )}
             </ol>

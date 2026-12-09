@@ -43,7 +43,7 @@ function Toasts() {
 
 const CONFETTI_COLORS = ['#ffcf33', '#ff5a36', '#2a9df4', '#3ddc5a', '#ff7ad9', '#ffffff'];
 
-/** A run passed the leaderboard's record: a banner and a shower of confetti for a few seconds. */
+/** A run passed the leaderboard's record or a challenge's distance: a banner and a shower of confetti for a few seconds. */
 function CelebrationBanner() {
   const [shown, setShown] = useState<(Celebration & { id: number }) | null>(null);
   useEffect(() => {
@@ -78,8 +78,17 @@ function CelebrationBanner() {
       <div className="celebrate-banner">
         <TrophyIcon size={30} />
         <div>
-          <strong>{t('New leader!')}</strong>
-          <span>{t("You passed {name}'s record of {n} m", { name: shown.username, n: shown.distance })}</span>
+          {shown.kind === 'challenge' ? (
+            <>
+              <strong>{t('Challenge won!')}</strong>
+              <span>{t("You passed {name}'s {n} m", { name: shown.username, n: shown.distance })}</span>
+            </>
+          ) : (
+            <>
+              <strong>{t('New leader!')}</strong>
+              <span>{t("You passed {name}'s record of {n} m", { name: shown.username, n: shown.distance })}</span>
+            </>
+          )}
         </div>
       </div>
     </div>

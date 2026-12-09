@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { bus, type RunRank, type RunResult } from '../bus';
 import { GAME_TITLE } from '../config';
+import { CHALLENGE_PRIZES_PER_DAY } from '../net/challengeRules';
 import { getCar } from '../game/car/carData';
 import { getLevel } from '../game/levels';
 import { isUserLevelId } from '../game/userLevels';
@@ -9,9 +10,11 @@ import { tx } from '../i18n/react';
 import { api, ApiFailure } from '../net/api';
 import { myLevels, rememberLevel } from '../net/levels';
 import { levelLink } from '../links';
+import { loadChallenges } from '../net/challenges';
 import { lastRunRank } from '../net/runs';
 import type { SaveData } from '../storage';
 import { SYNC_TEXT, useAccount } from './Account';
+import { timeLeft, useChallenges } from './Challenges';
 import { levelName } from './Levels';
 import { runShareText, ShareButton } from './Share';
 import { StoreButtons } from './SharedLink';
@@ -27,8 +30,10 @@ import {
   MapIcon,
   PlayIcon,
   RestartIcon,
+  SaveIcon,
   SoundIcon,
   StarIcon,
+  SwordsIcon,
   TrophyIcon,
   UserIcon,
   WrenchIcon,
@@ -56,6 +61,7 @@ export function TitleScreen({
   onGarage,
   onLevels,
   onLeaderboard,
+  onChallenges,
   onAccount,
   onCoins,
   onMute,
@@ -66,6 +72,7 @@ export function TitleScreen({
   onGarage: () => void;
   onLevels: () => void;
   onLeaderboard: () => void;
+  onChallenges: () => void;
   onAccount: () => void;
   onCoins: () => void;
   onMute: () => void;
@@ -136,12 +143,30 @@ export function TitleScreen({
           <TrophyIcon size={20} />
           <span className="pill-label">{t('Leaderboard')}</span>
         </button>
+        <ChallengesButton onClick={onChallenges} />
         <button className="icon-btn" onClick={onMute} aria-label={muted ? t('Unmute') : t('Mute')}>
           <SoundIcon muted={muted} />
         </button>
         <LanguageButton />
       </div>
     </div>
+  );
+}
+
+/** Top-left on the title screen: challenges, with a badge for what is new (requests, results) since the player looked. */
+function ChallengesButton({ onClick }: { onClick: () => void }) {
+  const { account } = useAccount();
+  const { attention } = useChallenges();
+  // Checks for news when the title screen shows (at most once a minute).
+  useEffect(() => {
+    if (account) loadChallenges(60_000).catch(() => undefined);
+  }, [account]);
+  return (
+    <button className="pill-btn challenges-pill" onClick={onClick} aria-label={attention > 0 ? t('Challenges: {n} new', { n: attention }) : t('Challenges')}>
+      <SwordsIcon size={20} />
+      <span className="pill-label">{t('Challenges')}</span>
+      {attention > 0 && <i className="pill-badge">{num(attention)}</i>}
+    </button>
   );
 }
 
@@ -164,16 +189,52 @@ function useRunRank(levelId: string): RunRank | null {
   return rank;
 }
 
+/**
+ * A run for a challenge: whether it got past the distance, and once the server has counted the run, whether that won
+ * the challenge (and its prize).
+ */
+function ChallengeOutcome({ result, challenge, ranked }: { result: RunResult; challenge: NonNullable<RunResult['challenge']>; ranked: RunRank | null }) {
+  const beaten = result.distance > challenge.target;
+  const win = ranked?.challenges?.find((c) => c.id === challenge.id);
+  if (!beaten) {
+    return (
+      <div className="challenge-outcome">
+        <SwordsIcon size={18} /> {t("{name}'s {n} m still stands.", { name: challenge.rival, n: challenge.target })}{' '}
+        <span className="challenge-time">{timeLeft(challenge.endsAt, Date.now())}</span>
+      </div>
+    );
+  }
+  return (
+    <div className="challenge-outcome challenge-outcome-won">
+      <div>
+        <SwordsIcon size={18} /> {t("You beat {name}'s {n} m!", { name: challenge.rival, n: challenge.target })}
+      </div>
+      {win && win.prize > 0 && (
+        <div className="challenge-prize">
+          <CoinIcon size={18} /> {t('Challenge prize: +{n} coins', { n: win.prize })}
+        </div>
+      )}
+      {win && win.prize === 0 && <div className="sub">{t('Challenge won. No prize this time: up to {k} a day, one from each player.', { k: CHALLENGE_PRIZES_PER_DAY })}</div>}
+      {ranked && !win && <div className="sub">{t("The server didn't count this run for the challenge.")}</div>}
+    </div>
+  );
+}
+
+/** `canSave`: a run whose coins count (Save and quit keeps them); a test drive from the editor just goes to the menu. */
 export function PauseMenu({
   muted,
+  canSave,
   onResume,
   onRestart,
+  onSaveQuit,
   onTitle,
   onMute,
 }: {
   muted: boolean;
+  canSave: boolean;
   onResume: () => void;
   onRestart: () => void;
+  onSaveQuit: () => void;
   onTitle: () => void;
   onMute: () => void;
 }) {
@@ -190,9 +251,15 @@ export function PauseMenu({
         <button className="btn" onClick={onMute}>
           <SoundIcon muted={muted} /> {muted ? t('Sound off') : t('Sound on')}
         </button>
-        <button className="btn btn-ghost" onClick={onTitle}>
-          <HomeIcon /> {t('Main menu')}
-        </button>
+        {canSave ? (
+          <button className="btn btn-ghost" onClick={onSaveQuit}>
+            <SaveIcon /> {t('Save and quit')}
+          </button>
+        ) : (
+          <button className="btn btn-ghost" onClick={onTitle}>
+            <HomeIcon /> {t('Main menu')}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -202,6 +269,7 @@ const REASONS: Record<RunResult['reason'], { title: string; icon: ReactNode }> =
   fuel: { title: t('Out of fuel'), icon: <FuelIcon size={30} /> },
   wreck: { title: t('Wrecked!'), icon: <WrenchIcon size={30} /> },
   flip: { title: t('Flipped over'), icon: <RestartIcon size={30} /> },
+  quit: { title: t('Saved'), icon: <SaveIcon size={30} /> }, // (Save and quit goes to the menu instead)
 };
 
 /** Stars for a player's level, after a run on it (the server takes them once it has counted a finished run). */
@@ -270,12 +338,14 @@ export function GameOver({
   onAccount,
   onEditor,
   onLevel,
+  onChallenges,
 }: {
   result: RunResult;
   onRetry: () => void;
   onGarage: () => void;
   onTitle: () => void;
   onAccount: () => void;
+  onChallenges: () => void;
   /** After a test drive: back to the level editor. */
   onEditor: () => void;
   /** After the free run on a level from a link: back to that level, to unlock it. */
@@ -366,6 +436,7 @@ export function GameOver({
               <UserIcon size={16} /> {result.beatLeader ? t('Sign in to take the top spot on the leaderboard') : t('Sign in to put your runs on the leaderboard')}
             </button>
           )}
+          {result.challenge && <ChallengeOutcome result={result} challenge={result.challenge} ranked={ranked} />}
           {account && isUserLevelId(result.levelId) && <RateLevel levelId={result.levelId} />}
           {result.welcome > 0 && <GetTheApp />}
           {result.distance > 0 && (
@@ -429,15 +500,25 @@ export function GameOver({
             <button className="btn btn-primary" onClick={onLevel} autoFocus>
               <PlayIcon /> {t('Keep driving {level}', { level })}
             </button>
+          ) : result.challenge && result.distance > result.challenge.target ? (
+            <button className="btn btn-primary" onClick={onChallenges} autoFocus>
+              <SwordsIcon /> {t('Challenges')}
+            </button>
           ) : (
             <button className="btn btn-primary" onClick={onRetry} autoFocus>
               <RestartIcon /> {t('Drive again')}
             </button>
           )}
           <div className="btn-row btn-row-even">
-            <button className="btn" onClick={onGarage}>
-              <GarageIcon /> {t('Garage')}
-            </button>
+            {result.challenge && result.distance <= result.challenge.target ? (
+              <button className="btn" onClick={onChallenges}>
+                <SwordsIcon /> {t('Challenges')}
+              </button>
+            ) : (
+              <button className="btn" onClick={onGarage}>
+                <GarageIcon /> {t('Garage')}
+              </button>
+            )}
             <button className="btn btn-ghost" onClick={onTitle}>
               <HomeIcon /> {t('Menu')}
             </button>

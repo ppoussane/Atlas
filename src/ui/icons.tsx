@@ -69,6 +69,16 @@ export function RestartIcon({ size = 22 }: P) {
   );
 }
 
+/** A floppy disk: saving. */
+export function SaveIcon({ size = 22 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 4h11.5L20 7.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M8 4v5h7V4M8 20v-6h8v6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function HomeIcon({ size = 22 }: P) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
@@ -306,6 +316,18 @@ export function ShareIcon({ size = 18 }: P) {
       <circle cx="18" cy="5.2" r="3.2" fill="currentColor" />
       <circle cx="6" cy="12" r="3.2" fill="currentColor" />
       <circle cx="18" cy="18.8" r="3.2" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Two crossed swords: challenges between players. */
+export function SwordsIcon({ size = 20 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <g fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+        <path d="M4 4l11 11M12.5 17.5l5-5M16 16l4 4" />
+        <path d="M20 4L9 15M6.5 12.5l5 5M8 16l-4 4" />
+      </g>
     </svg>
   );
 }

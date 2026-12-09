@@ -6,6 +6,10 @@ import type {
   CodeSent,
   GoogleSignIn,
   RaceBoard,
+  RaceChallenge,
+  RaceChallengeCreate,
+  RaceChallengeLevels,
+  RaceChallengeList,
   RaceCreatorProfile,
   RaceLevelCreate,
   RaceLevelInfo,
@@ -113,6 +117,10 @@ export const api = {
   level: (id: string): Promise<RaceLevelInfo> => call<RaceLevelInfo>('GET', `/race/levels/${encodeURIComponent(id)}`),
   /** A level maker's profile: who they are, and their listed levels best rated first. */
   creator: (id: number): Promise<RaceCreatorProfile> => call<RaceCreatorProfile>('GET', `/race/creators/${id}`),
+  challenges: (): Promise<RaceChallengeList> => call<RaceChallengeList>('GET', '/race/challenges'),
+  challengeLevels: (): Promise<RaceChallengeLevels> => call<RaceChallengeLevels>('GET', '/race/challenges/levels'),
+  sendChallenge: (body: RaceChallengeCreate): Promise<RaceChallenge> => call<RaceChallenge>('POST', '/race/challenges', body),
+  answerChallenge: (id: number, action: 'accept' | 'decline' | 'cancel'): Promise<RaceChallenge> => call<RaceChallenge>('POST', `/race/challenges/${id}/${action}`),
   createLevel: (level: RaceLevelCreate): Promise<RaceLevelInfo> => call<RaceLevelInfo>('POST', '/race/levels', level),
   updateLevel: (id: string, change: RaceLevelUpdate): Promise<RaceLevelInfo> => call<RaceLevelInfo>('PUT', `/race/levels/${encodeURIComponent(id)}`, change),
   /** Buys a player's level at the price the player was shown (409 price_changed if it's no longer that). */

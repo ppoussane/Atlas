@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Box, Vec2, World, type Contact, type ContactImpulse, type Fixture } from 'planck';
-import { bus, type EndReason, type RunResult, type Toast } from '../../bus';
+import { bus, type Celebration, type EndReason, type RunResult, type Toast } from '../../bus';
 import { PHYSICS_STEP, PPM, VIEW_MIN_H, VIEW_MIN_W } from '../../config';
 import { num, t } from '../../i18n';
 import { levelsFor, loadSave, writeSave, type SaveData } from '../../storage';
@@ -17,7 +17,7 @@ import { Car, wrapAngle, type CarPart } from '../car/Car';
 import { getCar, type CarClass, type VehicleBody } from '../car/carData';
 import { paintedBody } from '../car/paints';
 import { applyUpgrades } from '../car/upgrades';
-import { getLevel, starsFor, testDriveLevel, trialDriveLevel, type LevelDef } from '../levels';
+import { challengeDriveLevel, getLevel, starsFor, testDriveLevel, trialDriveLevel, type LevelDef } from '../levels';
 import { fetchLeader, isMine, type Leader } from '../../net/leader';
 import { ChunkManager, type LiveCoin, type LivePickup } from '../world/chunks';
 import { snowCoverAt, snowGripAt } from '../world/snow';
@@ -56,6 +56,8 @@ function freshRun(cls: CarClass) {
     recordToasted: false,
     /** Passed the leaderboard's record (someone else's) in this run. */
     leaderPassed: false,
+    /** Passed the distance of the challenge this run is for. */
+    rivalPassed: false,
     /** The road's stage of difficulty reached so far (index into STAGES). */
     stage: 0,
     overTimer: -1,
@@ -95,6 +97,8 @@ export class RaceScene extends Phaser.Scene {
   private testDrive = false;
   /** The free run on a level from a shared link (setTrialDrive). */
   private trial = false;
+  /** A run for a challenge: its id, and whose distance is the one to beat. */
+  private rival: { id: number; username: string; distance: number; endsAt: number } | null = null;
   /** The level's leaderboard record, once the server has said (see net/leader.ts). */
   private leader: Leader | null = null;
   /** Bumped on every (re)start, so a late answer about the leader doesn't reach the next run. */
@@ -130,9 +134,11 @@ export class RaceScene extends Phaser.Scene {
     this.save = loadSave();
     const test = testDriveLevel();
     const trial = test ? null : trialDriveLevel();
+    const challenge = test || trial ? null : challengeDriveLevel();
     this.testDrive = test !== null;
     this.trial = trial !== null;
-    this.level = test ?? trial ?? getLevel(this.save.level);
+    this.rival = challenge ? { id: challenge.challengeId, username: challenge.rival, distance: challenge.target, endsAt: challenge.endsAt } : null;
+    this.level = test ?? trial ?? challenge?.def ?? getLevel(this.save.level);
     this.leader = null;
     const token = ++this.runToken;
     this.theme = this.level.theme;
@@ -243,8 +249,11 @@ export class RaceScene extends Phaser.Scene {
       best > 0 ? START_X + best : 0,
     );
 
-    // The leaderboard's record gets a flag on the road (unless it's this player's own: their BEST flag shows it).
-    if (!this.testDrive) {
+    // A challenge's distance gets a flag on the road; otherwise the leaderboard's record does (unless it's this
+    // player's own: their BEST flag shows it).
+    if (this.rival) {
+      this.chunks.setLeader(START_X + this.rival.distance, `⚔ ${this.rival.username}`);
+    } else if (!this.testDrive) {
       void fetchLeader(this.level.id).then((leader) => {
         if (token !== this.runToken || !leader || leader.distance < 20) return;
         this.leader = leader;
@@ -295,6 +304,7 @@ export class RaceScene extends Phaser.Scene {
         if (this.mode === 'paused') this.mode = this.resumeMode;
       }),
       bus.on('ui:restart', () => this.scene.restart({ autostart: true })),
+      bus.on('ui:savequit', () => this.saveAndQuit()),
       bus.on('ui:title', () => this.scene.restart({ autostart: false })),
       bus.on('ui:input', (inp) => Object.assign(this.touch, inp)),
     );
@@ -460,6 +470,7 @@ export class RaceScene extends Phaser.Scene {
     bus.emit('game:runstart', { levelId: this.level.id, carId: this.cls.id, test: this.testDrive });
     if (this.testDrive) this.toast(t('Test drive: no coins or records'), 'info');
     else if (this.trial) this.toast(t('Free run from a shared link'), 'info');
+    else if (this.rival) this.toast(t("Beat {name}'s {n} m!", { name: this.rival.username, n: this.rival.distance }), 'info');
   }
 
   private updateCountdown(dt: number): void {
@@ -633,7 +644,12 @@ export class RaceScene extends Phaser.Scene {
       const leader = this.leader;
       if (leader && !run.leaderPassed && !isMine(leader) && run.maxX - START_X > leader.distance) {
         run.leaderPassed = true;
-        this.celebrate(leader);
+        this.celebrate('leader', leader);
+      }
+      const rival = this.rival;
+      if (rival && !run.rivalPassed && run.maxX - START_X > rival.distance) {
+        run.rivalPassed = true;
+        this.celebrate('challenge', rival);
       }
       if (!run.recordToasted && this.levelBest > 20 && run.maxX - START_X > this.levelBest) {
         run.recordToasted = true;
@@ -683,8 +699,9 @@ export class RaceScene extends Phaser.Scene {
     const prevBest = saved.levelBest[this.level.id] ?? 0;
     const newBest = !this.testDrive && distance > prevBest;
     const earned = run.coins + run.bonus;
-    // A test drive from the level editor keeps nothing. A guest's first run in a browser earns half as much again.
-    const welcome = this.testDrive ? 0 : takeWelcomeBonus(earned);
+    // A test drive from the level editor keeps nothing. A guest's first run in a browser earns half as much again,
+    // shown on the game over card (so not on a run they quit).
+    const welcome = this.testDrive || reason === 'quit' ? 0 : takeWelcomeBonus(earned);
     if (!this.testDrive) {
       this.save = writeSave({
         bank: saved.bank + earned + welcome,
@@ -710,17 +727,32 @@ export class RaceScene extends Phaser.Scene {
       test: this.testDrive,
       trial: this.trial,
       welcome,
+      challenge: this.rival ? { id: this.rival.id, rival: this.rival.username, target: this.rival.distance, endsAt: this.rival.endsAt } : null,
       beatLeader: run.leaderPassed && this.leader ? { username: this.leader.username, distance: this.leader.distance } : null,
     };
-    run.overTimer = reason === 'wreck' ? 1.3 : 0.9;
+    // A quit run is over at once (saveAndQuit); the others show their end for a moment.
+    run.overTimer = reason === 'quit' ? -1 : reason === 'wreck' ? 1.3 : 0.9;
     if (reason === 'wreck') {
       this.timeScale = 0.3;
       const p = this.car.position;
       this.sparks.emitParticleAt(p.x * PPM, p.y * PPM, 30);
       this.smoke.emitParticleAt(p.x * PPM, p.y * PPM, 14);
     }
-    sound.play('over');
+    if (reason !== 'quit') sound.play('over');
     this.emitHud();
+  }
+
+  /**
+   * Save and quit, from the pause menu: a run that had started ends where it is and keeps its coins and best distance
+   * (game:over with the reason quit, so it's counted like any other run). Then the start line again, as for the menu.
+   */
+  private saveAndQuit(): void {
+    if (this.mode === 'paused' && this.resumeMode === 'playing') {
+      this.mode = 'playing';
+      this.endRun('quit');
+      if (this.run.result) bus.emit('game:over', this.run.result);
+    }
+    this.scene.restart({ autostart: false });
   }
 
   // ---------------------------------------------------------------- pickups
@@ -981,10 +1013,10 @@ export class RaceScene extends Phaser.Scene {
     });
   }
 
-  /** The run passed the leaderboard's record: a fanfare, fireworks over the car, and a banner in the HUD. */
-  private celebrate(leader: Leader): void {
+  /** The run passed the leaderboard's record, or a challenge's distance: a fanfare, fireworks over the car, and a banner in the HUD. */
+  private celebrate(kind: Celebration['kind'], passed: { username: string; distance: number }): void {
     sound.play('record');
-    bus.emit('game:celebrate', { username: leader.username, distance: leader.distance });
+    bus.emit('game:celebrate', { kind, username: passed.username, distance: passed.distance });
     if (this.fireworks.length === 0 || !this.fireworks[0].active) {
       this.fireworks = ['fw-gold', 'fw-red', 'fw-green', 'fw-blue', 'fw-pink'].map((key) => {
         const e = this.add.particles(0, 0, key, {

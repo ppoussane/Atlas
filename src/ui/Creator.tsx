@@ -11,7 +11,7 @@ import type { RaceCreatorProfile, RaceLevelInfo } from '../net/types';
 import { selectLevel } from '../progress';
 import { loadSave } from '../storage';
 import { useAccount } from './Account';
-import { ChevronIcon, CoinIcon, PlayIcon, StarIcon } from './icons';
+import { ChevronIcon, CoinIcon, PlayIcon, StarIcon, SwordsIcon } from './icons';
 import { errorText, levelName, openPlayerLevel, PlayerLevelRow, type Notice } from './Levels';
 import { levelShareText, ShareButton } from './Share';
 
@@ -19,7 +19,7 @@ import { levelShareText, ShareButton } from './Share';
 const joined = (iso: string): string => new Date(iso).toLocaleDateString(isFa ? 'fa-IR' : 'en-US', { year: 'numeric', month: 'long' });
 
 /** A round badge with the first letter of the name, in a colour of its own. */
-function Avatar({ name }: { name: string }) {
+export function Avatar({ name }: { name: string }) {
   let hash = 0;
   for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return (
@@ -35,6 +35,7 @@ export function CreatorProfile({
   onDrive,
   onAccount,
   onCoins,
+  onChallenge,
 }: {
   creatorId: number;
   onBack: () => void;
@@ -42,6 +43,8 @@ export function CreatorProfile({
   onDrive: () => void;
   onAccount: () => void;
   onCoins: () => void;
+  /** Opens the form for a challenge to this player. */
+  onChallenge: (opponent: { id: number; username: string }) => void;
 }) {
   const { account } = useAccount();
   const [profile, setProfile] = useState<RaceCreatorProfile | null>(null);
@@ -130,6 +133,11 @@ export function CreatorProfile({
                   <span className="muted">{t('Joined {date}', { date: joined(profile.creator.since) })}</span>
                   {mine && <span className="creator-note">{t('This is how other players see your profile.')}</span>}
                 </div>
+                {!mine && (
+                  <button className="btn btn-small creator-challenge" onClick={() => (account ? onChallenge(profile.creator) : onAccount())}>
+                    <SwordsIcon size={18} /> {t('Challenge {name}', { name })}
+                  </button>
+                )}
                 <div className="creator-stats">
                   <span className="creator-stat">
                     <strong>{num(stats.levels)}</strong> {t(stats.levels === 1 ? 'level' : 'levels')}

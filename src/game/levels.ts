@@ -207,6 +207,28 @@ export function setTrialDrive(def: LevelDef | null): void {
 
 export const trialDriveLevel = (): LevelDef | null => trialDrive;
 
+/** A run for a challenge (net/challenges.ts): its level, and whose distance is the one to beat. */
+export interface ChallengeDrive {
+  def: LevelDef;
+  challengeId: number;
+  rival: string;
+  target: number;
+  /** When the time to beat it runs out (ms). */
+  endsAt: number;
+}
+
+/**
+ * The level of a challenge the player is taking on: played instead of the saved level, even one they haven't unlocked,
+ * while the challenge runs. Its coins and best distance count, and the server counts the run towards the challenge.
+ */
+let challengeDrive: ChallengeDrive | null = null;
+
+export function setChallengeDrive(drive: ChallengeDrive | null): void {
+  challengeDrive = drive;
+}
+
+export const challengeDriveLevel = (): ChallengeDrive | null => challengeDrive;
+
 export function starsFor(level: LevelDef, distance: number): number {
   return level.goals.filter((g) => distance >= g).length;
 }

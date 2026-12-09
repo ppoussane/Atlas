@@ -4732,3 +4732,273 @@ kbd {
     font-size: 18px;
   }
 }
+
+/* ------------------------------------------------------------------ a message over the menus */
+
+/* Coins kept by Save and quit, and the like: a pill at the top that fades away. */
+/* Below the title screen's corner buttons. */
+.menu-toast {
+  position: absolute;
+  top: calc(72px + var(--st));
+  left: 50%;
+  z-index: 9;
+  padding: 7px 18px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 17px;
+  color: #4a2a00;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #ffd84a, #ff9f1a);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation:
+    menu-toast-in 0.3s cubic-bezier(0.2, 1.4, 0.4, 1),
+    menu-toast-out 0.4s ease-in 2.7s forwards;
+}
+
+@keyframes menu-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px) scale(0.9);
+  }
+}
+
+@keyframes menu-toast-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+
+/* ---------------------------------------------------------------- challenges between players */
+
+.challenges-pill {
+  position: relative;
+}
+
+/* What is new in the player's challenges (requests, results). */
+.pill-badge {
+  position: absolute;
+  top: -5px;
+  inset-inline-end: -5px;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: 11px;
+  font: 700 12px/21px var(--font);
+  font-style: normal;
+  text-align: center;
+  color: #fff;
+  background: var(--primary);
+  box-shadow: 0 2px 0 var(--primary-dark);
+  animation: pop-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.challenge-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
+  padding-inline: 10px 14px;
+  border-inline-start: 5px solid transparent;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 3px 10px rgba(10, 30, 60, 0.08);
+}
+
+.challenge-row .creator-avatar {
+  width: 42px;
+  height: 42px;
+  font-size: 20px;
+}
+
+.challenge-new {
+  border-inline-start-color: var(--primary);
+}
+
+.challenge-turn {
+  border-inline-start-color: var(--blue);
+}
+
+.challenge-won {
+  border-inline-start-color: #2fae5b;
+}
+
+.challenge-lost,
+.challenge-over {
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.challenge-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.challenge-details {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.challenge-time {
+  font-weight: 700;
+  color: var(--blue-dark);
+  white-space: nowrap;
+}
+
+.challenge-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.challenge-prize {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: #8a5a00;
+}
+
+.challenge-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow:
+    0 3px 10px rgba(10, 30, 60, 0.08),
+    0 0 0 2px var(--blue);
+}
+
+.challenge-form h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.challenge-form .sub {
+  margin: 0;
+  font-size: 13px;
+}
+
+.challenge-form .btn-row {
+  grid-template-columns: 1fr 2fr;
+}
+
+.challenge-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.challenge-level {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 2px solid #d6dde7;
+  border-radius: 12px;
+  font: 600 15px var(--font);
+  color: var(--ink);
+  background: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.challenge-level small {
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.challenge-level.on {
+  border-color: var(--blue);
+  background: #e8f4ff;
+}
+
+.challenge-level:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.challenge-empty {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* On a player's profile, below who they are. */
+.creator-challenge {
+  order: 1;
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+/* A leaderboard row: challenge that player on this level. */
+.board-distance {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.board-challenge.icon-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  color: var(--blue-dark);
+  background: #e8f4ff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.board-challenge-space {
+  flex: none;
+  width: 32px;
+}
+
+.board-name .link-btn {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit;
+}
+
+/* After a challenge's run: whether it got past the distance, and the prize. */
+.challenge-outcome {
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--ink);
+  background: #eef4fb;
+}
+
+.challenge-outcome svg {
+  vertical-align: -3px;
+}
+
+.challenge-outcome .sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.challenge-outcome-won {
+  color: #17673a;
+  background: #e6f7ec;
+  animation: pop-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+@media (max-height: 460px) {
+  .challenge-row {
+    padding-block: 6px;
+  }
+  .challenge-row .creator-avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+  }
+}

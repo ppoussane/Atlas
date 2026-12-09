@@ -3,8 +3,10 @@
 
 import { bus, type RunRank } from '../bus';
 import { api } from './api';
+import { forgetChallenges } from './challenges';
 import { forgetLeader } from './leader';
 import { currentAccount } from './session';
+import { takeServerSave } from './sync';
 
 let open: Promise<number | null> | null = null;
 let last: RunRank | null = null;
@@ -38,8 +40,11 @@ export function startRunReporting(): void {
       if (runId === null || !currentAccount()) return;
       try {
         const res = await api.finishRun(runId, { distance: result.distance, coins: result.coins + result.bonus, reason: result.reason });
-        last = { levelId: result.levelId, ...res };
+        last = { levelId: result.levelId, best: res.best, newBest: res.newBest, rank: res.rank, challenges: res.challenges };
         if (res.newBest) forgetLeader(result.levelId);
+        // A challenge won: its prize is in the save the server sent, and the list has changed.
+        if (res.save) takeServerSave(res.save);
+        if (res.challenges) forgetChallenges();
         bus.emit('net:runresult', last);
       } catch {
         // Offline, or not believable: nothing to show.

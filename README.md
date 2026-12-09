@@ -46,6 +46,10 @@ build into `dist/`, for serving at `/jaddeh/`), `npm test` (the save rules), `np
 | Tilt in the air | gas = lean back, rear = lean forward | same pedals |
 | Pause | Esc or P | pause button |
 
+The pause menu has **Save and quit**: the run ends where it is and keeps its coins and distance (a best still counts,
+and a signed-in player's run still goes to the leaderboard and to any challenge on that level), then the game goes back
+to the menu it came from. A test drive from the level editor has "Main menu" there instead, as it keeps nothing.
+
 ## What's in it
 
 - **Vehicles by brand**: the garage lists brands (Toyota, Saipa, Iran Khodro, Peugeot, Mercedes-Benz, BMW, Porsche,
@@ -189,6 +193,16 @@ build into `dist/`, for serving at `/jaddeh/`), `npm test` (the save rules), `np
 - **Beating the leader**: the level's record stands on the road as a crowned flag with the leader's name. Driving past
   it sets off a fanfare, fireworks over the road and a "New record!" banner with confetti, and the game-over screen
   says you are No. 1 (a guest who beats it is asked to sign in to keep the record).
+- **Challenges** (the crossed swords on the title screen; a badge counts requests and news since you last looked).
+  Dare a player to beat **your best on a level**: from their name on the leaderboard (the swords next to it), from
+  their profile, or by typing their username. They have 3 days to accept or decline; once they accept they get **24
+  hours**, and every run of theirs on that level that the server counts goes towards it (Save and quit included). The
+  first one past your distance wins; if none does in time, you win. The road shows the distance as a flag with your
+  name, passing it sets off a "Challenge won!" banner, and the game over card says how it went. The game pays the
+  winner **300 coins**, at most 3 prizes a day and one from the same rival; there is no betting. One challenge at a
+  time between two players, and 10 open ones at most. A player's level can be used while it is listed, and the player
+  challenged can drive it during the challenge without opening it. Rules in `src/net/challengeRules.ts`; the server
+  settles challenges when they are read (`server/src/challenges.ts`), so nothing has to watch the clock.
 - **Players' levels** (the Levels screen has three tabs: Jaddeh, Players' and Mine). Signed-in players make levels
   in the editor: a place (any of the game's themes), hill height and length, bumps, a steady climb, gravity, speed
   bumps, mud and bridges, a road shape (seed), a name and a price to open (100 to 2,000 coins). A test drive tries the
@@ -237,12 +251,14 @@ src/
   net/                   accounts: types.ts (the API, shared with the server), progress.ts (cleaning and merging
                          saves, shared with the server), session.ts (sign-in shared with Tarkib), sync.ts (cloud
                          saves), runs.ts (leaderboard runs), perks.ts (an admin's testing coins), levels.ts (players'
-                         levels kept on the device), leader.ts (each level's record holder), store.ts (coin packs,
-                         shared with the server), coins.ts (buying coins through the app's store), google.ts
-                         ("Continue with Google"), api.ts
+                         levels kept on the device), leader.ts (each level's record holder), challenges.ts and
+                         challengeRules.ts (challenges between players, and their rules, shared with the server),
+                         store.ts (coin packs, shared with the server), coins.ts (buying coins through the app's
+                         store), google.ts ("Continue with Google"), api.ts
   telemetry.ts           live rpm, speed and gear for the dashboard
   App.tsx, ui/           menus, HUD, pedals, garage, levels (Levels.tsx) and the level editor (LevelEditor.tsx), coin
                          store (Coins.tsx), shared links (SharedLink.tsx, Share.tsx), makers' profiles (Creator.tsx),
+                         challenges (Challenges.tsx),
                          dashboard, start lights, account, leaderboard
   game/
     createGame.ts        Phaser setup (WebGL, falls back to Canvas)
@@ -295,6 +311,8 @@ src/
   stores set the real prices).
 - **Players' levels:** the editor's ranges, prices and the maker's share in `src/game/userLevels.ts`; how many levels a
   player may make, and how "top rated" weighs few votes, in `server/src/userlevels.ts`.
+- **Challenges:** the prize, the time to beat a distance, how long a request waits, the daily prize limit and how many
+  challenges a player may have open, in `src/net/challengeRules.ts`.
 
 ### Adding a level
 

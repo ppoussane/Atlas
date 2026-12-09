@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bus, type RunResult } from './bus';
 import { sound } from './game/audio/sound';
-import { setTestDrive, setTrialDrive, type LevelDef } from './game/levels';
+import { challengeDriveLevel, getLevel, setChallengeDrive, setTestDrive, setTrialDrive, testDriveLevel, trialDriveLevel, type LevelDef } from './game/levels';
+import { t } from './i18n';
 import { forgetOpenedLink, installed, readOpenedLink, type OpenedLink } from './links';
 import { PhaserView } from './game/PhaserView';
+import { levelDef } from './net/levels';
 import { onProgressReload } from './net/sync';
+import type { RaceChallenge } from './net/types';
 import { loadSave, writeSave } from './storage';
 import { AccountScreen } from './ui/Account';
+import { Challenges, type ChallengeDraft } from './ui/Challenges';
 import { CoinStore } from './ui/Coins';
 import { CreatorProfile } from './ui/Creator';
 import { Garage } from './ui/Garage';
@@ -17,10 +21,10 @@ import { KeyHint, Pedals } from './ui/Pedals';
 import { GameOver, PauseMenu, RotateHint, TitleScreen } from './ui/Screens';
 import { Landing, SharedLevel } from './ui/SharedLink';
 
-type Screen = 'title' | 'playing' | 'paused' | 'over' | 'garage' | 'levels' | 'account' | 'leaderboard' | 'coins' | 'landing' | 'link' | 'creator';
+type Screen = 'title' | 'playing' | 'paused' | 'over' | 'garage' | 'levels' | 'account' | 'leaderboard' | 'coins' | 'landing' | 'link' | 'creator' | 'challenges';
 
 /** Menus shown over the game's start line (the scene waits behind them, ready to go). */
-const AT_START: readonly Screen[] = ['title', 'account', 'leaderboard', 'landing', 'link'];
+const AT_START: readonly Screen[] = ['title', 'account', 'leaderboard', 'landing', 'link', 'challenges'];
 
 /**
  * The level link the game was opened with (links.ts). In a browser it first shows the ways to get the app or to
@@ -40,12 +44,19 @@ export function App() {
   const [coinsBack, setCoinsBack] = useState<Screen>('title');
   const [creatorBack, setCreatorBack] = useState<Screen>('title');
   const [creatorId, setCreatorId] = useState(0);
+  const [challengesBack, setChallengesBack] = useState<Screen>('title');
+  // The form for a new challenge, filled in, when the challenges screen opens on it.
+  const [challengeDraft, setChallengeDraft] = useState<ChallengeDraft | null>(null);
   // The levels screen opens on the level editor (coming back from a test drive).
   const [levelsEditor, setLevelsEditor] = useState(false);
   // Remounts the menus when progress changes from outside (sign in or out, another device).
   const [progressKey, setProgressKey] = useState(0);
   const screenRef = useRef(screen);
   screenRef.current = screen;
+  // A short message over the menus (coins kept by Save and quit).
+  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
+  // The run Save and quit just ended, if it had started (game:over, reason quit).
+  const quitRun = useRef<RunResult | null>(null);
 
   useEffect(() => sound.setMuted(muted), [muted]);
 
@@ -57,14 +68,27 @@ export function App() {
   useEffect(
     () =>
       bus.on('game:over', (r) => {
+        // Save and quit takes it from here (saveAndQuit), without the game over card.
+        if (r.reason === 'quit') {
+          quitRun.current = r;
+          return;
+        }
         // The free run from a link is over: driving the level again takes unlocking it.
         if (r.trial) setTrialDrive(null);
+        // A challenge won: driving again is an ordinary run on the saved level.
+        if (r.challenge && r.distance > r.challenge.target) setChallengeDrive(null);
         setResult(r);
         setSave(loadSave());
         setScreen('over');
       }),
     [],
   );
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(
     () =>
@@ -106,11 +130,38 @@ export function App() {
   const toTitle = useCallback(() => {
     setTestDrive(null);
     setTrialDrive(null);
+    setChallengeDrive(null);
     sound.resume();
     bus.emit('ui:title'); // restarts the scene, so it shows the car picked in the garage
     setResult(null);
     setSave(loadSave());
     setScreen('title');
+  }, []);
+
+  /**
+   * Save and quit (pause menu): the scene ends the run where it is, keeping its coins and distance, and goes back to
+   * its start line. Then the menu the run came from: the shared level after its free run, the challenges after a
+   * challenge's run, otherwise the title.
+   */
+  const saveAndQuit = useCallback(() => {
+    quitRun.current = null;
+    const fromLink = trialDriveLevel() !== null;
+    const fromChallenge = challengeDriveLevel() !== null;
+    sound.resume();
+    bus.emit('ui:savequit'); // game:over (reason quit) comes back at once when the run had started
+    const run = quitRun.current as RunResult | null; // (set by the game:over listener during the emit)
+    quitRun.current = null;
+    setTrialDrive(null);
+    setChallengeDrive(null);
+    setResult(null);
+    setSave(loadSave());
+    if (fromChallenge) {
+      setChallengeDraft(null);
+      setChallengesBack('title');
+    }
+    setScreen(fromLink ? 'link' : fromChallenge ? 'challenges' : 'title');
+    const kept = run ? run.coins + run.bonus : 0;
+    if (kept > 0) setNotice({ id: Date.now(), text: t('Saved: +{n} coins', { n: kept }) });
   }, []);
 
   const openGarage = useCallback(() => {
@@ -152,6 +203,31 @@ export function App() {
     setResult(null);
     setSave(loadSave());
     setScreen('link');
+  }, []);
+
+  /** The challenges screen; with `draft`, on the form for a new one. A challenge's run is over: the saved level is back. */
+  const openChallenges = useCallback((from: Screen, draft: ChallengeDraft | null = null) => {
+    sound.unlock();
+    if (from === 'over' || challengeDriveLevel()) {
+      setChallengeDrive(null);
+      sound.resume();
+      bus.emit('ui:title');
+      setResult(null);
+    }
+    setChallengeDraft(draft);
+    setChallengesBack(from === 'over' ? 'title' : from);
+    setScreen('challenges');
+  }, []);
+
+  /** Drives a challenge the player is taking on: its level instead of the saved one, with the distance to beat on the road. */
+  const driveChallenge = useCallback((c: RaceChallenge) => {
+    const def = c.level ? levelDef(c.level) : getLevel(c.levelId);
+    setChallengeDrive({ def, challengeId: c.id, rival: c.challenger.username, target: c.target, endsAt: Date.parse(c.endsAt) });
+    sound.unlock();
+    sound.resume();
+    bus.emit('ui:restart');
+    setResult(null);
+    setScreen('playing');
   }, []);
 
   const openCreator = useCallback((id: number, from: Screen) => {
@@ -245,16 +321,26 @@ export function App() {
           onGarage={openGarage}
           onLevels={() => openLevels()}
           onLeaderboard={() => openLeaderboard('title')}
+          onChallenges={() => openChallenges('title')}
           onAccount={() => openAccount('title')}
           onCoins={() => openCoins('title')}
           onMute={toggleMute}
         />
       )}
       {screen === 'paused' && (
-        <PauseMenu muted={muted} onResume={resume} onRestart={restart} onTitle={toTitle} onMute={toggleMute} />
+        <PauseMenu muted={muted} canSave={testDriveLevel() === null} onResume={resume} onRestart={restart} onSaveQuit={saveAndQuit} onTitle={toTitle} onMute={toggleMute} />
       )}
       {screen === 'over' && result && (
-        <GameOver result={result} onRetry={restart} onGarage={openGarage} onTitle={toTitle} onAccount={() => openAccount('over')} onEditor={backToEditor} onLevel={backToLink} />
+        <GameOver
+          result={result}
+          onRetry={restart}
+          onGarage={openGarage}
+          onTitle={toTitle}
+          onAccount={() => openAccount('over')}
+          onEditor={backToEditor}
+          onLevel={backToLink}
+          onChallenges={() => openChallenges('over')}
+        />
       )}
       {screen === 'garage' && <Garage key={progressKey} onBack={toTitle} onDrive={restart} onCoins={() => openCoins('garage')} />}
       {screen === 'levels' && (
@@ -293,11 +379,34 @@ export function App() {
           onDrive={restart}
           onAccount={() => openAccount('creator')}
           onCoins={() => openCoins('creator')}
+          onChallenge={(opponent) => openChallenges('creator', { opponent })}
+        />
+      )}
+      {screen === 'challenges' && (
+        <Challenges
+          draft={challengeDraft}
+          onBack={() => back(challengesBack)}
+          onAccount={() => openAccount('challenges')}
+          onCoins={() => openCoins('challenges')}
+          onDrive={driveChallenge}
+          onProfile={(id) => openCreator(id, 'challenges')}
         />
       )}
       {screen === 'coins' && <CoinStore onBack={() => back(coinsBack)} onAccount={() => openAccount('coins')} />}
       {screen === 'account' && <AccountScreen onBack={() => back(accountBack)} onLeaderboard={() => openLeaderboard('account')} />}
-      {screen === 'leaderboard' && <Leaderboard onBack={() => back(boardBack)} onAccount={() => openAccount('leaderboard')} />}
+      {screen === 'leaderboard' && (
+        <Leaderboard
+          onBack={() => back(boardBack)}
+          onAccount={() => openAccount('leaderboard')}
+          onProfile={(id) => openCreator(id, 'leaderboard')}
+          onChallenge={(opponent, levelId) => openChallenges('leaderboard', { opponent, levelId })}
+        />
+      )}
+      {notice && (
+        <div key={notice.id} className="menu-toast" role="status">
+          {notice.text}
+        </div>
+      )}
       {/* The landing is read before deciding to play, so it shows on an upright phone too. */}
       {screen !== 'landing' && <RotateHint />}
     </div>

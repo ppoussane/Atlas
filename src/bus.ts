@@ -1,6 +1,9 @@
 // A tiny typed event bus: the bridge between the React UI and the Phaser game.
 
-export type EndReason = 'fuel' | 'wreck' | 'flip';
+import type { RaceChallengeWin } from './net/types';
+
+/** quit: Save and quit, from the pause menu (the run keeps its coins and distance). */
+export type EndReason = 'fuel' | 'wreck' | 'flip' | 'quit';
 
 export interface HudState {
   distance: number;
@@ -45,13 +48,16 @@ export interface RunResult {
   trial: boolean;
   /** A guest's first run in a browser earns this many coins more (welcome.ts); already in `bank`. */
   welcome: number;
+  /** A run for a challenge (levels.ts setChallengeDrive): whose distance it was to beat. */
+  challenge: { id: number; rival: string; target: number; endsAt: number } | null;
   /** The leaderboard's record this run passed (someone else's), if it did. */
   beatLeader: { username: string; distance: number } | null;
 }
 
-/** A run passed the leaderboard's record. */
+/** A run passed the leaderboard's record, or the distance a challenge set. */
 export interface Celebration {
-  /** Whose record it was. */
+  kind: 'leader' | 'challenge';
+  /** Whose record or distance it was. */
   username: string;
   distance: number;
 }
@@ -62,6 +68,8 @@ export interface RunRank {
   best: number;
   newBest: boolean;
   rank: number | null;
+  /** Challenges the run won. */
+  challenges?: RaceChallengeWin[];
 }
 
 type Events = {
@@ -69,6 +77,8 @@ type Events = {
   'ui:pause': void;
   'ui:resume': void;
   'ui:restart': void;
+  /** Save and quit: the run ends where it is, keeping its coins and distance, and the scene goes back to its start line. */
+  'ui:savequit': void;
   'ui:title': void;
   'ui:input': { gas?: boolean; brake?: boolean };
   'ui:mute': boolean;

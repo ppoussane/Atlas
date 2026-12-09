@@ -19,6 +19,13 @@
 //                                                     409 price_changed with `level` when the price isn't the one seen)
 // POST /api/race/levels/:id/rate  RaceLevelRate   -> RaceLevelInfo     (after finishing a run on it)
 //
+// Challenges between players (signed in; rules in net/challengeRules.ts, the game's side in net/challenges.ts):
+// GET  /api/race/challenges                      -> RaceChallengeList   (ends what time has ended first)
+// GET  /api/race/challenges/levels               -> RaceChallengeLevels (the levels you can set one on)
+// POST /api/race/challenges   RaceChallengeCreate -> RaceChallenge       (201)
+// POST /api/race/challenges/:id/accept|decline   -> RaceChallenge       (the challenged player)
+// POST /api/race/challenges/:id/cancel           -> RaceChallenge       (the challenger, until it's accepted)
+//
 // Coins for money (Cafe Bazaar and Myket in-app purchases; see net/store.ts):
 // GET  /api/race/store                           -> RaceStoreInfo
 // POST /api/race/purchases        RacePurchase    -> RacePurchaseResult (signed in; verified with the store)
@@ -75,7 +82,8 @@ export interface RaceSaveConflict {
   revision: number;
 }
 
-export type RaceEndReason = 'fuel' | 'wreck' | 'flip';
+/** quit: the player chose Save and quit in the pause menu. */
+export type RaceEndReason = 'fuel' | 'wreck' | 'flip' | 'quit';
 
 export interface RaceRunStart {
   levelId: string;
@@ -99,6 +107,10 @@ export interface RaceRunResult {
   newBest: boolean;
   /** Place on the level's leaderboard (players with the same distance share it); null without a distance yet. */
   rank: number | null;
+  /** Challenges this run won (only when it won some). */
+  challenges?: RaceChallengeWin[];
+  /** The account's save with the prize in it, when one was paid. */
+  save?: RaceSaveResponse;
 }
 
 export interface RaceBoardRow {
@@ -162,6 +174,66 @@ export interface RaceLevelList {
 }
 
 /** A player who makes levels, as anyone sees them: GET /api/race/creators/:id (404 creator_not_found). */
+/** pending: waiting for an answer; active: the challenged player is trying; the rest have ended. */
+export type RaceChallengeStatus = 'pending' | 'active' | 'finished' | 'declined' | 'cancelled' | 'expired';
+
+export interface RaceChallenge {
+  id: number;
+  levelId: string;
+  /** A player's level ("u12"), with what it takes to drive it: the challenged player needn't have bought it. Null for the game's own levels, or a level that was removed. */
+  level: RaceLevelInfo | null;
+  challenger: { id: number; username: string };
+  opponent: { id: number; username: string };
+  /** The challenger's best on the level when they sent it: the distance to beat, in meters. */
+  target: number;
+  status: RaceChallengeStatus;
+  createdAt: string;
+  acceptedAt: string | null;
+  /** pending: when the request lapses; active: when the time to beat the target runs out. */
+  endsAt: string;
+  finishedAt: string | null;
+  /** The challenged player's best counted run on the level since accepting (null: none yet). */
+  best: number | null;
+  winnerId: number | null;
+  /** Coins the game paid the winner (0: none, e.g. past the day's limit). */
+  prize: number;
+}
+
+export interface RaceChallengeList {
+  /** Those still going, and those that ended in the last week, newest first. */
+  challenges: RaceChallenge[];
+  /** The account's save as the server has it, so prizes (and other coins the server added) show at once. */
+  save: RaceSaveResponse;
+}
+
+export interface RaceChallengeLevel {
+  levelId: string;
+  /** The player's counted best there: the distance a challenge sets. */
+  best: number;
+  /** A player's level; null for the game's own. */
+  level: RaceLevelInfo | null;
+}
+
+export interface RaceChallengeLevels {
+  levels: RaceChallengeLevel[];
+}
+
+/** Whom to challenge (their id, from a profile or a leaderboard, or their username) and on which level. */
+export interface RaceChallengeCreate {
+  opponentId?: number;
+  username?: string;
+  levelId: string;
+}
+
+/** A challenge a run just won. */
+export interface RaceChallengeWin {
+  id: number;
+  /** The challenger, whose distance it beat. */
+  rival: string;
+  /** Coins paid (0 past the day's limit). */
+  prize: number;
+}
+
 export interface RaceCreatorProfile {
   /** `since`: when they made their account. */
   creator: { id: number; username: string; since: string };
