@@ -297,14 +297,25 @@ export interface RacePurchaseResult {
 
 // ---------------------------------------------------------------- signing in
 
-// The accounts are the games server's, shared with Matchday: these mirror AuthOptions, CodeChannel, CodeSent,
+// The accounts are the games server's, shared with Matchday: these mirror AuthOptions, RegisterRequest, CodeChannel, CodeSent,
 // VerifyRequest, GoogleSignIn and GoogleUsernameRequired in its contract (games/match3/src/content/types.ts in the
 // games repository).
 
-/** Which ways to sign in the server offers (GET /api/auth/options). Texted codes are always there. */
+/** Which ways to sign in the server offers (GET /api/auth/options). Email and password are always there. */
 export interface AuthOptions {
   /** The OAuth client id for "Continue with Google" (Google Identity Services), or null while it isn't set up. */
   googleClientId: string | null;
+  /** Whether codes by text message are on (SMS_SIGN_IN on the server). */
+  sms: boolean;
+}
+
+/** A new account with an email address and a password (POST /api/auth/register). Nothing checks the address yet. */
+export interface RegisterRequest {
+  email: string;
+  /** 3 to 20 English letters, digits or underscores: shown on the leaderboards. */
+  username: string;
+  /** 8 characters at least. A forgotten one can't be reset yet. */
+  password: string;
 }
 
 /** A code sent by text message (SMS) to an Iranian mobile number. */

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { sound } from '../game/audio/sound';
 import { api, ApiFailure } from '../net/api';
-import { GoogleCodeError, googleClientId, googleReady, loadGoogle, requestGoogleCode } from '../net/google';
+import { GoogleCodeError, googleReady, loadGoogle, requestGoogleCode, signInOptions } from '../net/google';
 import { isFresh } from '../net/progress';
 import { currentAccount, onAccountChange } from '../net/session';
-import { onSyncState, signIn, signInWithCode, signInWithGoogle, signOut, syncNow, syncState, type SyncState } from '../net/sync';
+import { onSyncState, signIn, signInWithCode, signInWithGoogle, signOut, signUp, syncNow, syncState, type SyncState } from '../net/sync';
 import type { GoogleUsernameRequired } from '../net/types';
 import { digits, t } from '../i18n';
 import { tx } from '../i18n/react';
@@ -29,13 +29,16 @@ export function useAccount() {
 }
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** The shortest password the server takes for a new account. */
+const PASSWORD_MIN = 8;
 
 /**
- * How a guest signs in: a code by text message to their mobile number, first and foremost, or their Google account
- * (texts go to Iranian mobile numbers only). A password is for accounts made with one before codes came in. New
- * accounts are made with a code or Google only.
+ * How a guest signs in or up: an email address and a password, or their Google account when the server has it set
+ * up. Codes by text message to a mobile number show only while the server has them on (SMS_SIGN_IN). A forgotten
+ * password can't be reset yet: that waits for the server to send email.
  */
-type Method = 'sms' | 'password';
+type Method = 'signin' | 'signup' | 'sms';
 type CodeStep = 'address' | 'code' | 'username';
 /** A Google account new here, picking its username: the server's ticket, and the Google account's address. */
 type GoogleSignup = Pick<GoogleUsernameRequired, 'ticket' | 'email'>;
@@ -50,11 +53,13 @@ function googleSignup(err: unknown): GoogleSignup | null {
 }
 
 /**
- * "Continue with Google": the server's client id once it has said it offers Google (null until then, or for good),
- * and Google's script, which the button waits for. After a failed load the button works anyway, to say so and try again.
+ * The server's other ways in. Texted codes, when it has them on. "Continue with Google": the server's client id once it
+ * has said it offers Google (null until then, or for good), and Google's script, which the button waits for. After a
+ * failed load the button works anyway, to say so and try again.
  */
-function useGoogle(wanted: boolean) {
+function useSignInOptions(wanted: boolean) {
   const [clientId, setClientId] = useState<string | null>(null);
+  const [sms, setSms] = useState(false);
   const [script, setScript] = useState<'loading' | 'ready' | 'failed'>(() => (googleReady() ? 'ready' : 'loading'));
   const load = useCallback(() => {
     if (googleReady()) return setScript('ready');
@@ -67,21 +72,23 @@ function useGoogle(wanted: boolean) {
   useEffect(() => {
     if (!wanted) return;
     let open = true;
-    void googleClientId().then((id) => {
-      if (!open || !id) return;
-      setClientId(id);
+    void signInOptions().then((o) => {
+      if (!open) return;
+      setSms(o.sms);
+      if (!o.google) return;
+      setClientId(o.google);
       load();
     });
     return () => {
       open = false;
     };
   }, [wanted, load]);
-  return { clientId, script, load };
+  return { clientId, sms, script, load };
 }
 
 export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; onLeaderboard: () => void }) {
   const { account, sync } = useAccount();
-  const [method, setMethod] = useState<Method>('sms');
+  const [method, setMethod] = useState<Method>('signin');
   /** A code is on its way: the other ways to sign in wait until "Change" goes back. */
   const [codeSent, setCodeSent] = useState(false);
   /** A Google account new here is picking its username: the same. */
@@ -89,13 +96,13 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
   /** What went wrong with "Continue with Google", shown under its button. */
   const [googleError, setGoogleError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const google = useGoogle(!account);
+  const google = useSignInOptions(!account);
   const hasGuestProgress = !isFresh(guestProgress());
 
   // Signed in or out: the form starts over (not at a new Google account's username from before).
   const accountId = account?.user.id;
   useEffect(() => {
-    setMethod('sms');
+    setMethod('signin');
     setSignup(null);
     setGoogleError(null);
   }, [accountId]);
@@ -116,6 +123,7 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
 
   const switchTo = (next: Method) => {
     setMethod(next);
+    setCodeSent(false);
     setGoogleError(null);
   };
 
@@ -206,14 +214,16 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
           <div className="account-form">
             <h2>{t('Sign in or sign up')}</h2>
             <p className="sub">{t('Save your cars and coins, play on any device, make levels and race other players on the leaderboards.')}</p>
-            {method === 'password' ? (
-              <PasswordForm key="password" busy={busy} setBusy={setBusy} />
-            ) : signup ? (
+            {signup ? (
               <GoogleUsernameForm key={signup.ticket} signup={signup} busy={busy} setBusy={setBusy} onLeave={leaveSignup} />
+            ) : method === 'signin' ? (
+              <PasswordForm key="signin" busy={busy} setBusy={setBusy} />
+            ) : method === 'signup' ? (
+              <SignUpForm key="signup" busy={busy} setBusy={setBusy} />
             ) : (
               <CodeForm key="sms" busy={busy} setBusy={setBusy} onCodeSent={onCodeSent} />
             )}
-            {method === 'sms' && !codeSent && !signup && google.clientId && (
+            {!codeSent && !signup && google.clientId && (
               <>
                 <p className="account-or">{t('or')}</p>
                 <button type="button" className="btn btn-google" disabled={busy || google.script === 'loading'} onClick={continueWithGoogle}>
@@ -227,15 +237,20 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
                 )}
               </>
             )}
-            {(method === 'password' || (!codeSent && !signup)) && (
+            {!codeSent && !signup && (
               <div className="account-alt">
-                {method === 'password' ? (
-                  <button type="button" className="link-btn" disabled={busy} onClick={() => switchTo('sms')}>
-                    {t('Sign in with your mobile number')}
+                {method === 'signin' ? (
+                  <button type="button" className="link-btn" disabled={busy} onClick={() => switchTo('signup')}>
+                    {t('New here? Create an account')}
                   </button>
                 ) : (
-                  <button type="button" className="link-btn" disabled={busy} onClick={() => switchTo('password')}>
-                    {t('Made your account with a password? Sign in with it')}
+                  <button type="button" className="link-btn" disabled={busy} onClick={() => switchTo('signin')}>
+                    {method === 'signup' ? t('Have an account? Sign in') : t('Sign in with your email')}
+                  </button>
+                )}
+                {method !== 'sms' && google.sms && (
+                  <button type="button" className="link-btn" disabled={busy} onClick={() => switchTo('sms')}>
+                    {t('Sign in with your mobile number')}
                   </button>
                 )}
               </div>
@@ -491,9 +506,9 @@ function GoogleLogo() {
   );
 }
 
-/** Signing in to an account made with a username and password, before sign-in codes. New accounts use a code or Google. */
+/** Signing in with an email address and a password (an account made before emails signs in with its username). */
 function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) => void }) {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const first = useRef<HTMLInputElement>(null);
@@ -505,12 +520,12 @@ function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    const name = username.trim();
-    if (!name || !password) return setError(t('Enter your username and password.'));
+    const login = email.trim();
+    if (!login || !password) return setError(t('Enter your email and password.'));
     setBusy(true);
     setError(null);
     try {
-      await signIn(name, password);
+      await signIn(login, password);
       sound.play('upgrade');
       setPassword('');
     } catch (err) {
@@ -524,15 +539,17 @@ function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="code-form">
       <label className="field">
-        <span>{t('Username')}</span>
+        <span>{t('Email')}</span>
         <input
           ref={first}
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          type="email"
+          inputMode="email"
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          maxLength={20}
+          maxLength={190}
           dir="ltr"
           disabled={busy}
         />
@@ -549,6 +566,89 @@ function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) 
       <button className="btn btn-primary" type="submit" disabled={busy}>
         {busy ? t('One moment…') : t('Sign in')}
       </button>
+    </form>
+  );
+}
+
+/** A new account with an email address, a username and a password. */
+function SignUpForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) => void }) {
+  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const first = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    first.current?.focus();
+  }, []);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const mail = email.trim();
+    const name = username.trim();
+    if (!EMAIL_RE.test(mail)) return setError(t('Enter a valid email address.'));
+    if (!USERNAME_RE.test(name)) return setError(t('Usernames are 3 to 20 English letters, digits or underscores.'));
+    if (password.length < PASSWORD_MIN) return setError(t('Passwords need at least {n} characters.', { n: PASSWORD_MIN }));
+    setBusy(true);
+    setError(null);
+    try {
+      await signUp({ email: mail, username: name, password });
+      sound.play('upgrade');
+      setPassword('');
+    } catch (err) {
+      sound.play('denied');
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={(e) => void submit(e)} noValidate className="code-form">
+      <label className="field">
+        <span>{t('Email')}</span>
+        <input
+          ref={first}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={190}
+          dir="ltr"
+          disabled={busy}
+        />
+      </label>
+      <label className="field">
+        <span>{t('Username')}</span>
+        <input
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={20}
+          dir="ltr"
+          disabled={busy}
+        />
+      </label>
+      <label className="field">
+        <span>{t('Password')}</span>
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" maxLength={200} dir="ltr" disabled={busy} />
+      </label>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="btn btn-primary" type="submit" disabled={busy}>
+        {busy ? t('One moment…') : t('Create account')}
+      </button>
+      <p className="hint">{t('Your username is shown on the leaderboards. Only English letters, digits and _ are allowed.')}</p>
+      <p className="hint">{t("Passwords need at least {n} characters. Keep yours safe: it can't be reset yet.", { n: PASSWORD_MIN })}</p>
     </form>
   );
 }

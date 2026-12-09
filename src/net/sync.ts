@@ -6,7 +6,7 @@ import { accountCopy, guestProgress, hasAccountCopy, onProgressChange, setAccoun
 import { api, ApiFailure, isOffline } from './api';
 import { addGuest, cleanProgress, freshProgress, isFresh, rebase, sameProgress } from './progress';
 import { currentAccount, onAccountChangeElsewhere, setAccount, type Account } from './session';
-import type { GoogleSignIn, RaceProgress, RaceSaveResponse, VerifyRequest } from './types';
+import type { GoogleSignIn, RaceProgress, RaceSaveResponse, RegisterRequest, VerifyRequest } from './types';
 
 /** guest: not signed in. saved: the server has everything. syncing: sending. offline/error: will try again. */
 export type SyncState = 'guest' | 'syncing' | 'saved' | 'offline' | 'error';
@@ -235,9 +235,17 @@ export async function signInWithGoogle(req: GoogleSignIn): Promise<Account> {
   return account;
 }
 
-/** Signs in to an account made with a password (before codes), then brings this device's progress into it. */
-export async function signIn(username: string, password: string): Promise<Account> {
-  const account = await api.login(username, password);
+/** Signs in with an email address (or an old account's username) and password, then brings this device's progress into the account. */
+export async function signIn(login: string, password: string): Promise<Account> {
+  const account = await api.login(login, password);
+  setAccount(account);
+  await join(account.user.id);
+  return account;
+}
+
+/** Makes an account with an email address and a password, then brings this device's progress into it. */
+export async function signUp(req: RegisterRequest): Promise<Account> {
+  const account = await api.register(req);
   setAccount(account);
   await join(account.user.id);
   return account;

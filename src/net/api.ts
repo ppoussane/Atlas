@@ -28,6 +28,7 @@ import type {
   RaceRunStarted,
   RaceSaveResponse,
   RaceStoreInfo,
+  RegisterRequest,
   VerifyRequest,
 } from './types';
 
@@ -93,8 +94,10 @@ async function call<T>(method: string, path: string, body?: unknown, opts: { tim
 }
 
 export const api = {
-  /** Accounts made with a password before sign-in codes (new accounts come from a texted code or Google). */
-  login: (username: string, password: string): Promise<Account> => call<Account>('POST', '/auth/login', { username, password }, { token: null }),
+  /** Signs in with an email address (or an old account's username) and password. */
+  login: (login: string, password: string): Promise<Account> => call<Account>('POST', '/auth/login', { login, password }, { token: null }),
+  /** Makes an account with an email address and a password. */
+  register: (req: RegisterRequest): Promise<Account> => call<Account>('POST', '/auth/register', req, { token: null }),
   logout: (token: string): Promise<unknown> => call('POST', '/auth/logout', undefined, { token, timeoutMs: 4000 }),
   getSave: (): Promise<RaceSaveResponse> => call<RaceSaveResponse>('GET', '/race/save'),
   putSave: (progress: RaceProgress, revision: number, keepalive = false): Promise<RaceSaveResponse> =>
@@ -104,7 +107,7 @@ export const api = {
   perks: (): Promise<RacePerks> => call<RacePerks>('GET', '/race/perks', undefined, { timeoutMs: 5000 }),
   leaderboard: (levelId: string, limit = 50): Promise<RaceBoard> => call<RaceBoard>('GET', `/race/leaderboard/${encodeURIComponent(levelId)}?limit=${limit}`),
 
-  /** The ways to sign in the server offers besides texted codes (Google, when it has a client id for it). */
+  /** The ways to sign in the server offers besides email and password (Google, texted codes). */
   authOptions: (): Promise<AuthOptions> => call<AuthOptions>('GET', '/auth/options', undefined, { token: null, timeoutMs: 6000 }),
   /** Texts a one-time sign-in code. */
   sendCode: (channel: CodeChannel, to: string): Promise<CodeSent> => call<CodeSent>('POST', '/auth/code', { channel, to }, { token: null, timeoutMs: 15000 }),

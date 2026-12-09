@@ -34,7 +34,6 @@ export const FA_UI: Record<string, string> = {
     'ماشین‌ها و سکه‌هایت را نگه دار، روی هر دستگاهی بازی کن، مرحله بساز و در جدول رکوردها با بقیه رقابت کن.',
   'The coins, cars and levels you have now are added to your account.': 'سکه‌ها، ماشین‌ها و مرحله‌هایی که الان داری به حسابت اضافه می‌شوند.',
   'Sign in with your mobile number': 'ورود با شماره موبایل',
-  'Made your account with a password? Sign in with it': 'حسابت را با رمز عبور ساخته‌ای؟ با همان وارد شو',
   'or': 'یا',
   'Continue with Google': 'ادامه با Google',
   'New account with Google: {email}': 'حساب تازه با Google: {email}',
@@ -58,7 +57,14 @@ export const FA_UI: Record<string, string> = {
   'New here? The code makes your account. No password to remember.': 'تازه آمده‌ای؟ با همین کد حسابت ساخته می‌شود و رمزی لازم نیست.',
   'Your username is shown on the leaderboards. Only English letters, digits and _ are allowed.':
     'نام کاربری‌ات در جدول رکوردها دیده می‌شود. فقط حروف انگلیسی، عدد و _ مجاز است.',
-  'Enter your username and password.': 'نام کاربری و رمز عبورت را وارد کن.',
+  'Email': 'ایمیل',
+  'New here? Create an account': 'تازه آمده‌ای؟ حساب بساز',
+  'Have an account? Sign in': 'حساب داری؟ وارد شو',
+  'Sign in with your email': 'ورود با ایمیل',
+  'Enter your email and password.': 'ایمیل و رمز عبورت را وارد کن.',
+  'Enter a valid email address.': 'یک ایمیل درست وارد کن.',
+  'Passwords need at least {n} characters.': 'رمز عبور باید دست‌کم {n} حرف باشد.',
+  "Passwords need at least {n} characters. Keep yours safe: it can't be reset yet.": 'رمز عبور باید دست‌کم {n} حرف باشد. خوب نگهش دار؛ فعلاً راهی برای بازیابی‌اش نیست.',
   'Username': 'نام کاربری',
   'Password': 'رمز عبور',
 
