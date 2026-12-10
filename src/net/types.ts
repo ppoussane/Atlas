@@ -1,7 +1,7 @@
 // The Road Atlas part of the game server's API, shared by the game and the server (server/src/routes/race.ts).
-// Accounts belong to the whole platform: GET /api/auth/options, POST /api/auth/code, /api/auth/verify,
-// /api/auth/google, /api/auth/login and /api/auth/logout (see games/match3/src/content/types.ts), so one account
-// works in every game.
+// Accounts belong to the whole platform: GET /api/auth/options, POST /api/auth/register, /api/auth/login,
+// /api/auth/forgot, /api/auth/code, /api/auth/verify, /api/auth/google and /api/auth/logout, and the account
+// settings at /api/account (see games/match3/src/content/types.ts), so one account works in every game.
 //
 // GET  /api/race/save                           -> RaceSaveResponse
 // PUT  /api/race/save            RaceSavePut     -> RaceSaveResponse   (409 save_conflict: RaceSaveConflict)
@@ -301,11 +301,11 @@ export interface RacePurchaseResult {
 
 // ---------------------------------------------------------------- signing in
 
-// The accounts are the games server's, shared with Matchday: these mirror AuthOptions, RegisterRequest, CodeChannel, CodeSent,
-// VerifyRequest, GoogleSignIn and GoogleUsernameRequired in its contract (games/match3/src/content/types.ts in the
-// games repository).
+// The accounts are the games server's, shared with Tarkib: these mirror AuthOptions, RegisterRequest, ForgotPasswordRequest,
+// AccountSettings, PasswordChange, CodeChannel, CodeSent, VerifyRequest, GoogleSignIn and GoogleUsernameRequired in its
+// contract (games/match3/src/content/types.ts in the games repository).
 
-/** Which ways to sign in the server offers (GET /api/auth/options). Email and password are always there. */
+/** Which ways to sign in the server offers (GET /api/auth/options). Username and password are always there. */
 export interface AuthOptions {
   /** The OAuth client id for "Continue with Google" (Google Identity Services), or null while it isn't set up. */
   googleClientId: string | null;
@@ -313,13 +313,40 @@ export interface AuthOptions {
   sms: boolean;
 }
 
-/** A new account with an email address and a password (POST /api/auth/register). Nothing checks the address yet. */
+/** A new account (POST /api/auth/register): only the username has to be unique. */
 export interface RegisterRequest {
-  email: string;
   /** 3 to 20 English letters, digits or underscores: shown on the leaderboards. */
   username: string;
-  /** 8 characters at least. A forgotten one can't be reset yet. */
+  /** 8 characters at least. */
   password: string;
+  /** A mobile number, if the player gives one: a forgotten password's new one goes there. Nothing checks it yet. */
+  phone?: string | null;
+}
+
+/** A forgotten password (POST /api/auth/forgot): an admin sends a new one to `phone`, by hand until the server can text. */
+export interface ForgotPasswordRequest {
+  username: string;
+  phone: string;
+}
+
+/** The signed-in player's account settings (GET /api/account; PUT /api/account/phone and /password answer with them too). */
+export interface AccountSettings {
+  /** Their mobile number as the server keeps it (+98912...), or null. */
+  phone: string | null;
+  /** Whether a texted code proved the number. Numbers typed in aren't checked yet. */
+  phoneVerified: boolean;
+  /** False for an account made with a texted code or Google: it sets a password without a current one. */
+  hasPassword: boolean;
+  /** An admin set the password (after a forgotten-password request): the player should pick their own. */
+  passwordReset: boolean;
+}
+
+/** A new password (PUT /api/account/password). It signs the account out everywhere else. */
+export interface PasswordChange {
+  /** Needed when the account has a password. */
+  currentPassword?: string;
+  /** 8 characters at least. */
+  newPassword: string;
 }
 
 /** A code sent by text message (SMS) to an Iranian mobile number. */

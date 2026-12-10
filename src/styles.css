@@ -2207,6 +2207,59 @@ kbd {
   background: #ffe4de;
 }
 
+/* Done: a number saved, a password changed, a forgotten password's request sent. */
+.form-ok {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #12623a;
+  background: #dcf5e6;
+}
+
+/* Signed in with a password an admin set: pick your own. */
+.reset-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  color: #6b4500;
+  background: #fff1c9;
+}
+
+/* A line under a box: what it's for, or what it takes. */
+.field-hint {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+/* Account settings: the password, then the mobile number, each its own little form. */
+.settings-section {
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(30, 60, 100, 0.06);
+}
+
+.settings-section h3 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink);
+}
+
+/* Read by password managers (which account a new password is for), never seen. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .rank-line {
   display: inline-flex;
   align-items: center;

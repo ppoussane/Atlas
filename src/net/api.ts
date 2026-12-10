@@ -1,10 +1,13 @@
 import { lang, t } from '../i18n';
 import { currentAccount, type Account } from './session';
 import type {
+  AccountSettings,
   AuthOptions,
   CodeChannel,
   CodeSent,
+  ForgotPasswordRequest,
   GoogleSignIn,
+  PasswordChange,
   RaceBoard,
   RaceChallenge,
   RaceChallengeCreate,
@@ -94,10 +97,19 @@ async function call<T>(method: string, path: string, body?: unknown, opts: { tim
 }
 
 export const api = {
-  /** Signs in with an email address (or an old account's username) and password. */
-  login: (login: string, password: string): Promise<Account> => call<Account>('POST', '/auth/login', { login, password }, { token: null }),
-  /** Makes an account with an email address and a password. */
+  /** Signs in with a username and password. `passwordReset`: it's a password an admin set, so the player should pick their own. */
+  login: (login: string, password: string): Promise<Account & { passwordReset?: boolean }> =>
+    call<Account & { passwordReset?: boolean }>('POST', '/auth/login', { login, password }, { token: null }),
+  /** Makes an account with a username and a password (and a mobile number, if the player gives one). */
   register: (req: RegisterRequest): Promise<Account> => call<Account>('POST', '/auth/register', req, { token: null }),
+  /** Asks the admins for a new password, to be sent to the number in the request. */
+  forgotPassword: (req: ForgotPasswordRequest): Promise<{ ok: true }> => call<{ ok: true }>('POST', '/auth/forgot', req, { token: null }),
+  /** The signed-in player's mobile number and password settings. */
+  account: (): Promise<AccountSettings> => call<AccountSettings>('GET', '/account'),
+  /** Adds, changes or (null) removes the player's mobile number. */
+  setPhone: (phone: string | null): Promise<AccountSettings> => call<AccountSettings>('PUT', '/account/phone', { phone }),
+  /** A new password; the account is signed out everywhere else. */
+  changePassword: (req: PasswordChange): Promise<AccountSettings> => call<AccountSettings>('PUT', '/account/password', req),
   logout: (token: string): Promise<unknown> => call('POST', '/auth/logout', undefined, { token, timeoutMs: 4000 }),
   getSave: (): Promise<RaceSaveResponse> => call<RaceSaveResponse>('GET', '/race/save'),
   putSave: (progress: RaceProgress, revision: number, keepalive = false): Promise<RaceSaveResponse> =>

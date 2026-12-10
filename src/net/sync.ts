@@ -63,6 +63,13 @@ function lostSession(): void {
   reloaded();
 }
 
+/** For a screen's own calls: an answer saying this device's sign-in is gone (401) signs out here too. True when it did. */
+export function lostSignIn(e: unknown): boolean {
+  if (!(e instanceof ApiFailure && e.status === 401)) return false;
+  lostSession();
+  return true;
+}
+
 /**
  * The server holds `theirs` at `revision`, which this device hasn't seen. Brings the copy up to date: our own
  * last save that got there (its answer lost), the server's copy when nothing changed here, or both merged.
@@ -235,15 +242,18 @@ export async function signInWithGoogle(req: GoogleSignIn): Promise<Account> {
   return account;
 }
 
-/** Signs in with an email address (or an old account's username) and password, then brings this device's progress into the account. */
-export async function signIn(login: string, password: string): Promise<Account> {
-  const account = await api.login(login, password);
+/**
+ * Signs in with a username and password, then brings this device's progress into the account. `passwordReset`: an admin
+ * set this password, so the account screen asks the player to pick their own.
+ */
+export async function signIn(login: string, password: string): Promise<{ account: Account; passwordReset: boolean }> {
+  const { passwordReset, ...account } = await api.login(login, password);
   setAccount(account);
   await join(account.user.id);
-  return account;
+  return { account, passwordReset: !!passwordReset };
 }
 
-/** Makes an account with an email address and a password, then brings this device's progress into it. */
+/** Makes an account with a username and a password, then brings this device's progress into it. */
 export async function signUp(req: RegisterRequest): Promise<Account> {
   const account = await api.register(req);
   setAccount(account);

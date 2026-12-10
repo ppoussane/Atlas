@@ -57,16 +57,42 @@ export const FA_UI: Record<string, string> = {
   'New here? The code makes your account. No password to remember.': 'تازه آمده‌ای؟ با همین کد حسابت ساخته می‌شود و رمزی لازم نیست.',
   'Your username is shown on the leaderboards. Only English letters, digits and _ are allowed.':
     'نام کاربری‌ات در جدول رکوردها دیده می‌شود. فقط حروف انگلیسی، عدد و _ مجاز است.',
-  'Email': 'ایمیل',
   'New here? Create an account': 'تازه آمده‌ای؟ حساب بساز',
   'Have an account? Sign in': 'حساب داری؟ وارد شو',
-  'Sign in with your email': 'ورود با ایمیل',
-  'Enter your email and password.': 'ایمیل و رمز عبورت را وارد کن.',
-  'Enter a valid email address.': 'یک ایمیل درست وارد کن.',
+  'Sign in with your username': 'ورود با نام کاربری',
+  'Enter your username and password.': 'نام کاربری و رمز عبورت را وارد کن.',
   'Passwords need at least {n} characters.': 'رمز عبور باید دست‌کم {n} حرف باشد.',
-  "Passwords need at least {n} characters. Keep yours safe: it can't be reset yet.": 'رمز عبور باید دست‌کم {n} حرف باشد. خوب نگهش دار؛ فعلاً راهی برای بازیابی‌اش نیست.',
+  'At least {n} characters.': 'دست‌کم {n} حرف.',
   'Username': 'نام کاربری',
   'Password': 'رمز عبور',
+  'Mobile number (optional)': 'شماره موبایل (اختیاری)',
+  "If you forget your password, we'll send a new one to this number.": 'اگر رمز عبورت را فراموش کنی، رمز تازه را به این شماره می‌فرستیم.',
+
+  // A forgotten password (the admins send a new one)
+  'Forgot your password?': 'رمز عبورت را فراموش کرده‌ای؟',
+  "Forgot your password? Give us your username and a mobile number: we'll send a new password there.":
+    'رمز عبورت را فراموش کرده‌ای؟ نام کاربری‌ات و یک شماره موبایل بده تا رمز تازه را به آن بفرستیم.',
+  'Enter your username.': 'نام کاربری‌ات را وارد کن.',
+  'Send request': 'فرستادن درخواست',
+  "Request sent. We'll send a new password to {phone} soon. Sign in with it, then pick your own in your account.":
+    'درخواستت رسید. به‌زودی رمز تازه را به {phone} می‌فرستیم. با آن وارد شو و بعد در حسابت رمز خودت را بگذار.',
+  'Back to sign in': 'برگشت به ورود',
+
+  // Account settings
+  'Account settings': 'تنظیمات حساب',
+  'An admin set this password for you. Pick a new one that only you know.': 'این رمز را مدیر برایت گذاشته. یک رمز تازه بگذار که فقط خودت بدانی.',
+  'For getting back into your account if you forget your password. Only admins see it.': 'برای برگشتن به حسابت، اگر رمز عبورت را فراموش کنی. فقط مدیرها آن را می‌بینند.',
+  'Save number': 'ذخیره‌ی شماره',
+  'Remove number': 'حذف شماره',
+  'Number saved': 'شماره ذخیره شد',
+  'Number removed': 'شماره حذف شد',
+  'Change password': 'تغییر رمز عبور',
+  'Set a password': 'گذاشتن رمز عبور',
+  'Current password': 'رمز عبور فعلی',
+  'New password': 'رمز عبور تازه',
+  'Enter your current password.': 'رمز عبور فعلی‌ات را وارد کن.',
+  'Save password': 'ذخیره‌ی رمز عبور',
+  'Password changed. Your other devices are signed out.': 'رمز عبورت عوض شد. دستگاه‌های دیگرت از حساب بیرون رفتند.',
 
   // Shared by several screens
   // Between the details on a line: a middle dot next to Persian digits would read as a zero (۰).

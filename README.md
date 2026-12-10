@@ -173,16 +173,19 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
 - Coins (lines and arcs, bigger 25-coin gems), fuel cans that get further apart, distance signs, your best-distance flag.
 - Damage: roof hits hurt most; the run ends when the car is wrecked, flipped over, or out of fuel.
 - Bonuses for flips and big air.
-- **Accounts** (top left of the title screen): sign in or sign up with a one-time code texted (**SMS**) to an Iranian
-  mobile number, or with **Continue with Google** (a new number or Google account picks a username and becomes an
-  account; no password to remember). Accounts made with a username and password before codes still sign in with them.
-  The account is the platform's, so it works in Tarkib too, and signing in or out in one game does the same in the
-  other. Nothing goes by email (no SMTP): players without an Iranian mobile number use Google, and until an SMS vendor
-  is set up (`.env.example`), the codes are written to the server log. A code works once, for 10 minutes, and only
-  with the challenge the server gave the device that asked for it, so nobody else can use up its five tries; a number
-  gets at most 5 codes an hour and 10 a day. The Google button shows once the server has a Google OAuth client
-  (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`): Google's popup hands the game a one-time code, which the server
-  exchanges with Google.
+- **Accounts** (top left of the title screen): sign in or sign up with a username and a password, and a mobile number
+  if you like. Nothing checks the number yet; it's where a new password goes. "Forgot your password?" sends the
+  username and a number to the admins, who set a new password in the admin panel and send it there; after signing in
+  with it, the game opens **Account settings** to pick your own. There you can also add, change or remove your number
+  and change your password (which signs your other devices out). The account is the platform's, so it works in Tarkib
+  too, and signing in or out in one game does the same in the other. Accounts made with an email address still sign
+  in with it.
+- **Codes and Google**, built but hidden until the server turns them on: a one-time code texted (**SMS**) to an Iranian
+  mobile number (`SMS_SIGN_IN=1` and an SMS vendor, see `.env.example`), and **Continue with Google** (`GOOGLE_CLIENT_ID`
+  and `GOOGLE_CLIENT_SECRET`). A new number or Google account picks a username and becomes an account. A code works
+  once, for 10 minutes, and only with the challenge the server gave the device that asked for it, so nobody else can
+  use up its five tries; a number gets at most 5 codes an hour and 10 a day. Google's popup hands the game a one-time
+  code, which the server exchanges with Google.
 - **Saved progress**: coins, cars, upgrades, unlocked levels and best distances are saved in the browser. When signed
   in, they also go to the server a moment later (or when the connection is back) and come back on any device. Two
   devices never lose each other's purchases; each one's coins earned and spent are added up. On signing in, a guest's
