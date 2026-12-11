@@ -614,9 +614,10 @@ function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) 
 }
 
 /** A box for a mobile number: Latin digits in a left-to-right box, Persian ones fine too (the server reads both). */
-function PhoneInput({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled: boolean }) {
+function PhoneInput({ value, onChange, disabled, autoFocus }: { value: string; onChange: (v: string) => void; disabled: boolean; autoFocus?: boolean }) {
   return (
     <input
+      autoFocus={autoFocus}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       type="tel"
@@ -631,11 +632,15 @@ function PhoneInput({ value, onChange, disabled }: { value: string; onChange: (v
   );
 }
 
-/** A new account with a username and a password, and a mobile number if the player wants. */
+/**
+ * A new account with a username and a password, and a mobile number if the player wants: its box shows only after
+ * "Add a mobile number", so nobody takes it for a box they have to fill in.
+ */
 function SignUpForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) => void }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
+  const [withPhone, setWithPhone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const first = useRef<HTMLInputElement>(null);
 
@@ -687,11 +692,17 @@ function SignUpForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) =>
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" maxLength={200} dir="ltr" disabled={busy} />
         <small className="field-hint">{t('At least {n} characters.', { n: PASSWORD_MIN })}</small>
       </label>
-      <label className="field">
-        <span>{t('Mobile number (optional)')}</span>
-        <PhoneInput value={phone} onChange={setPhone} disabled={busy} />
-        <small className="field-hint">{t("If you forget your password, we'll send a new one to this number.")}</small>
-      </label>
+      {withPhone ? (
+        <label className="field">
+          <span>{t('Mobile number (optional)')}</span>
+          <PhoneInput value={phone} onChange={setPhone} disabled={busy} autoFocus />
+          <small className="field-hint">{t("If you forget your password, we'll send a new one to this number.")}</small>
+        </label>
+      ) : (
+        <button type="button" className="link-btn" onClick={() => setWithPhone(true)} disabled={busy}>
+          {t('Add a mobile number (optional)')}
+        </button>
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}

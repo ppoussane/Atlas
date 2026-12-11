@@ -718,6 +718,25 @@ kbd {
   }
 }
 
+/* Typing with the screen upright (ui/typingUpright.ts): the form, not "Turn your phone sideways". */
+html.typing .rotate-hint {
+  display: none;
+}
+
+@media (orientation: portrait) {
+  /* A level's name: the box at the top, the preview back once the screen turns sideways again. */
+  html.typing .editor-preview {
+    display: none;
+  }
+  /* A page's name and the way back fill a narrow screen's top line: the coins wait. */
+  html.typing .garage-head .wallet {
+    display: none;
+  }
+  html.typing .garage-head h2 {
+    font-size: 22px;
+  }
+}
+
 @media (max-width: 640px) and (orientation: portrait) {
   .overlay-title {
     justify-content: center;
@@ -2195,6 +2214,13 @@ kbd {
 
 .field input:focus {
   border-color: var(--blue);
+}
+
+/* An example, light enough not to pass for something already typed in. */
+.field input::placeholder {
+  font-weight: 400;
+  color: #a9b4c4;
+  opacity: 1;
 }
 
 .form-error {
@@ -5069,6 +5095,55 @@ kbd {
 .challenge-empty {
   font-weight: 500;
   color: var(--ink);
+}
+
+/* Players whose names match what was typed: chips under the box, so they fit above a phone's keyboard. */
+.player-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-suggestions li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px 4px 4px;
+  border: 2px solid #d6dde7;
+  border-radius: 999px;
+  font: 600 15px var(--font);
+  color: var(--ink);
+  background: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+html[dir='rtl'] .player-suggestions li {
+  padding: 4px 4px 4px 12px;
+}
+
+.player-suggestions li:hover,
+.player-suggestions li.on {
+  border-color: var(--blue);
+  background: #e8f4ff;
+}
+
+.player-suggestions .creator-avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.15);
+}
+
+.player-suggestions li.player-none {
+  padding: 6px 12px;
+  border-style: dashed;
+  font-weight: 500;
+  color: var(--ink-soft);
+  cursor: default;
 }
 
 /* On a player's profile, below who they are. */

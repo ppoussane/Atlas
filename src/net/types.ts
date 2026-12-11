@@ -22,6 +22,7 @@
 // Challenges between players (signed in; rules in net/challengeRules.ts, the game's side in net/challenges.ts):
 // GET  /api/race/challenges                      -> RaceChallengeList   (ends what time has ended first)
 // GET  /api/race/challenges/levels               -> RaceChallengeLevels (the levels you can set one on)
+// GET  /api/race/challenges/players?q=          -> RaceChallengePlayers (rivals whose usernames match, from the 4th letter)
 // POST /api/race/challenges   RaceChallengeCreate -> RaceChallenge       (201)
 // POST /api/race/challenges/:id/accept|decline   -> RaceChallenge       (the challenged player)
 // POST /api/race/challenges/:id/cancel           -> RaceChallenge       (the challenger, until it's accepted)
@@ -220,11 +221,19 @@ export interface RaceChallengeLevels {
   levels: RaceChallengeLevel[];
 }
 
-/** Whom to challenge (their id, from a profile or a leaderboard, or their username) and on which level. */
+/** Whom to challenge (their id, from a profile, a leaderboard or a suggestion, or their username) and on which level. */
 export interface RaceChallengeCreate {
   opponentId?: number;
   username?: string;
   levelId: string;
+}
+
+/**
+ * GET /api/race/challenges/players?q=: players to suggest as the player types a name (PLAYER_SEARCH_MIN letters at
+ * least): an exact name first, then names that start with the letters, then names with them anywhere.
+ */
+export interface RaceChallengePlayers {
+  players: { id: number; username: string }[];
 }
 
 /** A challenge a run just won. */

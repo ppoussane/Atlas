@@ -15,6 +15,7 @@ import { startLevels } from './net/levels';
 import { startRunReporting } from './net/runs';
 import { applyPerks } from './net/perks';
 import { startSync } from './net/sync';
+import { turnUprightWhileTyping } from './ui/typingUpright';
 
 /**
  * Menus are designed to fit a phone held sideways (at least about 350 px tall and 680 wide). On smaller
@@ -28,6 +29,8 @@ function fitMenus(): void {
 }
 fitMenus();
 window.addEventListener('resize', fitMenus);
+// The keyboard leaves little room on a phone held sideways: upright while typing.
+turnUprightWhileTyping();
 
 // Persian reads right to left: the menus follow (the race itself and the pedals keep their places).
 document.documentElement.lang = lang;

@@ -2,13 +2,13 @@
 // requests to answer, the ones the player is taking on, the ones they sent, and how the last week's ended; and the
 // form that sends a new one.
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { getLevel } from '../game/levels';
 import { isUserLevelId } from '../game/userLevels';
 import { num, t } from '../i18n';
 import { tx } from '../i18n/react';
-import { api } from '../net/api';
-import { CHALLENGE_HOURS, CHALLENGE_REQUEST_DAYS, COUNTED_WINS_PER_DAY, type ChallengeBadge } from '../net/challengeRules';
+import { api, ApiFailure, isOffline } from '../net/api';
+import { CHALLENGE_HOURS, CHALLENGE_REQUEST_DAYS, COUNTED_WINS_PER_DAY, PLAYER_SEARCH_MIN, type ChallengeBadge } from '../net/challengeRules';
 import { attentionCount, knownChallenges, knownWins, loadChallenges, markBadgeSeen, markChallengesSeen, onChallenges, putChallenge, unseenBadge } from '../net/challenges';
 import type { RaceChallenge, RaceChallengeLevel, RaceLevelInfo } from '../net/types';
 import { loadSave } from '../storage';
@@ -362,13 +362,94 @@ export function Challenges({
   );
 }
 
-/** The form for a new challenge: who, and on which of the levels the player has a best on (the distance to beat). */
+type Player = { id: number; username: string };
+
+/** A name as typed, without the @ some put in front. */
+const nameOf = (typed: string): string => typed.trim().replace(/^@/, '');
+/** What usernames can't have: Persian letters typed with the other keyboard, spaces... */
+const NOT_IN_USERNAMES = /[^A-Za-z0-9_]/;
+
+/**
+ * The form for a new challenge: who (players are suggested from the 4th letter of a name typed), and on which of the
+ * levels the player has a best on (the distance to beat).
+ */
 function ChallengeForm({ draft, onClose, onSent }: { draft: ChallengeDraft; onClose: () => void; onSent: (c: RaceChallenge) => void }) {
+  const { account } = useAccount();
   const [username, setUsername] = useState(draft.opponent?.username ?? '');
+  /** The player picked from the suggestions (or the one the form opened with): sent by id while the box shows their name. */
+  const [picked, setPicked] = useState<Player | null>(draft.opponent ?? null);
+  /** The last suggestions, and the name they were found for. */
+  const [found, setFound] = useState<{ q: string; players: Player[] } | null>(null);
+  const [listOpen, setListOpen] = useState(false);
+  /** The suggestion the arrow keys are on. */
+  const [active, setActive] = useState(-1);
   const [levels, setLevels] = useState<RaceChallengeLevel[] | null>(null);
   const [levelId, setLevelId] = useState<string | null>(draft.levelId ?? null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+
+  const typed = nameOf(username);
+  const lower = typed.toLowerCase();
+  const chosen = picked && picked.username.toLowerCase() === lower ? picked : null;
+  const searchable = !chosen && typed.length >= PLAYER_SEARCH_MIN && !NOT_IN_USERNAMES.test(typed);
+
+  // Suggestions, a moment after the player stops typing.
+  useEffect(() => {
+    if (!searchable) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      api.findPlayers(typed).then(
+        (res) => {
+          if (!live) return;
+          setFound({ q: typed, players: res.players });
+          setActive(-1);
+        },
+        () => undefined, // no connection: the whole name can still be typed
+      );
+    }, 200);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [typed, searchable]);
+
+  // While the answer for the latest letter is on its way, the last one, narrowed down, stands in for it.
+  const shown = searchable && found && lower.includes(found.q.toLowerCase()) ? found.players.filter((p) => p.username.toLowerCase().includes(lower)) : null;
+  const answered = found?.q.toLowerCase() === lower;
+  const listShown = listOpen && shown !== null && (shown.length > 0 || answered);
+  const hint = !typed
+    ? null
+    : NOT_IN_USERNAMES.test(typed)
+      ? t('Usernames are English letters, digits and _.')
+      : !chosen && typed.length < PLAYER_SEARCH_MIN
+        ? t('Type {n} letters or more to see matching players.', { n: PLAYER_SEARCH_MIN })
+        : null;
+
+  const pick = (p: Player) => {
+    setUsername(p.username);
+    setPicked(p);
+    setListOpen(false);
+    setError(null);
+    // The keyboard goes away: what's left is the level and the button.
+    box.current?.blur();
+  };
+
+  const onKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (!listShown) return;
+    const n = shown!.length;
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && n > 0) {
+      e.preventDefault();
+      setActive((i) => (e.key === 'ArrowDown' ? (i + 1) % n : i <= 0 ? n - 1 : i - 1));
+    } else if (e.key === 'Enter' && active >= 0 && active < n) {
+      e.preventDefault();
+      pick(shown![active]);
+    } else if (e.key === 'Escape') {
+      // Only the list closes, not the form.
+      e.stopPropagation();
+      setListOpen(false);
+    }
+  };
 
   useEffect(() => {
     let live = true;
@@ -386,14 +467,35 @@ function ChallengeForm({ draft, onClose, onSent }: { draft: ChallengeDraft; onCl
   }, []);
 
   const send = async () => {
-    const clean = username.trim().replace(/^@/, '');
-    if (!clean) return setError(t('Type the name of the player to challenge.'));
+    if (!typed) return setError(t('Type the name of the player to challenge.'));
     if (!levelId) return;
-    const known = draft.opponent && draft.opponent.username.toLowerCase() === clean.toLowerCase();
+    const body = chosen ? { opponentId: chosen.id, levelId } : { username: typed, levelId };
     setBusy(true);
     setError(null);
+    setListOpen(false);
     try {
-      const c = await api.sendChallenge(known ? { opponentId: draft.opponent!.id, levelId } : { username: clean, levelId });
+      let c: RaceChallenge;
+      const started = Date.now();
+      try {
+        c = await api.sendChallenge(body);
+      } catch (e) {
+        // A phone's connection can drop on the way (switching networks, say): once more, at once. It can't be sent twice:
+        // two players have one challenge going at a time, and the server says so if the first one did get there.
+        if (!isOffline(e) || Date.now() - started > 5000) throw e;
+        c = await api.sendChallenge(body).catch(async (again: unknown) => {
+          if (!(again instanceof ApiFailure && again.code === 'challenge_open')) throw again;
+          await loadChallenges();
+          const mine = knownChallenges()?.find(
+            (x) =>
+              x.status === 'pending' &&
+              x.challenger.id === account?.user.id &&
+              x.levelId === levelId &&
+              (chosen ? x.opponent.id === chosen.id : x.opponent.username.toLowerCase() === lower),
+          );
+          if (!mine) throw again;
+          return mine;
+        });
+      }
       putChallenge(c);
       onSent(c);
     } catch (e) {
@@ -412,19 +514,56 @@ function ChallengeForm({ draft, onClose, onSent }: { draft: ChallengeDraft; onCl
       }}
     >
       <h3>{t('New challenge')}</h3>
-      <label className="field">
-        {t('Player')}
+      <div className="field">
+        <label htmlFor="challenge-player">{t('Player')}</label>
         <input
+          id="challenge-player"
+          ref={box}
           value={username}
-          onChange={(e) => setUsername(e.target.value)}
+          onChange={(e) => {
+            setUsername(e.target.value);
+            setListOpen(true);
+            setError(null);
+          }}
+          onFocus={() => setListOpen(true)}
+          // Later, so a tap on a suggestion lands first.
+          onBlur={() => window.setTimeout(() => setListOpen(false), 150)}
+          onKeyDown={onKey}
           placeholder={t('Their username')}
+          role="combobox"
+          aria-expanded={listShown}
+          aria-controls="challenge-players"
+          aria-autocomplete="list"
+          aria-activedescendant={listShown && active >= 0 && shown![active] ? `challenge-player-${shown![active].id}` : undefined}
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
           maxLength={40}
+          dir="ltr"
           autoFocus={!draft.opponent}
         />
-      </label>
+        {listShown && (
+          <ul id="challenge-players" className="player-suggestions" role="listbox" aria-label={t('Players')}>
+            {shown!.map((p, i) => (
+              <li
+                key={p.id}
+                id={`challenge-player-${p.id}`}
+                role="option"
+                aria-selected={i === active}
+                className={i === active ? 'on' : undefined}
+                // Keeps the box focused on a computer, so the list doesn't close under the click.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(p)}
+              >
+                <Avatar name={p.username} />
+                <span dir="ltr">{p.username}</span>
+              </li>
+            ))}
+            {shown!.length === 0 && <li className="player-none">{t('No player with that name')}</li>}
+          </ul>
+        )}
+        {hint && <small className="field-hint">{hint}</small>}
+      </div>
       <div className="field">
         <span>{t('Level and distance to beat')}</span>
         {levels === null && !error && <span className="muted">{t('Loading your levels…')}</span>}

@@ -13,6 +13,7 @@ import type {
   RaceChallengeCreate,
   RaceChallengeLevels,
   RaceChallengeList,
+  RaceChallengePlayers,
   RaceCreatorProfile,
   RaceLevelCreate,
   RaceLevelInfo,
@@ -40,6 +41,9 @@ import type {
  * same address; a build for an app store would set VITE_API_URL to the server instead.
  */
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+
+/** This game, as sign-ups name it to the server (accounts are shared with Tarkib). */
+const GAME = 'jaddeh';
 
 export class ApiFailure extends Error {
   constructor(
@@ -100,8 +104,11 @@ export const api = {
   /** Signs in with a username and password. `passwordReset`: it's a password an admin set, so the player should pick their own. */
   login: (login: string, password: string): Promise<Account & { passwordReset?: boolean }> =>
     call<Account & { passwordReset?: boolean }>('POST', '/auth/login', { login, password }, { token: null }),
-  /** Makes an account with a username and a password (and a mobile number, if the player gives one). */
-  register: (req: RegisterRequest): Promise<Account> => call<Account>('POST', '/auth/register', req, { token: null }),
+  /**
+   * Makes an account with a username and a password (and a mobile number, if the player gives one). The server notes
+   * it was made in Jaddeh, for the admin panel; so do the sign-ups with a code or Google below.
+   */
+  register: (req: RegisterRequest): Promise<Account> => call<Account>('POST', '/auth/register', { ...req, game: GAME }, { token: null }),
   /** Asks the admins for a new password, to be sent to the number in the request. */
   forgotPassword: (req: ForgotPasswordRequest): Promise<{ ok: true }> => call<{ ok: true }>('POST', '/auth/forgot', req, { token: null }),
   /** The signed-in player's mobile number and password settings. */
@@ -124,9 +131,9 @@ export const api = {
   /** Texts a one-time sign-in code. */
   sendCode: (channel: CodeChannel, to: string): Promise<CodeSent> => call<CodeSent>('POST', '/auth/code', { channel, to }, { token: null, timeoutMs: 15000 }),
   /** Signs in with the code (or signs up, with a username). */
-  verifyCode: (req: VerifyRequest): Promise<Account> => call<Account>('POST', '/auth/verify', req, { token: null }),
+  verifyCode: (req: VerifyRequest): Promise<Account> => call<Account>('POST', '/auth/verify', { ...req, game: GAME }, { token: null }),
   /** Signs in with Google's code (or signs up, with the ticket and a username). The server asks Google first, which can take a while. */
-  googleSignIn: (req: GoogleSignIn): Promise<Account> => call<Account>('POST', '/auth/google', req, { token: null, timeoutMs: 20000 }),
+  googleSignIn: (req: GoogleSignIn): Promise<Account> => call<Account>('POST', '/auth/google', { ...req, game: GAME }, { token: null, timeoutMs: 20000 }),
 
   levels: (sort: RaceLevelSort, offset = 0, limit = 30): Promise<RaceLevelList> => call<RaceLevelList>('GET', `/race/levels?sort=${sort}&offset=${offset}&limit=${limit}`),
   level: (id: string): Promise<RaceLevelInfo> => call<RaceLevelInfo>('GET', `/race/levels/${encodeURIComponent(id)}`),
@@ -134,7 +141,14 @@ export const api = {
   creator: (id: number): Promise<RaceCreatorProfile> => call<RaceCreatorProfile>('GET', `/race/creators/${id}`),
   challenges: (): Promise<RaceChallengeList> => call<RaceChallengeList>('GET', '/race/challenges'),
   challengeLevels: (): Promise<RaceChallengeLevels> => call<RaceChallengeLevels>('GET', '/race/challenges/levels'),
-  sendChallenge: (body: RaceChallengeCreate): Promise<RaceChallenge> => call<RaceChallenge>('POST', '/race/challenges', body),
+  /** Players whose usernames match what the player typed, to pick a rival from (from PLAYER_SEARCH_MIN letters). */
+  findPlayers: (q: string): Promise<RaceChallengePlayers> =>
+    call<RaceChallengePlayers>('GET', `/race/challenges/players?q=${encodeURIComponent(q)}`, undefined, { timeoutMs: 6000 }),
+  /**
+   * Sends a challenge. It waits longer than most requests: on a phone, a connection left idle while the player typed may
+   * have to be replaced first.
+   */
+  sendChallenge: (body: RaceChallengeCreate): Promise<RaceChallenge> => call<RaceChallenge>('POST', '/race/challenges', body, { timeoutMs: 20000 }),
   answerChallenge: (id: number, action: 'accept' | 'decline' | 'cancel'): Promise<RaceChallenge> => call<RaceChallenge>('POST', `/race/challenges/${id}/${action}`),
   createLevel: (level: RaceLevelCreate): Promise<RaceLevelInfo> => call<RaceLevelInfo>('POST', '/race/levels', level),
   updateLevel: (id: string, change: RaceLevelUpdate): Promise<RaceLevelInfo> => call<RaceLevelInfo>('PUT', `/race/levels/${encodeURIComponent(id)}`, change),

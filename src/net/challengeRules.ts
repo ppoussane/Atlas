@@ -13,6 +13,10 @@ export const CHALLENGE_REQUEST_DAYS = 3;
 export const COUNTED_WINS_PER_DAY = 3;
 /** Challenges a player may have sent and going at once. */
 export const MAX_OPEN_CHALLENGES = 10;
+/** The challenge form suggests players from the 4th letter of a username typed. */
+export const PLAYER_SEARCH_MIN = 4;
+/** Players suggested at most. */
+export const PLAYER_SUGGESTIONS = 6;
 
 /** Badges for challenges won, lowest first: each comes with this many counted wins (the game shows their names). */
 export const CHALLENGE_BADGES = [

@@ -66,6 +66,7 @@ export const FA_UI: Record<string, string> = {
   'Username': 'نام کاربری',
   'Password': 'رمز عبور',
   'Mobile number (optional)': 'شماره موبایل (اختیاری)',
+  'Add a mobile number (optional)': 'افزودن شماره موبایل (اختیاری)',
   "If you forget your password, we'll send a new one to this number.": 'اگر رمز عبورت را فراموش کنی، رمز تازه را به این شماره می‌فرستیم.',
 
   // A forgotten password (the admins send a new one)
@@ -439,6 +440,10 @@ export const FA_UI: Record<string, string> = {
   'New challenge': 'چالش تازه',
   'Player': 'بازیکن',
   'Their username': 'نام کاربری حریف',
+  'Players': 'بازیکن‌ها',
+  'No player with that name': 'بازیکنی با این نام نیست',
+  'Usernames are English letters, digits and _.': 'نام‌های کاربری با حروف انگلیسی، عدد و _ نوشته می‌شوند.',
+  'Type {n} letters or more to see matching players.': 'دست‌کم {n} حرف بنویس تا بازیکن‌ها پیدا شوند.',
   'Level and distance to beat': 'مرحله و فاصله‌ای که باید از آن جلو زد',
   'Drive a level while signed in first: your best there is the distance to beat.': 'اول با حسابت در یک مرحله رانندگی کن: رکوردت در آن‌جا فاصله‌ای است که حریف باید از آن جلو بزند.',
   'Once they accept, they have {h} hours to beat your best. Wins earn badges: up to {k} count each day, one per rival.':
