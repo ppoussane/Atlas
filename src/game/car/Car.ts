@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
-import { Circle, Polygon, Vec2, WheelJoint, type Body, type World } from 'planck';
+import { Vec2, type Body, type WheelJoint, type World } from 'planck';
 import { PPM } from '../../config';
 import { ORIGINS } from '../art/textures';
 import { forkGeometry, swingarmGeometry } from './bikeDraw';
 import { makeCarTextures } from './carArt';
-import type { CarClass, VehicleBody } from './carData';
+import type { CarBodyDef, CarClass, VehicleBody } from './carData';
 import { GEAR_RATIOS, Gearbox } from './gearbox';
+import { archTop, createRig } from './rig';
 
 export type CarPart = 'body' | 'cabin' | 'rear' | 'front';
 
@@ -47,6 +48,13 @@ export class Car {
   private readonly wheels: [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
   private readonly swingarm: { img: Phaser.GameObjects.Image; len: number } | null = null;
   private readonly fork: Phaser.GameObjects.Image | null = null;
+  /**
+   * Strips over a car's wheel arches, put in the stencil buffer while the wheels are drawn and taken out again
+   * before the body: nothing of a wheel shows above the top of its arch. A hard landing pushes the front wheels
+   * further up than the room under a low bonnet, and they showed on top of the car. The body hides the rest of
+   * a wheel that rises into it. WebGL only (Canvas has no stencil); motorcycles have no arches.
+   */
+  private readonly archClip: { add: Phaser.GameObjects.Stencil; remove: Phaser.GameObjects.Stencil } | null = null;
   private readonly prev: [Pose, Pose, Pose] = [
     { x: 0, y: 0, a: 0 },
     { x: 0, y: 0, a: 0 },
@@ -70,59 +78,12 @@ export class Car {
     groundY: number,
     texScale: number,
   ) {
-    const spawnY = groundY - (def.wheelRear.y + def.wheelRadius) - 0.03;
-
-    this.chassis = world.createBody({ type: 'dynamic', position: new Vec2(x, spawnY), angularDamping: 0.1 });
-    for (const part of def.hull) {
-      this.chassis.createFixture({
-        shape: new Polygon(part.points.map(([px, py]) => new Vec2(px, py))),
-        density: 1,
-        friction: 0.45,
-        restitution: 0.05,
-        userData: part.kind,
-      });
-    }
-    // Set mass explicitly so classes can tune weight, balance and how easily they flip.
-    const com = new Vec2(0, cls.comY);
-    this.chassis.setMassData({ mass: cls.mass, center: com, I: cls.mass * (cls.gyration ** 2 + com.lengthSquared()) });
-
-    const wheel = (p: { x: number; y: number }, tag: CarPart) => {
-      const b = world.createBody({ type: 'dynamic', position: new Vec2(x + p.x, spawnY + p.y) });
-      b.createFixture({
-        shape: new Circle(def.wheelRadius),
-        density: cls.wheelDensity,
-        friction: cls.grip,
-        restitution: 0.06,
-        userData: tag,
-      });
-      return b;
-    };
-    this.wheelRear = wheel(def.wheelRear, 'rear');
-    this.wheelFront = wheel(def.wheelFront, 'front');
-
-    const joint = (w: Body, axis: Vec2) => {
-      const j = world.createJoint(
-        new WheelJoint(
-          {
-            enableMotor: true,
-            maxMotorTorque: 0,
-            motorSpeed: 0,
-            frequencyHz: cls.suspensionHz,
-            dampingRatio: cls.suspensionDamping,
-          },
-          this.chassis,
-          w,
-          w.getPosition(),
-          axis,
-        ),
-      );
-      if (!j) throw new Error('Could not create wheel joint');
-      return j;
-    };
-    this.jointRear = joint(this.wheelRear, new Vec2(0, 1));
-    // A bike's front wheel moves along its raked fork.
-    const fk = def.kind === 'bike' ? forkGeometry(def) : null;
-    this.jointFront = joint(this.wheelFront, fk ? new Vec2(fk.ux, fk.uy) : new Vec2(0, 1));
+    const rig = createRig(world, cls, def, x, groundY);
+    this.chassis = rig.chassis;
+    this.wheelRear = rig.wheelRear;
+    this.wheelFront = rig.wheelFront;
+    this.jointRear = rig.jointRear;
+    this.jointFront = rig.jointFront;
 
     this.gearbox = new Gearbox({
       ratios: cls.gears ?? GEAR_RATIOS,
@@ -142,7 +103,12 @@ export class Car {
       return im;
     };
     this.under = tex.under ? img(tex.under) : null;
+    if (def.kind === 'car' && scene.renderer.type === Phaser.WEBGL) {
+      this.archClip = Car.archClip(scene, def);
+      layer.add(this.archClip.add);
+    }
     this.wheels = [img(tex.wheel), img(tex.wheel)];
+    if (this.archClip) layer.add(this.archClip.remove);
     if (def.kind === 'bike' && tex.swingarm && tex.fork) {
       this.swingarm = { img: img(tex.swingarm), len: swingarmGeometry(def).len };
       this.fork = img(tex.fork);
@@ -151,6 +117,20 @@ export class Car {
 
     this.savePose();
     this.render(1);
+  }
+
+  private static archClip(scene: Phaser.Scene, def: CarBodyDef): { add: Phaser.GameObjects.Stencil; remove: Phaser.GameObjects.Stencil } {
+    const tall = 3; // m: further than any wheel can rise
+    const wide = (def.wheelRadius + 0.1) * 2;
+    // Two stencils with the same strips: a StencilReference would do for the second, but a Layer can't hold one
+    // (Phaser 4.2's Layer sets the alpha of each child, and a StencilReference has none).
+    const stencil = (stencilLayerMode: 'addLayer' | 'subtractLayer') => {
+      const strips = [def.wheelRear, def.wheelFront].map(
+        (w) => new Phaser.GameObjects.Rectangle(scene, w.x * PPM, (archTop(def, w) - tall / 2) * PPM, wide * PPM, tall * PPM, 0xffffff),
+      );
+      return new Phaser.GameObjects.Stencil(scene, 0, 0, strips, { stencilCompositeCheck: false, stencilLayerMode });
+    };
+    return { add: stencil('addLayer'), remove: stencil('subtractLayer') };
   }
 
   get position(): Vec2 {
@@ -288,7 +268,11 @@ export class Car {
       const y = (q.y + (p.y - q.y) * alpha) * PPM;
       const a = q.a + (bodies[i].getAngle() - q.a) * alpha;
       sprites[i].setPosition(x, y).setRotation(a);
-      if (i === 0) this.under?.setPosition(x, y).setRotation(a);
+      if (i === 0) {
+        this.under?.setPosition(x, y).setRotation(a);
+        this.archClip?.add.setPosition(x, y).setRotation(a);
+        this.archClip?.remove.setPosition(x, y).setRotation(a);
+      }
     }
     if (this.def.kind === 'bike' && this.swingarm && this.fork) {
       // The swingarm reaches from its pivot on the frame to the rear axle; the lower fork rides on the front axle.
@@ -343,6 +327,8 @@ export class Car {
 
   setVisible(v: boolean): void {
     for (const s of this.sprites) s.setVisible(v);
+    this.archClip?.add.setVisible(v);
+    this.archClip?.remove.setVisible(v);
   }
 
   destroy(): void {
@@ -350,5 +336,7 @@ export class Car {
     this.world.destroyBody(this.wheelFront);
     this.world.destroyBody(this.chassis);
     for (const s of this.sprites) s.destroy();
+    this.archClip?.remove.destroy();
+    this.archClip?.add.destroy();
   }
 }
