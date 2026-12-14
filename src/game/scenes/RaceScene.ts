@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Box, Vec2, World, type Contact, type ContactImpulse, type Fixture } from 'planck';
+import { Box, Vec2, World, type Contact, type ContactImpulse } from 'planck';
 import { bus, type Celebration, type EndReason, type RunResult, type Toast } from '../../bus';
 import { PHYSICS_STEP, PPM, VIEW_MIN_H, VIEW_MIN_W } from '../../config';
 import { num, t } from '../../i18n';
@@ -13,10 +13,11 @@ import { Snowfall } from '../art/snowfall';
 import { makeWorldTextures, snowify } from '../art/textures';
 import type { Theme } from '../art/theme';
 import { Weather } from '../art/weather';
-import { Car, wrapAngle, type CarPart } from '../car/Car';
+import { Car } from '../car/Car';
 import { getCar, type CarClass, type VehicleBody } from '../car/carData';
 import { paintedBody } from '../car/paints';
 import { applyUpgrades } from '../car/upgrades';
+import { groundPart, wrapAngle } from '../car/Vehicle';
 import { challengeDriveLevel, getLevel, starsFor, testDriveLevel, trialDriveLevel, type LevelDef } from '../levels';
 import { fetchLeader, isMine, type Leader } from '../../net/leader';
 import { ChunkManager, type LiveCoin, type LivePickup } from '../world/chunks';
@@ -33,6 +34,14 @@ const GREEN_TIME = 2.4;
 const GATE_X = 6;
 /** Grip on mud compared with clean road, for vehicles that don't say (CarClass.mudGrip). */
 const MUD_GRIP = 0.55;
+/**
+ * A landing that bangs a car's bump stops (rig.ts) into the road faster than STOP_HIT (m/s) damages it, by STOP_DAMAGE
+ * a m/s over that (times its bodyHitScale). Before there were stops, the wheels rose into the body and the body hit the
+ * road instead: with these, landings cost about what they did then, a little less for low cars and a little more for
+ * tall ones.
+ */
+const STOP_HIT = 8.5;
+const STOP_DAMAGE = 8;
 
 function freshRun(cls: CarClass) {
   return {
@@ -108,7 +117,7 @@ export class RaceScene extends Phaser.Scene {
   private cls: CarClass = getCar(this.save.selected).cls;
   private run = freshRun(this.cls);
   private touch = { gas: false, brake: false };
-  private impact = { body: 0, cabin: 0, wheel: 0, x: 0, y: 0 };
+  private impact = { body: 0, cabin: 0, wheel: 0, stop: 0, x: 0, y: 0 };
   private hitCooldown = 0;
   private landCooldown = 0;
   private fxAcc = { rear: 0, front: 0, smoke: 0 };
@@ -149,7 +158,7 @@ export class RaceScene extends Phaser.Scene {
     this.cls = applyUpgrades(model.cls, levelsFor(this.save, model.cls.id));
     this.run = freshRun(this.cls);
     this.touch = { gas: false, brake: false };
-    this.impact = { body: 0, cabin: 0, wheel: 0, x: 0, y: 0 };
+    this.impact = { body: 0, cabin: 0, wheel: 0, stop: 0, x: 0, y: 0 };
     this.hitCooldown = 0;
     this.landCooldown = 0;
     this.fxAcc = { rear: 0, front: 0, smoke: 0 };
@@ -507,28 +516,15 @@ export class RaceScene extends Phaser.Scene {
     this.lamps.forEach((lamp, i) => lamp.setTexture(green ? 'light-green' : i < lit ? 'light-red' : 'light-off'));
   }
 
-  private partOf(f: Fixture): CarPart | null {
-    const u = f.getUserData();
-    return u === 'body' || u === 'cabin' || u === 'rear' || u === 'front' ? u : null;
-  }
-
-  private carGround(c: Contact): CarPart | null {
-    const a = c.getFixtureA();
-    const b = c.getFixtureB();
-    if (a.getUserData() === 'ground') return this.partOf(b);
-    if (b.getUserData() === 'ground') return this.partOf(a);
-    return null;
-  }
-
   private onContact(c: Contact, delta: 1 | -1): void {
-    const part = this.carGround(c);
+    const part = groundPart(c);
     if (!part || !this.car) return;
     this.car.contacts[part] = Math.max(0, this.car.contacts[part] + delta);
   }
 
   /** A tyre's grip on the road: less while it's wet, and less again on mud (knobbly tyres cope best). */
   private roadGrip(c: Contact): void {
-    const part = this.carGround(c);
+    const part = groundPart(c);
     if ((part !== 'rear' && part !== 'front') || !this.car) return;
     const wheel = part === 'rear' ? this.car.wheelRear : this.car.wheelFront;
     const x = wheel.getPosition().x;
@@ -540,7 +536,7 @@ export class RaceScene extends Phaser.Scene {
   }
 
   private onImpact(c: Contact, imp: ContactImpulse): void {
-    const part = this.carGround(c);
+    const part = groundPart(c);
     if (!part || !this.car) return;
     const n = c.getManifold().pointCount;
     let sum = 0;
@@ -550,8 +546,10 @@ export class RaceScene extends Phaser.Scene {
       this.impact.wheel = Math.max(this.impact.wheel, dv);
       return;
     }
-    if (dv > this.impact[part]) {
-      this.impact[part] = dv;
+    // Both bump stops can hit in the same step: together they take the car's landing.
+    const hit = part === 'stop' ? this.impact.stop + dv : dv;
+    if (hit > this.impact[part]) {
+      this.impact[part] = hit;
       const wm = c.getWorldManifold(null);
       const p = wm?.points[0];
       if (p) {
@@ -567,7 +565,7 @@ export class RaceScene extends Phaser.Scene {
     const cls = car.cls;
     const playing = this.mode === 'playing';
 
-    // Damage from hits on the body (worse on the roof/cabin).
+    // Damage from hits on the body (worse on the roof/cabin), and from landings too hard for the springs.
     this.hitCooldown -= dt;
     this.landCooldown -= dt;
     const imp = this.impact;
@@ -575,6 +573,7 @@ export class RaceScene extends Phaser.Scene {
       let damage = 0;
       if (imp.cabin > 2.2) damage += 6 + (imp.cabin - 2.2) * 13;
       if (imp.body > 4.5) damage += (imp.body - 4.5) * 6 * cls.bodyHitScale;
+      if (imp.stop > STOP_HIT) damage += (imp.stop - STOP_HIT) * STOP_DAMAGE * cls.bodyHitScale;
       if (damage > 0 && this.hitCooldown <= 0) {
         this.hitCooldown = 0.25;
         run.health = Math.max(0, run.health - damage);
@@ -589,9 +588,10 @@ export class RaceScene extends Phaser.Scene {
         }
       }
     }
-    if (imp.wheel > 7 && this.landCooldown <= 0) {
+    const landing = Math.max(imp.wheel, imp.stop);
+    if (landing > 7 && this.landCooldown <= 0) {
       this.landCooldown = 0.3;
-      const power = Phaser.Math.Clamp((imp.wheel - 7) / 10, 0.25, 1);
+      const power = Phaser.Math.Clamp((landing - 7) / 10, 0.25, 1);
       sound.play('thud', power);
       this.cam.shake(120, 0.002 + power * 0.005);
       for (const w of [car.wheelRear, car.wheelFront]) {
@@ -599,7 +599,7 @@ export class RaceScene extends Phaser.Scene {
         this.dust.emitParticleAt(p.x * PPM, (p.y + car.def.wheelRadius) * PPM, Math.round(4 + power * 8));
       }
     }
-    imp.body = imp.cabin = imp.wheel = 0;
+    imp.body = imp.cabin = imp.wheel = imp.stop = 0;
 
     if (playing) run.fuel = Math.max(0, run.fuel - (cls.fuelIdle + car.throttle * cls.fuelUse) * dt);
 

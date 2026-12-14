@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { CARS, type CarModel, type Path } from '../src/game/car/carData';
 import { tracePath } from '../src/game/car/carDraw';
 import { archTop, createRig, DROOP, type Rig } from '../src/game/car/rig';
+import { applyUpgrades, MAX_LEVEL, NO_UPGRADES } from '../src/game/car/upgrades';
 
 const DT = 1 / 60;
 /** Gravity in the game's places (12, the moon's 7), and players' levels set low (0.6x) or high (1.2x). */
 const GRAVITIES = [12, 7, 12 * 0.6, 7 * 0.6, 12 * 1.2];
 const cars = CARS.filter((c) => c.body.kind === 'car');
+/** Every car as it comes, and with its suspension upgraded all the way. */
+const tuned = cars.flatMap((m) => [m, { ...m, cls: applyUpgrades(m.cls, { ...NO_UPGRADES, suspension: MAX_LEVEL }) }]);
 
 /** A flat road with its surface at y = 0 and the car standing on it (or `height` above it). */
 function drive(m: CarModel, gravity: number, height = 0): { world: World; rig: Rig } {
@@ -31,7 +34,7 @@ function run(world: World, secs: number, each?: () => void): void {
 
 describe('car suspension', () => {
   it('stands every car at its drawn height, in every gravity, with the wheels in the middle of their arches', () => {
-    for (const m of cars) {
+    for (const m of tuned) {
       for (const g of GRAVITIES) {
         const { world, rig } = drive(m, g);
         run(world, 4);
@@ -53,15 +56,26 @@ describe('car suspension', () => {
     }
   });
 
-  it('still lets a hard landing push the front wheels higher than their arches', () => {
-    for (const m of cars) {
+  it('stiffens the springs with the suspension upgrade', () => {
+    for (const [m, up] of cars.map((m, i) => [m, tuned[2 * i + 1]])) {
+      expect(up.cls.suspensionHz, m.cls.id).toBeGreaterThan(m.cls.suspensionHz * 1.3);
+    }
+  });
+
+  it('never lets a landing push a tyre up past the top of its arch, however hard it lands', () => {
+    for (const m of tuned) {
       if (m.body.kind !== 'car') continue;
       const body = m.body;
-      const { world, rig } = drive(m, 12, 3);
-      let highest = Infinity;
-      run(world, 3, () => (highest = Math.min(highest, ...drop(m, rig))));
-      // The tyre's top goes past its arch's top: why the game stops drawing wheels above their arches (Car.archClip).
-      expect(body.wheelFront.y + highest - body.wheelRadius, m.cls.id).toBeLessThan(archTop(body, body.wheelFront));
+      for (const height of [0.3, 1, 3, 8, 15]) {
+        const { world, rig } = drive(m, 12, height);
+        const highest = [Infinity, Infinity];
+        run(world, height < 5 ? 2 : 3, () => drop(m, rig).forEach((d, i) => (highest[i] = Math.min(highest[i], d))));
+        // The bump stops hold the tyre's top at its arch's top, give or take the centimetre or two the physics lets them sink
+        // into the road in a hard landing (and Car.archClip hides that).
+        [body.wheelRear, body.wheelFront].forEach((w, i) => {
+          expect(w.y + highest[i] - body.wheelRadius, `${m.cls.id} ${i ? 'front' : 'rear'} wheel from ${height} m`).toBeGreaterThan(archTop(body, w) - 0.02);
+        });
+      }
     }
   });
 

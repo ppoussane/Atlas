@@ -143,7 +143,7 @@ const CONTENT: Record<string, string> = {
   'Tires': 'لاستیک',
   'More grip on steep hills': 'چسبندگی بیشتر در سربالایی‌های تند',
   'Suspension': 'کمک‌فنر',
-  'Softer landings, better air control': 'فرود نرم‌تر، کنترل بهتر در هوا',
+  'Stronger springs, better air control': 'فنرهای قوی‌تر، کنترل بهتر در هوا',
   'Fuel tank': 'باک بنزین',
   'Drive further on one tank': 'با یک باک، راه بیشتری برو',
   'Body armor': 'زره بدنه',

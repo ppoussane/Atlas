@@ -48,6 +48,14 @@ export function archTop(def: CarBodyDef, wheel: { x: number; y: number }): numbe
   return wheel.y + (path ? Math.min(...path.map((p) => p[1])) : -def.archRadius);
 }
 
+/**
+ * How far a car's wheel can rise above where it's drawn (m): until its tyre's top meets the top of its arch, where a
+ * bump stop holds it, as on a real car. The springs alone let a hard landing push a wheel half a metre up into the body.
+ */
+export function bumpTravel(def: CarBodyDef, wheel: { x: number; y: number }): number {
+  return wheel.y - def.wheelRadius - archTop(def, wheel);
+}
+
 /** Builds the vehicle in the world, standing with its wheels just above the ground at x. */
 export function createRig(world: World, cls: CarClass, def: VehicleBody, x: number, groundY: number): Rig {
   const spawnY = groundY - (def.wheelRear.y + def.wheelRadius) - 0.03;
@@ -61,6 +69,21 @@ export function createRig(world: World, cls: CarClass, def: VehicleBody, x: numb
       restitution: 0.05,
       userData: part.kind,
     });
+  }
+  if (def.kind === 'car') {
+    // Bump stops: a wheel's shape on the body where the wheel is at the top of its arch. A landing that would push a
+    // wheel further up puts the body down on its stop instead. (A rope from the body to the wheel can't do it: one
+    // light wheel can't stop a body twenty times heavier in time, and a big landing pulled it straight through.) A stop
+    // hitting the road hard damages the car (RaceScene's STOP_HIT), as the body hitting it did before.
+    for (const w of [def.wheelRear, def.wheelFront]) {
+      chassis.createFixture({
+        shape: new Circle(new Vec2(w.x, w.y - bumpTravel(def, w)), def.wheelRadius),
+        density: 0,
+        friction: 0,
+        restitution: 0,
+        userData: 'stop',
+      });
+    }
   }
   // Set mass explicitly so classes can tune weight, balance and how easily they flip.
   const com = new Vec2(0, cls.comY);
