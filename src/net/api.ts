@@ -22,6 +22,9 @@ import type {
   RaceLevelUnlock,
   RaceLevelUnlocked,
   RaceLevelUpdate,
+  RaceNotificationList,
+  RaceNotificationsRead,
+  RaceNotificationsUnread,
   RacePerks,
   RaceProgress,
   RacePurchase,
@@ -150,6 +153,11 @@ export const api = {
    */
   sendChallenge: (body: RaceChallengeCreate): Promise<RaceChallenge> => call<RaceChallenge>('POST', '/race/challenges', body, { timeoutMs: 20000 }),
   answerChallenge: (id: number, action: 'accept' | 'decline' | 'cancel'): Promise<RaceChallenge> => call<RaceChallenge>('POST', `/race/challenges/${id}/${action}`),
+  /** The player's latest notifications (the server first ends what time has ended in their challenges). */
+  notifications: (): Promise<RaceNotificationList> => call<RaceNotificationList>('GET', '/race/notifications'),
+  /** The player has seen their notifications up to `upTo`. */
+  readNotifications: (upTo: number): Promise<RaceNotificationsUnread> =>
+    call<RaceNotificationsUnread>('POST', '/race/notifications/read', { upTo } satisfies RaceNotificationsRead),
   createLevel: (level: RaceLevelCreate): Promise<RaceLevelInfo> => call<RaceLevelInfo>('POST', '/race/levels', level),
   updateLevel: (id: string, change: RaceLevelUpdate): Promise<RaceLevelInfo> => call<RaceLevelInfo>('PUT', `/race/levels/${encodeURIComponent(id)}`, change),
   /** Buys a player's level at the price the player was shown (409 price_changed if it's no longer that). */

@@ -5,9 +5,11 @@ import { challengeDriveLevel, getLevel, setChallengeDrive, setTestDrive, setTria
 import { t } from './i18n';
 import { forgetOpenedLink, installed, readOpenedLink, type OpenedLink } from './links';
 import { PhaserView } from './game/PhaserView';
-import { levelDef } from './net/levels';
+import { drivable, levelDef, rememberLevel } from './net/levels';
+import { startNotifications } from './net/notifications';
 import { onProgressReload } from './net/sync';
-import type { RaceChallenge } from './net/types';
+import type { RaceChallenge, RaceNotification } from './net/types';
+import { selectLevel } from './progress';
 import { loadSave, writeSave } from './storage';
 import { AccountScreen } from './ui/Account';
 import { Challenges, type ChallengeDraft } from './ui/Challenges';
@@ -17,14 +19,21 @@ import { Garage } from './ui/Garage';
 import { Hud } from './ui/Hud';
 import { Leaderboard } from './ui/Leaderboard';
 import { Levels } from './ui/Levels';
+import { NotificationsScreen, NotificationToasts } from './ui/Notifications';
 import { KeyHint, Pedals } from './ui/Pedals';
 import { GameOver, PauseMenu, RotateHint, TitleScreen } from './ui/Screens';
 import { Landing, SharedLevel } from './ui/SharedLink';
 
-type Screen = 'title' | 'playing' | 'paused' | 'over' | 'garage' | 'levels' | 'account' | 'leaderboard' | 'coins' | 'landing' | 'link' | 'creator' | 'challenges';
+type Screen = 'title' | 'playing' | 'paused' | 'over' | 'garage' | 'levels' | 'account' | 'leaderboard' | 'coins' | 'landing' | 'link' | 'creator' | 'challenges' | 'notifications';
 
 /** Menus shown over the game's start line (the scene waits behind them, ready to go). */
-const AT_START: readonly Screen[] = ['title', 'account', 'leaderboard', 'landing', 'link', 'challenges'];
+const AT_START: readonly Screen[] = ['title', 'account', 'leaderboard', 'landing', 'link', 'challenges', 'notifications'];
+
+/**
+ * Where new notifications pop up: menus the player can leave without losing anything. Elsewhere (driving, a form
+ * being filled in) they wait.
+ */
+const NOTES_POP_UP: readonly Screen[] = ['title', 'over', 'garage', 'leaderboard', 'creator'];
 
 /**
  * The level link the game was opened with (links.ts). In a browser it first shows the ways to get the app or to
@@ -41,6 +50,9 @@ export function App() {
   // Where the account and leaderboard screens go back to.
   const [accountBack, setAccountBack] = useState<Screen>('title');
   const [boardBack, setBoardBack] = useState<Screen>('title');
+  // The level the leaderboard opens on (null: the one being played).
+  const [boardLevel, setBoardLevel] = useState<string | null>(null);
+  const [notesBack, setNotesBack] = useState<Screen>('title');
   const [coinsBack, setCoinsBack] = useState<Screen>('title');
   const [creatorBack, setCreatorBack] = useState<Screen>('title');
   const [creatorId, setCreatorId] = useState(0);
@@ -59,6 +71,9 @@ export function App() {
   const quitRun = useRef<RunResult | null>(null);
 
   useEffect(() => sound.setMuted(muted), [muted]);
+
+  // Notifications come in while the game is open (net/notifications.ts).
+  useEffect(() => startNotifications(), []);
 
   // Reloading starts the game as usual once a link has been read.
   useEffect(() => {
@@ -258,11 +273,38 @@ export function App() {
     setScreen('account');
   }, []);
 
-  const openLeaderboard = useCallback((from: Screen) => {
+  const openLeaderboard = useCallback((from: Screen, levelId: string | null = null) => {
     sound.unlock();
     setBoardBack(from);
+    setBoardLevel(levelId);
     setScreen('leaderboard');
   }, []);
+
+  const openNotifications = useCallback((from: Screen) => {
+    sound.unlock();
+    setNotesBack(from === 'notifications' ? 'title' : from);
+    setScreen('notifications');
+  }, []);
+
+  /** A notification that popped up, tapped: the challenges for news of one, otherwise the list. */
+  const openNote = useCallback(
+    (n: RaceNotification | null) => {
+      if (n?.kind.startsWith('challenge_')) openChallenges(screenRef.current);
+      else openNotifications(screenRef.current);
+    },
+    [openChallenges, openNotifications],
+  );
+
+  /** Drives the level a notification is about (a record was broken there): it becomes the level being played. */
+  const driveNote = useCallback(
+    (n: RaceNotification) => {
+      if (!n.levelId) return;
+      if (n.level && drivable(n.level)) rememberLevel(n.level);
+      if (!selectLevel(n.levelId)) return sound.play('denied');
+      restart();
+    },
+    [restart],
+  );
 
   const back = useCallback(
     (to: Screen) => {
@@ -322,6 +364,7 @@ export function App() {
           onLevels={() => openLevels()}
           onLeaderboard={() => openLeaderboard('title')}
           onChallenges={() => openChallenges('title')}
+          onNotifications={() => openNotifications('title')}
           onAccount={() => openAccount('title')}
           onCoins={() => openCoins('title')}
           onMute={toggleMute}
@@ -396,12 +439,23 @@ export function App() {
       {screen === 'account' && <AccountScreen onBack={() => back(accountBack)} onLeaderboard={() => openLeaderboard('account')} />}
       {screen === 'leaderboard' && (
         <Leaderboard
+          level={boardLevel}
           onBack={() => back(boardBack)}
           onAccount={() => openAccount('leaderboard')}
           onProfile={(id) => openCreator(id, 'leaderboard')}
           onChallenge={(opponent, levelId) => openChallenges('leaderboard', { opponent, levelId })}
         />
       )}
+      {screen === 'notifications' && (
+        <NotificationsScreen
+          onBack={() => back(notesBack)}
+          onAccount={() => openAccount('notifications')}
+          onChallenges={() => openChallenges('notifications')}
+          onDrive={driveNote}
+          onLeaderboard={(levelId) => openLeaderboard('notifications', levelId)}
+        />
+      )}
+      <NotificationToasts hold={!NOTES_POP_UP.includes(screen)} onOpen={openNote} />
       {notice && (
         <div key={notice.id} className="menu-toast" role="status">
           {notice.text}

@@ -27,6 +27,10 @@
 // POST /api/race/challenges/:id/accept|decline   -> RaceChallenge       (the challenged player)
 // POST /api/race/challenges/:id/cancel           -> RaceChallenge       (the challenger, until it's accepted)
 //
+// Notifications (signed in; the game's side in net/notifications.ts):
+// GET  /api/race/notifications                   -> RaceNotificationList (ends what time has ended in challenges first)
+// POST /api/race/notifications/read RaceNotificationsRead -> RaceNotificationsUnread
+//
 // Coins for money (Cafe Bazaar and Myket in-app purchases; see net/store.ts):
 // GET  /api/race/store                           -> RaceStoreInfo
 // POST /api/race/purchases        RacePurchase    -> RacePurchaseResult (signed in; verified with the store)
@@ -243,6 +247,52 @@ export interface RaceChallengeWin {
   rival: string;
   /** Whether it counts towards the player's total (not when it's past the day's limit). */
   counted: boolean;
+}
+
+/**
+ * What a notification tells the player who gets it (`actor` is the other player; distances are in meters):
+ * - challenge_received: `actor` dares them to beat `theirs` on the level.
+ * - challenge_accepted, challenge_declined: `actor` answered their challenge (to beat `mine`).
+ * - challenge_expired: `actor` didn't answer their challenge in time.
+ * - challenge_beaten: `actor` beat their `mine` with `theirs`, so won the challenge they sent.
+ * - challenge_held: `actor`'s time ran out (their best try `theirs`, null for none), so they won the challenge they
+ *   sent; `flag`: the win counts towards their badges.
+ * - challenge_missed: their time to beat `actor`'s `theirs` ran out (their best try `mine`, null for none).
+ * - record_beaten: `actor` went past their best on the level, `mine`, with `theirs`; `flag`: that was the level's record.
+ */
+export type RaceNotificationKind =
+  'challenge_received' | 'challenge_accepted' | 'challenge_declined' | 'challenge_expired' | 'challenge_beaten' | 'challenge_held' | 'challenge_missed' | 'record_beaten';
+
+export interface RaceNotification {
+  /** Newer ones have higher ids. */
+  id: number;
+  kind: RaceNotificationKind;
+  actor: { id: number; username: string } | null;
+  levelId: string | null;
+  /** A player's level, as the player sees it (null for the game's own levels, or one that was removed). */
+  level: RaceLevelInfo | null;
+  challengeId: number | null;
+  mine: number | null;
+  theirs: number | null;
+  flag: boolean;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface RaceNotificationList {
+  /** The latest, newest first. */
+  notifications: RaceNotification[];
+  /** How many the player hasn't read. */
+  unread: number;
+}
+
+export interface RaceNotificationsRead {
+  /** Marks the player's notifications up to this id read. */
+  upTo: number;
+}
+
+export interface RaceNotificationsUnread {
+  unread: number;
 }
 
 export interface RaceCreatorProfile {

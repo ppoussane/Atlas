@@ -56,9 +56,10 @@ describe('car suspension', () => {
     }
   });
 
-  it('stiffens the springs with the suspension upgrade', () => {
+  it('stiffens the springs a little with the suspension upgrade, so upgraded cars still bounce', () => {
     for (const [m, up] of cars.map((m, i) => [m, tuned[2 * i + 1]])) {
-      expect(up.cls.suspensionHz, m.cls.id).toBeGreaterThan(m.cls.suspensionHz * 1.3);
+      expect(up.cls.suspensionHz, m.cls.id).toBeGreaterThan(m.cls.suspensionHz * 1.15);
+      expect(up.cls.suspensionHz, m.cls.id).toBeLessThan(m.cls.suspensionHz * 1.25);
     }
   });
 

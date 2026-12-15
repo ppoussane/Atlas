@@ -47,11 +47,14 @@ function Row({ row, mine, onProfile, onChallenge }: { row: RaceBoardRow; mine: b
 }
 
 export function Leaderboard({
+  level: startLevel = null,
   onBack,
   onAccount,
   onProfile,
   onChallenge,
 }: {
+  /** The level to show first (null: the one being played). */
+  level?: string | null;
   onBack: () => void;
   onAccount: () => void;
   onProfile: (userId: number) => void;
@@ -59,7 +62,7 @@ export function Leaderboard({
   onChallenge: (opponent: { id: number; username: string }, levelId: string) => void;
 }) {
   const { account } = useAccount();
-  const [levelId, setLevelId] = useState(() => loadSave().level);
+  const [levelId, setLevelId] = useState(() => (startLevel && LEVELS.some((l) => l.id === startLevel) ? startLevel : loadSave().level));
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const level = getLevel(levelId);
 

@@ -17,6 +17,7 @@ import { SYNC_TEXT, useAccount } from './Account';
 import { BADGE_NAMES, BadgeMedal, winsText } from './Badges';
 import { timeLeft, useChallenges } from './Challenges';
 import { levelName } from './Levels';
+import { NotificationsButton } from './Notifications';
 import { runShareText, ShareButton } from './Share';
 import { StoreButtons } from './SharedLink';
 import {
@@ -63,6 +64,7 @@ export function TitleScreen({
   onLevels,
   onLeaderboard,
   onChallenges,
+  onNotifications,
   onAccount,
   onCoins,
   onMute,
@@ -74,6 +76,7 @@ export function TitleScreen({
   onLevels: () => void;
   onLeaderboard: () => void;
   onChallenges: () => void;
+  onNotifications: () => void;
   onAccount: () => void;
   onCoins: () => void;
   onMute: () => void;
@@ -137,9 +140,10 @@ export function TitleScreen({
         </p>
         <p className="hint hint-touch">{t('Right pedal: gas · Left pedal: rear')}</p>
       </div>
-      {/* Top left, clear of the title card: account, leaderboard, sound. */}
+      {/* Top left, clear of the title card: account, notifications, leaderboard, challenges, sound, language. */}
       <div className="title-corner">
         <AccountButton onClick={onAccount} />
+        <NotificationsButton onClick={onNotifications} />
         <button className="pill-btn" onClick={onLeaderboard} aria-label={t('Leaderboard')}>
           <TrophyIcon size={20} />
           <span className="pill-label">{t('Leaderboard')}</span>

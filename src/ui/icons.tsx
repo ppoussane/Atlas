@@ -352,3 +352,12 @@ export function GearIcon({ size = 20 }: P) {
     </svg>
   );
 }
+
+export function BellIcon({ size = 20 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3a6 6 0 0 0-6 6v4.2L4.3 16.4a.9.9 0 0 0 .8 1.4h13.8a.9.9 0 0 0 .8-1.4L18 13.2V9a6 6 0 0 0-6-6z" fill="currentColor" />
+      <path d="M9.6 19.4a2.5 2.5 0 0 0 4.8 0z" fill="currentColor" />
+    </svg>
+  );
+}

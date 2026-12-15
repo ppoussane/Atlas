@@ -31,7 +31,8 @@ export function applyUpgrades(cls: CarClass, lv: UpgradeLevels): CarClass {
     torque: cls.torque * (1 + 0.1 * lv.engine),
     topSpeed: cls.topSpeed * (1 + 0.04 * lv.engine),
     grip: cls.grip * (1 + 0.06 * lv.tires),
-    suspensionHz: cls.suspensionHz * (1 + 0.05 * lv.suspension),
+    // +20% at the top level. At +40% (2026-12-14) fully upgraded cars hardly bounced, which wasn't as much fun.
+    suspensionHz: cls.suspensionHz * (1 + 0.025 * lv.suspension),
     suspensionDamping: Math.min(0.95, cls.suspensionDamping + 0.025 * lv.suspension),
     airTorque: cls.airTorque * (1 + 0.07 * lv.suspension),
     bodyHitScale: cls.bodyHitScale * (1 - 0.06 * lv.suspension),
