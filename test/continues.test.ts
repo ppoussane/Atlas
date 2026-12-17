@@ -12,14 +12,22 @@ const FRONT = 1.3;
 
 describe('what carrying on a run costs', () => {
   it('goes up by CONTINUE_PER_KM for every kilometre started', () => {
-    expect(continuePrice(0)).toBe(CONTINUE_PER_KM);
-    expect(continuePrice(420)).toBe(100);
-    expect(continuePrice(999)).toBe(100);
-    expect(continuePrice(1000)).toBe(200);
-    expect(continuePrice(1999)).toBe(200);
-    expect(continuePrice(2500)).toBe(300);
-    expect(continuePrice(10_400)).toBe(1100);
-    expect(continuePrice(-5)).toBe(100);
+    expect(continuePrice(0, 0)).toBe(CONTINUE_PER_KM);
+    expect(continuePrice(420, 0)).toBe(100);
+    expect(continuePrice(999, 0)).toBe(100);
+    expect(continuePrice(1000, 0)).toBe(200);
+    expect(continuePrice(1999, 0)).toBe(200);
+    expect(continuePrice(2500, 0)).toBe(300);
+    expect(continuePrice(10_400, 0)).toBe(1100);
+    expect(continuePrice(-5, 0)).toBe(100);
+  });
+
+  it('doubles for every time the run was carried on before', () => {
+    expect(continuePrice(1200, 1)).toBe(400);
+    expect(continuePrice(1500, 2)).toBe(800);
+    // Further along as well: 300 for the third kilometre, four times over.
+    expect(continuePrice(2300, 2)).toBe(1200);
+    expect(continuePrice(400, 5)).toBe(3200);
   });
 });
 

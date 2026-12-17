@@ -1,12 +1,15 @@
 // Carrying on a run that ended (out of fuel, wrecked or flipped over) by paying coins: what it costs, and where the
 // car goes back on the road. RaceScene makes the offer and App shows it (ContinueOffer in ui/Screens.tsx).
 
-/** Coins for each kilometre started: carrying on at 400 m costs 100, at 1.2 km 200, at 2.5 km 300. */
+/** Coins for each kilometre started: carrying on at 400 m costs 100, at 1.2 km 200, at 2.5 km 300 (the first time). */
 export const CONTINUE_PER_KM = 100;
 
-/** What it costs to carry on a run that ended `distance` meters along the road: the further it got, the more. */
-export function continuePrice(distance: number): number {
-  return CONTINUE_PER_KM * (Math.floor(Math.max(0, distance) / 1000) + 1);
+/**
+ * What it costs to carry on a run that ended `distance` meters along the road, when it has been carried on `continues`
+ * times already: the further it got, the more, and double for each time before (at 1.2 km 200, then 400, then 800).
+ */
+export function continuePrice(distance: number, continues: number): number {
+  return CONTINUE_PER_KM * (Math.floor(Math.max(0, distance) / 1000) + 1) * 2 ** Math.max(0, continues);
 }
 
 /** How far back (m) a car may be put to find road it can drive off from. */

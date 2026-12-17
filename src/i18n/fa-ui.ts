@@ -510,6 +510,7 @@ export const FA_UI: Record<string, string> = {
   'Carry on from here with a full tank and your car repaired.': 'از همین‌جا با باک پر و ماشین تعمیرشده ادامه بده.',
   'Carry on from here with a full tank and your bike repaired.': 'از همین‌جا با باک پر و موتور تعمیرشده ادامه بده.',
   'Continuing costs {n} coins more for every kilometre driven.': 'ادامه دادن برای هر کیلومتری که رفته‌ای {n} سکه بیشتر خرج دارد.',
+  'Every time you continue in the same run, the price doubles.': 'هر بار که در همان دور ادامه بدهی، قیمت دو برابر می‌شود.',
   'Paid to continue': 'خرج ادامه دادن',
   '{n} times': '{n} بار',
 };

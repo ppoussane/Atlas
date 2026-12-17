@@ -5511,6 +5511,11 @@ html[dir='rtl'] .player-suggestions li {
   color: #8a5a00;
 }
 
+.continue-doubled {
+  font-weight: 700;
+  color: #8a5a00;
+}
+
 /* Short screens: the two halves side by side, as on the game over card. */
 @media (max-height: 560px) {
   .card-continue {

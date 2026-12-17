@@ -594,7 +594,11 @@ export function ContinueCard({ offer, onContinue, onGiveUp }: { offer: ContinueO
           <button className="btn btn-ghost" onClick={onGiveUp}>
             {t('No thanks')}
           </button>
-          <p className="hint">{t('Continuing costs {n} coins more for every kilometre driven.', { n: CONTINUE_PER_KM })}</p>
+          {/* The doubling stands out once the run has been carried on: it's why the price is higher. */}
+          <p className="hint">
+            {t('Continuing costs {n} coins more for every kilometre driven.', { n: CONTINUE_PER_KM })}{' '}
+            <span className={offer.continues > 0 ? 'continue-doubled' : undefined}>{t('Every time you continue in the same run, the price doubles.')}</span>
+          </p>
         </div>
       </div>
     </div>

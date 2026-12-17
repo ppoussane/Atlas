@@ -69,6 +69,8 @@ export interface ContinueOffer {
   coins: number;
   price: number;
   bank: number;
+  /** Times the run has been carried on already: each one doubled the price. */
+  continues: number;
 }
 
 /** A run passed the leaderboard's record, or the distance a challenge set. */

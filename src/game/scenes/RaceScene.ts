@@ -772,8 +772,9 @@ export class RaceScene extends Phaser.Scene {
       continues: run.continues,
       spent: run.spent,
     };
-    // Out of fuel, wrecked or flipped over: the run can go on for coins, if the player has them (offerOrOver).
-    const price = continuePrice(distance);
+    // Out of fuel, wrecked or flipped over: the run can go on for coins, if the player has them (offerOrOver); each
+    // time again costs twice as much.
+    const price = continuePrice(distance, run.continues);
     run.price = !this.testDrive && reason !== 'quit' && this.save.bank >= price ? price : 0;
     // A quit run is over at once (saveAndQuit); the others show their end for a moment.
     run.overTimer = reason === 'quit' ? -1 : reason === 'wreck' ? 1.3 : 0.9;
@@ -798,6 +799,7 @@ export class RaceScene extends Phaser.Scene {
       coins: result.coins + result.bonus,
       price: this.run.price,
       bank: this.save.bank,
+      continues: this.run.continues,
     });
   }
 
