@@ -7,9 +7,11 @@ import { LEVELS } from '../game/levels';
 import { isUserLevelId } from '../game/userLevels';
 import { num, t } from '../i18n';
 import { tx } from '../i18n/react';
-import { CHALLENGE_HOURS } from '../net/challengeRules';
+import { ApiFailure } from '../net/api';
 import { drivable } from '../net/levels';
+import { noteWords } from '../net/noteWords';
 import { knownNotifications, loadNotifications, markNotificationsRead, onNotifications, takeFresh, unreadNotifications } from '../net/notifications';
+import { pushState, turnPushOff, turnPushOn, type PushState } from '../net/push';
 import type { RaceNotification } from '../net/types';
 import { loadSave } from '../storage';
 import { useAccount } from './Account';
@@ -36,32 +38,12 @@ export function timeAgo(iso: string, now: number): string {
   return hours < 24 ? t('{n} h ago', { n: hours }) : t('{n} d ago', { n: Math.floor(hours / 24) });
 }
 
-/** What a notification says, with the other player and the level in bold. */
+/** What a notification says (net/noteWords.ts), with the other player and the level in bold. */
 export function noteText(n: RaceNotification): ReactNode {
   const name = <strong>{n.actor?.username ?? '?'}</strong>;
   const level = <strong>{n.levelId ? challengeLevelName({ levelId: n.levelId, level: n.level }) : ''}</strong>;
-  const mine = n.mine ?? 0;
-  const theirs = n.theirs ?? 0;
-  switch (n.kind) {
-    case 'challenge_received':
-      return tx('{name} challenged you: beat {n} m in {level}.', { name, n: theirs, level });
-    case 'challenge_accepted':
-      return tx('{name} accepted your challenge in {level}: they have {h} hours to beat your {n} m.', { name, level, h: CHALLENGE_HOURS, n: mine });
-    case 'challenge_declined':
-      return tx('{name} said no to your challenge in {level}.', { name, level });
-    case 'challenge_expired':
-      return tx("{name} didn't answer your challenge in {level}.", { name, level });
-    case 'challenge_beaten':
-      return tx('{name} beat your {n} m in {level} with {m} m and won the challenge.', { name, n: mine, level, m: theirs });
-    case 'challenge_held':
-      return tx("{name} couldn't beat your {n} m in {level} in time. You won the challenge!", { name, n: mine, level });
-    case 'challenge_missed':
-      return tx("Time's up: {name}'s {n} m in {level} stood, so they won the challenge.", { name, n: theirs, level });
-    case 'record_beaten':
-      return n.flag
-        ? tx('{name} took the {level} record from you: {m} m against your {n} m.', { name, level, m: theirs, n: mine })
-        : tx('{name} broke your record in {level}: {m} m against your {n} m.', { name, level, m: theirs, n: mine });
-  }
+  const { text, vars } = noteWords(n);
+  return tx(text, { ...vars, name, level });
 }
 
 /** good: won; bad: lost (a challenge, a record); quiet: no answer. */
@@ -102,6 +84,71 @@ export function NotificationsButton({ onClick }: { onClick: () => void }) {
 function canDrive(n: RaceNotification): boolean {
   if (!n.levelId) return false;
   return isUserLevelId(n.levelId) ? !!n.level && drivable(n.level) : loadSave().levels.includes(n.levelId);
+}
+
+/**
+ * At the top of the list: alerts on this phone or computer (net/push.ts), with a switch where the browser can show
+ * them, a word about the Home Screen on iPhones, and nothing where they can't be had (the store app, old browsers).
+ */
+function AlertsSwitch() {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    pushState().then(
+      (s) => live && setState(s),
+      () => live && setState('unavailable'),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (state === null || state === 'unsupported' || state === 'unavailable') return null;
+  const on = state === 'on';
+  const flip = async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      setState(on ? await turnPushOff() : await turnPushOn());
+    } catch (e) {
+      // The server said no (errorText has its words), or the browser's push service couldn't be reached.
+      setFailed(e instanceof ApiFailure ? errorText(e) : t("This browser can't get alerts right now."));
+      setState(await pushState().catch(() => 'off' as const));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const hint =
+    state === 'install'
+      ? t('On iPhone and iPad, add Jaddeh to the Home Screen first to get alerts.')
+      : state === 'blocked'
+        ? t("Alerts are blocked for this site. Allow them in the browser's settings.")
+        : t('Challenges and records taken from you, even when the game is closed.');
+  return (
+    <div className="notes-alerts">
+      <BellIcon size={20} />
+      <div className="notes-alerts-text">
+        <strong>{t('Alerts on this device')}</strong>
+        <span>{failed ?? hint}</span>
+      </div>
+      {state !== 'install' && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label={t('Alerts on this device')}
+          className={`switch${on ? ' on' : ''}`}
+          disabled={busy || state === 'blocked'}
+          onClick={() => void flip()}
+        >
+          <i />
+        </button>
+      )}
+    </div>
+  );
 }
 
 /** The list the bell opens, newest first. Opening it marks them read; those that were new stay marked while it's open. */
@@ -170,6 +217,7 @@ export function NotificationsScreen({
         </header>
 
         <div className="notes-body">
+          {account && <AlertsSwitch />}
           {!account && (
             <div className="board-note">
               <p>{t('Sign in to hear when players challenge you or break your records.')}</p>

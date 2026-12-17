@@ -30,6 +30,9 @@
 // Notifications (signed in; the game's side in net/notifications.ts):
 // GET  /api/race/notifications                   -> RaceNotificationList (ends what time has ended in challenges first)
 // POST /api/race/notifications/read RaceNotificationsRead -> RaceNotificationsUnread
+// GET  /api/race/push -> RacePushKey (the key browsers sign up for alerts with; null: this server sends none)
+// POST /api/race/push RacePushSubscription -> 204 (alerts on in this browser, for the signed-in player)
+// POST /api/race/push/remove RacePushRemove -> 204 (alerts off in this browser; works signed out too)
 //
 // Coins for money (Cafe Bazaar and Myket in-app purchases; see net/store.ts):
 // GET  /api/race/store                           -> RaceStoreInfo
@@ -293,6 +296,22 @@ export interface RaceNotificationsRead {
 
 export interface RaceNotificationsUnread {
   unread: number;
+}
+
+/** The server's public key for alerts by web push (VAPID, base64url); null: this server doesn't send alerts. */
+export interface RacePushKey {
+  key: string | null;
+}
+
+/** A browser where the signed-in player turns alerts on: its PushSubscription (as toJSON() gives it). */
+export interface RacePushSubscription {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+/** A browser where alerts go off. */
+export interface RacePushRemove {
+  endpoint: string;
 }
 
 export interface RaceCreatorProfile {

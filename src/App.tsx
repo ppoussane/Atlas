@@ -6,7 +6,9 @@ import { t } from './i18n';
 import { forgetOpenedLink, installed, readOpenedLink, type OpenedLink } from './links';
 import { PhaserView } from './game/PhaserView';
 import { drivable, levelDef, rememberLevel } from './net/levels';
-import { startNotifications } from './net/notifications';
+import { loadNotifications, startNotifications } from './net/notifications';
+import { onPushNews, openedFromAlert, startPush } from './net/push';
+import { currentAccount } from './net/session';
 import { onProgressReload } from './net/sync';
 import type { RaceChallenge, RaceNotification } from './net/types';
 import { selectLevel } from './progress';
@@ -41,8 +43,11 @@ const NOTES_POP_UP: readonly Screen[] = ['title', 'over', 'garage', 'leaderboard
  */
 const OPENED = readOpenedLink();
 
+/** The game was opened by tapping an alert (public/sw.js): it starts on the notifications list. */
+const FROM_ALERT = !OPENED && openedFromAlert();
+
 export function App() {
-  const [screen, setScreen] = useState<Screen>(OPENED ? (installed ? 'link' : 'landing') : 'title');
+  const [screen, setScreen] = useState<Screen>(OPENED ? (installed ? 'link' : 'landing') : FROM_ALERT && currentAccount() ? 'notifications' : 'title');
   const [link] = useState<OpenedLink | null>(OPENED);
   const [result, setResult] = useState<RunResult | null>(null);
   const [save, setSave] = useState(loadSave);
@@ -72,8 +77,9 @@ export function App() {
 
   useEffect(() => sound.setMuted(muted), [muted]);
 
-  // Notifications come in while the game is open (net/notifications.ts).
+  // Notifications come in while the game is open (net/notifications.ts), and as alerts while it's closed (net/push.ts).
   useEffect(() => startNotifications(), []);
+  useEffect(() => startPush(), []);
 
   // Reloading starts the game as usual once a link has been read.
   useEffect(() => {
@@ -293,6 +299,17 @@ export function App() {
       else openNotifications(screenRef.current);
     },
     [openChallenges, openNotifications],
+  );
+
+  // An alert came in while the game is in view: it pops up here instead. One tapped while the game was open opens the
+  // list, unless that would end a run or lose what's being typed (then it pops up when the player gets to a menu).
+  useEffect(
+    () =>
+      onPushNews((news) => {
+        if (news === 'open' && (NOTES_POP_UP.includes(screenRef.current) || screenRef.current === 'challenges')) openNotifications(screenRef.current);
+        else void loadNotifications().catch(() => undefined);
+      }),
+    [openNotifications],
   );
 
   /** Drives the level a notification is about (a record was broken there): it becomes the level being played. */

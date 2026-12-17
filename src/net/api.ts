@@ -27,6 +27,9 @@ import type {
   RaceNotificationsUnread,
   RacePerks,
   RaceProgress,
+  RacePushKey,
+  RacePushRemove,
+  RacePushSubscription,
   RacePurchase,
   RacePurchaseResult,
   RaceRunFinish,
@@ -158,6 +161,9 @@ export const api = {
   /** The player has seen their notifications up to `upTo`. */
   readNotifications: (upTo: number): Promise<RaceNotificationsUnread> =>
     call<RaceNotificationsUnread>('POST', '/race/notifications/read', { upTo } satisfies RaceNotificationsRead),
+  pushKey: (): Promise<RacePushKey> => call<RacePushKey>('GET', '/race/push', undefined, { token: null }),
+  pushOn: (subscription: RacePushSubscription): Promise<unknown> => call('POST', '/race/push', subscription),
+  pushOff: (endpoint: string): Promise<unknown> => call('POST', '/race/push/remove', { endpoint } satisfies RacePushRemove, { token: null }),
   createLevel: (level: RaceLevelCreate): Promise<RaceLevelInfo> => call<RaceLevelInfo>('POST', '/race/levels', level),
   updateLevel: (id: string, change: RaceLevelUpdate): Promise<RaceLevelInfo> => call<RaceLevelInfo>('PUT', `/race/levels/${encodeURIComponent(id)}`, change),
   /** Buys a player's level at the price the player was shown (409 price_changed if it's no longer that). */

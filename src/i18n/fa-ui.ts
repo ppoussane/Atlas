@@ -497,4 +497,10 @@ export const FA_UI: Record<string, string> = {
   "Time's up: {name}'s {n} m in {level} stood, so they won the challenge.": 'وقت تمام شد: {n} متر {name} در {level} پابرجا ماند و او چالش را برد.',
   '{name} took the {level} record from you: {m} m against your {n} m.': '{name} رکورد {level} را از تو گرفت: {m} متر در برابر {n} متر تو.',
   '{name} broke your record in {level}: {m} m against your {n} m.': '{name} رکوردت در {level} را شکست: {m} متر در برابر {n} متر تو.',
+  // Alerts on the phone (net/push.ts, the switch in ui/Notifications.tsx)
+  'Alerts on this device': 'اعلان روی این دستگاه',
+  'Challenges and records taken from you, even when the game is closed.': 'چالش‌ها و رکوردهایی که از تو گرفته می‌شود، حتی وقتی بازی بسته است.',
+  'On iPhone and iPad, add Jaddeh to the Home Screen first to get alerts.': 'در آیفون و آیپد، برای گرفتن اعلان اول جاده را به صفحه‌ی اصلی اضافه کن.',
+  "Alerts are blocked for this site. Allow them in the browser's settings.": 'اعلان‌های این سایت بسته شده است. در تنظیمات مرورگر اجازه‌اش را بده.',
+  "This browser can't get alerts right now.": 'این مرورگر فعلاً نمی‌تواند اعلان بگیرد.',
 };
