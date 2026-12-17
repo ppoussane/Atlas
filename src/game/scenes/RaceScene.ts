@@ -14,6 +14,7 @@ import { makeWorldTextures, snowify } from '../art/textures';
 import type { Theme } from '../art/theme';
 import { Weather } from '../art/weather';
 import { Car } from '../car/Car';
+import { continuePrice, restartSpot } from '../continues';
 import { getCar, type CarClass, type VehicleBody } from '../car/carData';
 import { paintedBody } from '../car/paints';
 import { applyUpgrades } from '../car/upgrades';
@@ -71,6 +72,17 @@ function freshRun(cls: CarClass) {
     stage: 0,
     overTimer: -1,
     result: null as RunResult | null,
+    /** Coins and stunt bonus of this run in the bank already: an earlier end of it that was carried on put them there. */
+    banked: 0,
+    /** The welcome bonus the run got (welcome.ts). */
+    welcome: 0,
+    /** The player's best on the level before this run, read when it first ended (-1: it hasn't). */
+    bestBefore: -1,
+    /** Times the run was carried on after it ended, and the coins that cost. */
+    continues: 0,
+    spent: 0,
+    /** While the run is over but can go on: the coins that takes (0 when it can't). */
+    price: 0,
   };
 }
 
@@ -117,6 +129,8 @@ export class RaceScene extends Phaser.Scene {
   private cls: CarClass = getCar(this.save.selected).cls;
   private run = freshRun(this.cls);
   private touch = { gas: false, brake: false };
+  /** Carried on after the run ended: the car waits on its brakes until the player drives (or brakes). */
+  private hold = false;
   private impact = { body: 0, cabin: 0, wheel: 0, stop: 0, x: 0, y: 0 };
   private hitCooldown = 0;
   private landCooldown = 0;
@@ -158,6 +172,7 @@ export class RaceScene extends Phaser.Scene {
     this.cls = applyUpgrades(model.cls, levelsFor(this.save, model.cls.id));
     this.run = freshRun(this.cls);
     this.touch = { gas: false, brake: false };
+    this.hold = false;
     this.impact = { body: 0, cabin: 0, wheel: 0, stop: 0, x: 0, y: 0 };
     this.hitCooldown = 0;
     this.landCooldown = 0;
@@ -315,6 +330,8 @@ export class RaceScene extends Phaser.Scene {
       bus.on('ui:restart', () => this.scene.restart({ autostart: true })),
       bus.on('ui:savequit', () => this.saveAndQuit()),
       bus.on('ui:title', () => this.scene.restart({ autostart: false })),
+      bus.on('ui:continue', () => this.carryOn()),
+      bus.on('ui:giveup', () => this.giveUp()),
       bus.on('ui:input', (inp) => Object.assign(this.touch, inp)),
     );
     this.scale.on('resize', this.onResize, this);
@@ -342,6 +359,16 @@ export class RaceScene extends Phaser.Scene {
           this.car.teleport(x, this.track.groundY(x));
           this.run.maxX = Math.max(this.run.maxX, x);
           this.updateCamera(0, true);
+        },
+        /** Turns the car over and drops it from 2 m, to try what happens after a flip. */
+        overturn: () => {
+          const c = this.car.position.clone();
+          for (const b of [this.car.chassis, this.car.wheelRear, this.car.wheelFront]) {
+            const p = b.getPosition();
+            b.setTransform(new Vec2(c.x - (p.x - c.x), c.y - 2 - (p.y - c.y)), b.getAngle() + Math.PI);
+            b.setLinearVelocity(new Vec2(0, 0));
+            b.setAngularVelocity(0);
+          }
         },
         bridges: () => this.track.bridges.slice(0, 5).map((b) => [Math.round(b.x0), Math.round(b.x1)]),
         bumps: () => this.track.bumpsIn(0, 3000),
@@ -375,6 +402,8 @@ export class RaceScene extends Phaser.Scene {
           contacts: { ...this.car.contacts },
           overTimer: +this.run.overTimer.toFixed(2),
           hasResult: this.run.result !== null,
+          price: this.run.price,
+          continues: this.run.continues,
           fps: Math.round(this.game.loop.actualFps),
         }),
       };
@@ -447,7 +476,7 @@ export class RaceScene extends Phaser.Scene {
 
     if (this.mode === 'over' && this.run.overTimer > 0) {
       this.run.overTimer -= real;
-      if (this.run.overTimer <= 0 && this.run.result) bus.emit('game:over', this.run.result);
+      if (this.run.overTimer <= 0 && this.run.result) this.offerOrOver(this.run.result);
     }
   }
 
@@ -461,9 +490,12 @@ export class RaceScene extends Phaser.Scene {
     const brakeDown = this.touch.brake || k.LEFT.isDown || k.A.isDown || k.DOWN.isDown || k.S.isDown;
 
     this.car.savePose();
-    // At the lights you can rev the engine, but the car stays put until green.
+    // At the lights you can rev the engine, but the car stays put until green. Carried on after the run ended, it
+    // stays put until the player drives; and while the player decides whether to, it doesn't roll away either.
+    if (this.hold && (gasDown || brakeDown)) this.hold = false;
+    const held = waiting || (playing && this.hold) || (this.mode === 'over' && this.run.price > 0);
     const ground = -Math.atan(this.track.slope(this.car.wheelRear.getPosition().x));
-    this.car.drive((playing || waiting) && gasDown, playing && brakeDown, playing && this.run.fuel > 0, PHYSICS_STEP, waiting, ground);
+    this.car.drive((playing || waiting) && gasDown, playing && brakeDown, playing && this.run.fuel > 0, PHYSICS_STEP, held, ground);
     this.world.step(PHYSICS_STEP, 8, 3);
     this.afterStep(PHYSICS_STEP);
   }
@@ -651,7 +683,9 @@ export class RaceScene extends Phaser.Scene {
         run.rivalPassed = true;
         this.celebrate('challenge', rival);
       }
-      if (!run.recordToasted && this.levelBest > 20 && run.maxX - START_X > this.levelBest) {
+      // (A run carried on after a new best put that in the save: its record is the one from before it.)
+      const record = run.bestBefore >= 0 ? run.bestBefore : this.levelBest;
+      if (!run.recordToasted && record > 20 && run.maxX - START_X > record) {
         run.recordToasted = true;
         this.toast(t('New record!'), 'bonus');
         sound.play('bonus');
@@ -697,16 +731,22 @@ export class RaceScene extends Phaser.Scene {
     // Read the save again: a sync may have brought in progress from another device during the run.
     const saved = loadSave();
     const prevBest = saved.levelBest[this.level.id] ?? 0;
-    const newBest = !this.testDrive && distance > prevBest;
+    // A run that was carried on put its own distance in the save when it first ended: its best is the one from before.
+    if (run.bestBefore < 0) run.bestBefore = prevBest;
+    const newBest = !this.testDrive && distance > run.bestBefore;
     const earned = run.coins + run.bonus;
+    // The coins are banked as soon as the run ends, even when it's then carried on: only the ones since go in now.
+    const fresh = earned - run.banked;
     // A test drive from the level editor keeps nothing. A guest's first run in a browser earns half as much again,
     // shown on the game over card (so not on a run they quit).
-    const welcome = this.testDrive || reason === 'quit' ? 0 : takeWelcomeBonus(earned);
+    const welcome = this.testDrive || reason === 'quit' ? 0 : takeWelcomeBonus(fresh);
+    run.welcome += welcome;
     if (!this.testDrive) {
       this.save = writeSave({
-        bank: saved.bank + earned + welcome,
+        bank: saved.bank + fresh + welcome,
         levelBest: { ...saved.levelBest, [this.level.id]: Math.max(prevBest, distance) },
       });
+      run.banked = earned;
     }
     run.result = {
       reason,
@@ -726,10 +766,15 @@ export class RaceScene extends Phaser.Scene {
       bestAir: +run.bestAir.toFixed(1),
       test: this.testDrive,
       trial: this.trial,
-      welcome,
+      welcome: run.welcome,
       challenge: this.rival ? { id: this.rival.id, rival: this.rival.username, target: this.rival.distance, endsAt: this.rival.endsAt } : null,
       beatLeader: run.leaderPassed && this.leader ? { username: this.leader.username, distance: this.leader.distance } : null,
+      continues: run.continues,
+      spent: run.spent,
     };
+    // Out of fuel, wrecked or flipped over: the run can go on for coins, if the player has them (offerOrOver).
+    const price = continuePrice(distance);
+    run.price = !this.testDrive && reason !== 'quit' && this.save.bank >= price ? price : 0;
     // A quit run is over at once (saveAndQuit); the others show their end for a moment.
     run.overTimer = reason === 'quit' ? -1 : reason === 'wreck' ? 1.3 : 0.9;
     if (reason === 'wreck') {
@@ -740,6 +785,78 @@ export class RaceScene extends Phaser.Scene {
     }
     if (reason !== 'quit') sound.play('over');
     this.emitHud();
+  }
+
+  /** The end of a run has been seen: the offer to carry on when it can (ui:continue or ui:giveup answer it), else game over. */
+  private offerOrOver(result: RunResult): void {
+    const { reason } = result;
+    if (this.run.price <= 0 || reason === 'quit') return bus.emit('game:over', result);
+    bus.emit('game:offer', {
+      reason,
+      bike: result.bike,
+      distance: result.distance,
+      coins: result.coins + result.bonus,
+      price: this.run.price,
+      bank: this.save.bank,
+    });
+  }
+
+  /**
+   * Paid to carry on (ui:continue): a full tank, the car repaired and back on its wheels where it stopped (or a few
+   * meters back, where the road is gentle enough to drive off from), and the run goes on with its coins and distance.
+   * Coins spent meanwhile (on another device) end it after all.
+   */
+  private carryOn(): void {
+    const run = this.run;
+    if (this.mode !== 'over' || run.price <= 0 || run.overTimer > 0) return;
+    const saved = loadSave();
+    if (saved.bank < run.price) return this.giveUp();
+    this.save = writeSave({ bank: saved.bank - run.price });
+    run.continues++;
+    run.spent += run.price;
+    run.price = 0;
+    run.result = null;
+    run.overTimer = -1;
+
+    const car = this.car;
+    const pitch = wrapAngle(car.angle + Math.atan(this.track.slope(car.position.x)));
+    const onWheels = car.contacts.rear > 0 && car.contacts.front > 0 && car.contacts.body + car.contacts.cabin === 0 && Math.abs(pitch) < 0.5;
+    if (onWheels) {
+      car.stop();
+    } else {
+      const spot = restartSpot((x) => this.track.height(x), car.position.x, START_X, car.def.wheelRear.x, car.def.wheelFront.x);
+      car.placeOnRoad(spot, (x) => this.track.groundY(x));
+    }
+    Object.assign(run, {
+      fuel: this.cls.fuelCapacity,
+      health: this.cls.health,
+      lowFuelWarned: false,
+      lowHealthWarned: false,
+      beepTimer: 0,
+      flipTimer: 0,
+      fallTimer: 0,
+      stallTimer: 0,
+      noProgress: 0,
+      airTime: 0,
+      airSpin: 0,
+      lastAngle: car.angle,
+    });
+    this.touch = { gas: false, brake: false };
+    this.hold = true;
+    this.timeScale = 1;
+    this.mode = 'playing';
+    sound.play('repair');
+    // A moment later: the HUD, which shows toasts, comes back once the offer has gone.
+    this.time.delayedCall(150, () => this.toast(t('Back on the road!'), 'repair'));
+    this.emitHud();
+  }
+
+  /** The offer to carry on was turned down (ui:giveup): the run is over. */
+  private giveUp(): void {
+    const run = this.run;
+    if (this.mode !== 'over' || run.price <= 0 || run.overTimer > 0 || !run.result) return;
+    run.price = 0;
+    bus.emit('game:over', run.result);
   }
 
   /**

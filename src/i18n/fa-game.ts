@@ -210,6 +210,7 @@ const CONTENT: Record<string, string> = {
   'The sun is out': 'هوا آفتابی شد',
   'Heavy damage! Find a toolbox': 'آسیب شدید! یک جعبه‌ابزار پیدا کن',
   'Car repaired!': 'تعمیر شد!',
+  'Back on the road!': 'دوباره در جاده!',
   'Low fuel!': 'بنزین کم است!',
   'New record!': 'رکورد جدید!',
   'Backflip +{bonus}': 'پشتک +{bonus}',

@@ -257,6 +257,49 @@ export class Vehicle {
     }
   }
 
+  /**
+   * Puts the vehicle back on its wheels, standing still with its body at x and tilted with the road between its wheels
+   * (`ground` is the road's y at x, y down; the wheels where they're drawn, just clear of it): carrying on a run that
+   * ended upside down or wrecked (RaceScene).
+   */
+  placeOnRoad(x: number, ground: (x: number) => number): void {
+    const { wheelRear: wr, wheelFront: wf, wheelRadius: r } = this.def;
+    // A wheel's centre over the road at x: a radius from it, measured square to the road, and a little more.
+    const centre = (at: number) => {
+      const s = (ground(at + 0.25) - ground(at - 0.25)) / 0.5;
+      return ground(at) - r * Math.sqrt(1 + s * s) - 0.03;
+    };
+    const dx = wf.x - wr.x;
+    const dy = wf.y - wr.y;
+    const rx = x + wr.x;
+    const ry = centre(rx);
+    // The tilt that puts the front wheel over the road as well (the front wheel's x depends on it: a few rounds do).
+    let a = 0;
+    for (let i = 0; i < 4; i++) {
+      const fx = rx + dx * Math.cos(a) - dy * Math.sin(a);
+      a = Math.atan2(centre(fx) - ry, fx - rx) - Math.atan2(dy, dx);
+    }
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    this.chassis.setTransform(new Vec2(rx - (wr.x * cos - wr.y * sin), ry - (wr.x * sin + wr.y * cos)), a);
+    this.wheelRear.setTransform(this.chassis.getWorldPoint(new Vec2(wr.x, wr.y)), this.wheelRear.getAngle());
+    this.wheelFront.setTransform(this.chassis.getWorldPoint(new Vec2(wf.x, wf.y)), this.wheelFront.getAngle());
+    this.stop();
+  }
+
+  /** Stops the vehicle where it is: no speed or spin left, and no push out of a stuck place going. */
+  stop(): void {
+    for (const b of [this.chassis, this.wheelRear, this.wheelFront]) {
+      b.setLinearVelocity(new Vec2(0, 0));
+      b.setAngularVelocity(0);
+      b.setAwake(true);
+    }
+    this.crawling = false;
+    this.stuckTime = 0;
+    this.crawlPush = 0;
+    this.crawlFree = 0;
+  }
+
   /** World position (meters) of a point given in chassis coordinates. */
   worldPoint(x: number, y: number): Vec2 {
     return this.chassis.getWorldPoint(new Vec2(x, y));

@@ -52,6 +52,23 @@ export interface RunResult {
   challenge: { id: number; rival: string; target: number; endsAt: number } | null;
   /** The leaderboard's record this run passed (someone else's), if it did. */
   beatLeader: { username: string; distance: number } | null;
+  /** Times the run was carried on after it ended (game:offer), and the coins that cost; `bank` is after them. */
+  continues: number;
+  spent: number;
+}
+
+/**
+ * A run ended (out of fuel, wrecked or flipped over) and can go on for coins (game/continues.ts): the answer is
+ * ui:continue or ui:giveup. Its coins are in the bank already, and `bank` counts them.
+ */
+export interface ContinueOffer {
+  reason: Exclude<EndReason, 'quit'>;
+  bike: boolean;
+  distance: number;
+  /** The run's coins and stunt bonus so far. */
+  coins: number;
+  price: number;
+  bank: number;
 }
 
 /** A run passed the leaderboard's record, or the distance a challenge set. */
@@ -82,6 +99,10 @@ type Events = {
   /** Save and quit: the run ends where it is, keeping its coins and distance, and the scene goes back to its start line. */
   'ui:savequit': void;
   'ui:title': void;
+  /** Pay for the run on offer (game:offer) and carry on driving. */
+  'ui:continue': void;
+  /** Turn the offer down: the run is over (game:over). */
+  'ui:giveup': void;
   'ui:input': { gas?: boolean; brake?: boolean };
   'ui:mute': boolean;
   'game:hud': HudState;
@@ -89,6 +110,7 @@ type Events = {
   'game:lights': Lights;
   'game:runstart': { levelId: string; carId: string; test: boolean };
   'game:celebrate': Celebration;
+  'game:offer': ContinueOffer;
   'game:over': RunResult;
   'net:runresult': RunRank;
 };

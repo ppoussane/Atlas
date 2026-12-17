@@ -5483,3 +5483,43 @@ html[dir='rtl'] .player-suggestions li {
     font-size: 12px;
   }
 }
+
+/* ------------------------------------------------------------------ carrying on a run for coins */
+
+.card-continue {
+  width: min(360px, 92vw);
+}
+
+.continue-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.continue-bank {
+  margin-top: -4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.tally-spent {
+  color: #8a5a00;
+}
+
+/* Short screens: the two halves side by side, as on the game over card. */
+@media (max-height: 560px) {
+  .card-continue {
+    width: min(620px, 96vw);
+  }
+}
+
+@media (max-height: 460px) {
+  .card-continue .sub {
+    font-size: 13px;
+  }
+}

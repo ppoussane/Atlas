@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { bus, type RunRank, type RunResult } from '../bus';
+import { bus, type ContinueOffer, type RunRank, type RunResult } from '../bus';
 import { GAME_TITLE } from '../config';
 import { COUNTED_WINS_PER_DAY, topBadge } from '../net/challengeRules';
 import { getCar } from '../game/car/carData';
+import { CONTINUE_PER_KM } from '../game/continues';
 import { getLevel } from '../game/levels';
 import { isUserLevelId } from '../game/userLevels';
 import { isFa, num, setLang, t } from '../i18n';
@@ -494,6 +495,22 @@ export function GameOver({
                 <CoinIcon size={18} /> {num(result.bonus)}
               </span>
             </div>
+            {result.spent > 0 && (
+              <div className="tally-row tally-spent">
+                <span>
+                  {t('Paid to continue')}
+                  {result.continues > 1 && (
+                    <em>
+                      {SEP}
+                      {t('{n} times', { n: result.continues })}
+                    </em>
+                  )}
+                </span>
+                <span className="tally-value">
+                  <CoinIcon size={18} /> {num(result.spent)}
+                </span>
+              </div>
+            )}
             {result.welcome > 0 && (
               <div className="tally-row tally-welcome">
                 <span>
@@ -540,6 +557,44 @@ export function GameOver({
               <HomeIcon /> {t('Menu')}
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A run ended (out of fuel, wrecked or flipped over) and can go on for coins (game:offer): carry on driving from
+ * there, or see how it went (the game over card).
+ */
+export function ContinueCard({ offer, onContinue, onGiveUp }: { offer: ContinueOffer; onContinue: () => void; onGiveUp: () => void }) {
+  const reason = offer.bike && offer.reason === 'flip' ? { title: t('Rider down!'), icon: REASONS.flip.icon } : REASONS[offer.reason];
+  return (
+    <div className="overlay overlay-dim">
+      <div className="card card-result card-continue">
+        <div className="result-main">
+          <div className={`reason reason-${offer.reason}`}>
+            {reason.icon}
+            <span>{reason.title}</span>
+          </div>
+          <div className="result-distance">
+            {num(offer.distance)}
+            <span className="unit">{t('m')}</span>
+          </div>
+          <p className="sub">{offer.bike ? t('Carry on from here with a full tank and your bike repaired.') : t('Carry on from here with a full tank and your car repaired.')}</p>
+        </div>
+        <div className="result-side">
+          <button className="btn btn-buy btn-big" onClick={onContinue} autoFocus aria-label={t('Continue for {n} coins', { n: offer.price })}>
+            <PlayIcon /> {t('Continue')}
+            <span className="continue-price">
+              <CoinIcon size={20} /> {num(offer.price)}
+            </span>
+          </button>
+          <div className="continue-bank">{t('You have {n} coins', { n: offer.bank })}</div>
+          <button className="btn btn-ghost" onClick={onGiveUp}>
+            {t('No thanks')}
+          </button>
+          <p className="hint">{t('Continuing costs {n} coins more for every kilometre driven.', { n: CONTINUE_PER_KM })}</p>
         </div>
       </div>
     </div>

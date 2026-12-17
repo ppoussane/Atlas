@@ -503,4 +503,13 @@ export const FA_UI: Record<string, string> = {
   'On iPhone and iPad, add Jaddeh to the Home Screen first to get alerts.': 'در آیفون و آیپد، برای گرفتن اعلان اول جاده را به صفحه‌ی اصلی اضافه کن.',
   "Alerts are blocked for this site. Allow them in the browser's settings.": 'اعلان‌های این سایت بسته شده است. در تنظیمات مرورگر اجازه‌اش را بده.',
   "This browser can't get alerts right now.": 'این مرورگر فعلاً نمی‌تواند اعلان بگیرد.',
+  // Carrying on a run for coins (ContinueCard in ui/Screens.tsx, the game over card)
+  'Continue': 'ادامه',
+  'Continue for {n} coins': 'ادامه با {n} سکه',
+  'No thanks': 'نه، ممنون',
+  'Carry on from here with a full tank and your car repaired.': 'از همین‌جا با باک پر و ماشین تعمیرشده ادامه بده.',
+  'Carry on from here with a full tank and your bike repaired.': 'از همین‌جا با باک پر و موتور تعمیرشده ادامه بده.',
+  'Continuing costs {n} coins more for every kilometre driven.': 'ادامه دادن برای هر کیلومتری که رفته‌ای {n} سکه بیشتر خرج دارد.',
+  'Paid to continue': 'خرج ادامه دادن',
+  '{n} times': '{n} بار',
 };

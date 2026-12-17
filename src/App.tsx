@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { bus, type RunResult } from './bus';
+import { bus, type ContinueOffer, type RunResult } from './bus';
 import { sound } from './game/audio/sound';
 import { challengeDriveLevel, getLevel, setChallengeDrive, setTestDrive, setTrialDrive, testDriveLevel, trialDriveLevel, type LevelDef } from './game/levels';
 import { t } from './i18n';
@@ -23,10 +23,25 @@ import { Leaderboard } from './ui/Leaderboard';
 import { Levels } from './ui/Levels';
 import { NotificationsScreen, NotificationToasts } from './ui/Notifications';
 import { KeyHint, Pedals } from './ui/Pedals';
-import { GameOver, PauseMenu, RotateHint, TitleScreen } from './ui/Screens';
+import { ContinueCard, GameOver, PauseMenu, RotateHint, TitleScreen } from './ui/Screens';
 import { Landing, SharedLevel } from './ui/SharedLink';
 
-type Screen = 'title' | 'playing' | 'paused' | 'over' | 'garage' | 'levels' | 'account' | 'leaderboard' | 'coins' | 'landing' | 'link' | 'creator' | 'challenges' | 'notifications';
+type Screen =
+  | 'title'
+  | 'playing'
+  | 'paused'
+  | 'continue'
+  | 'over'
+  | 'garage'
+  | 'levels'
+  | 'account'
+  | 'leaderboard'
+  | 'coins'
+  | 'landing'
+  | 'link'
+  | 'creator'
+  | 'challenges'
+  | 'notifications';
 
 /** Menus shown over the game's start line (the scene waits behind them, ready to go). */
 const AT_START: readonly Screen[] = ['title', 'account', 'leaderboard', 'landing', 'link', 'challenges', 'notifications'];
@@ -50,6 +65,8 @@ export function App() {
   const [screen, setScreen] = useState<Screen>(OPENED ? (installed ? 'link' : 'landing') : FROM_ALERT && currentAccount() ? 'notifications' : 'title');
   const [link] = useState<OpenedLink | null>(OPENED);
   const [result, setResult] = useState<RunResult | null>(null);
+  // A run that ended and can go on for coins.
+  const [offer, setOffer] = useState<ContinueOffer | null>(null);
   const [save, setSave] = useState(loadSave);
   const [muted, setMuted] = useState(save.muted);
   // Where the account and leaderboard screens go back to.
@@ -98,9 +115,19 @@ export function App() {
         if (r.trial) setTrialDrive(null);
         // A challenge won: driving again is an ordinary run on the saved level.
         if (r.challenge && r.distance > r.challenge.target) setChallengeDrive(null);
+        setOffer(null);
         setResult(r);
         setSave(loadSave());
         setScreen('over');
+      }),
+    [],
+  );
+
+  useEffect(
+    () =>
+      bus.on('game:offer', (o) => {
+        setOffer(o);
+        setScreen('continue');
       }),
     [],
   );
@@ -139,6 +166,18 @@ export function App() {
     bus.emit('ui:resume');
     setScreen('playing');
   }, []);
+
+  /** Pays to carry on the run that ended. (With the coins gone meanwhile, the scene ends it after all: game:over.) */
+  const carryOn = useCallback(() => {
+    sound.unlock();
+    sound.resume();
+    setOffer(null);
+    setScreen('playing');
+    bus.emit('ui:continue');
+  }, []);
+
+  /** The run is over after all: game:over comes back at once, with its card. */
+  const giveUp = useCallback(() => bus.emit('ui:giveup'), []);
 
   const restart = useCallback(() => {
     sound.unlock();
@@ -390,6 +429,7 @@ export function App() {
       {screen === 'paused' && (
         <PauseMenu muted={muted} canSave={testDriveLevel() === null} onResume={resume} onRestart={restart} onSaveQuit={saveAndQuit} onTitle={toTitle} onMute={toggleMute} />
       )}
+      {screen === 'continue' && offer && <ContinueCard offer={offer} onContinue={carryOn} onGiveUp={giveUp} />}
       {screen === 'over' && result && (
         <GameOver
           result={result}

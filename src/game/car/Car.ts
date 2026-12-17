@@ -130,6 +130,11 @@ export class Car extends Vehicle {
     this.savePose();
   }
 
+  override placeOnRoad(x: number, ground: (x: number) => number): void {
+    super.placeOnRoad(x, ground);
+    this.savePose();
+  }
+
   private get sprites(): Phaser.GameObjects.Image[] {
     const list = [this.body, ...this.wheels];
     if (this.under) list.push(this.under);
