@@ -26,10 +26,10 @@ def signedRelease = keystore.getProperty('storeFile') != null
 def myketRsaKey = (findProperty('myketRsaKey') ?: '').toString().replaceAll('\\s', '')
 
 android {
-    namespace = "ir.chareharch.race"
+    namespace = "ir.charehco.jaddeh"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "ir.chareharch.race"
+        applicationId "ir.charehco.jaddeh"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Raise versionCode for every upload: the stores only take a version higher than the one they have.

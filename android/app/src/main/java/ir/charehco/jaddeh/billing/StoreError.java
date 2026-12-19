@@ -1,4 +1,4 @@
-package ir.chareharch.race.billing;
+package ir.charehco.jaddeh.billing;
 
 /**
  * Why a store call failed: a code and a message. The game tells "cancelled" apart (the player backed out of the store's

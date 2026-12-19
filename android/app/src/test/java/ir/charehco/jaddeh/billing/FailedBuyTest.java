@@ -1,4 +1,4 @@
-package ir.chareharch.race.billing;
+package ir.charehco.jaddeh.billing;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;

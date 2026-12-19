@@ -1,4 +1,4 @@
-package ir.chareharch.race.billing;
+package ir.charehco.jaddeh.billing;
 
 /** The answer to one store call: either ok or fail is called, once. */
 interface Callback<T> {

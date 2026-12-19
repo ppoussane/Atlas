@@ -1,12 +1,11 @@
-package ir.chareharch.race.billing;
+package ir.charehco.jaddeh.billing;
 
 import android.app.Activity;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import ir.chareharch.race.BuildConfig;
+import ir.charehco.jaddeh.BuildConfig;
 import ir.myket.billingclient.IabHelper;
-import ir.myket.billingclient.util.IabResult;
 import ir.myket.billingclient.util.Purchase;
 import ir.myket.billingclient.util.SkuDetails;
 import java.util.ArrayList;

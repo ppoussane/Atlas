@@ -1,4 +1,4 @@
-package ir.chareharch.race.billing;
+package ir.charehco.jaddeh.billing;
 
 import android.util.Log;
 import androidx.appcompat.app.AppCompatActivity;

@@ -296,7 +296,7 @@ src/
     art/textures.ts      coins, fuel can, toolbox, trees, signs, start lights, particles; snow-capped copies
     audio/sound.ts       synthesised engine and sound effects
 android/                 the Android app (Capacitor): app/build.gradle (store flavors, signing, Myket's key)
-  app/src/main/java/ir/chareharch/race/
+  app/src/main/java/ir/charehco/jaddeh/
     MainActivity.java    full screen, the back button as Esc
     billing/             the AtlasBilling plugin: the queue of store calls, errors, recovering an owned purchase
   app/src/bazaar/        Cafe Bazaar's side of the plugin (Poolakey) and its permission
@@ -375,7 +375,7 @@ purchases, so the packs can be tried in the browser.
 
 ### The Android app
 
-`android/` is a Capacitor 9 project around the game (app id `ir.chareharch.race`, landscape, full screen). It has two
+`android/` is a Capacitor 9 project around the game (app id `ir.charehco.jaddeh`, landscape, full screen). It has two
 product flavors, `bazaar` and `myket`: the same app, each with its own store's library and permission. It shows the
 game's app build: `npm run build:app` builds into `dist-app/` with vite's `app` mode, which serves the game from the
 app's own files (no `/jaddeh/` base, no service worker) and calls the server at `VITE_API_URL` from `.env.app`
@@ -430,7 +430,7 @@ library then can't list the purchases already owned, so `pending()` fails.
 
 **Cafe Bazaar**, in the Pishkhan developer panel:
 
-1. Add the app with the package name `ir.chareharch.race` and upload the signed bazaar APK.
+1. Add the app with the package name `ir.charehco.jaddeh` and upload the signed bazaar APK.
 2. Add the five coin packs as in-app products, with the ids in `COIN_PACKS` and their prices.
 3. On the app's "API پیشخان بازار" page, make an API secret for the server (`BAZAAR_API_SECRET`).
 
@@ -439,7 +439,7 @@ server checks each one with Bazaar.
 
 **Myket**, in the Myket developer panel:
 
-1. Add the app with the package name `ir.chareharch.race` and upload the signed myket APK.
+1. Add the app with the package name `ir.charehco.jaddeh` and upload the signed myket APK.
 2. Add the same five products with the same ids.
 3. Copy the app's RSA public key for in-app billing into `myketRsaKey`, and the access token for checking purchases
    into the server's `MYKET_ACCESS_TOKEN`.
@@ -447,9 +447,9 @@ server checks each one with Bazaar.
 **The server** needs, in its `.env` (see `.env.example` in JLB3Match):
 
 ```bash
-BAZAAR_PACKAGE=ir.chareharch.race
+BAZAAR_PACKAGE=ir.charehco.jaddeh
 BAZAAR_API_SECRET=...           # from Pishkhan
-MYKET_PACKAGE=ir.chareharch.race
+MYKET_PACKAGE=ir.charehco.jaddeh
 MYKET_ACCESS_TOKEN=...          # from the Myket panel
 CORS_ORIGINS=https://localhost  # the app: Capacitor serves the game from https://localhost
 ```

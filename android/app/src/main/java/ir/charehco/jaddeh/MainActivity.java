@@ -1,4 +1,4 @@
-package ir.chareharch.race;
+package ir.charehco.jaddeh;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
@@ -7,7 +7,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
-import ir.chareharch.race.billing.AtlasBillingPlugin;
+import ir.charehco.jaddeh.billing.AtlasBillingPlugin;
 
 /** Road Atlas: the game's web build (dist-app, copied in by `npx cap sync android`) in a full-screen WebView. */
 public class MainActivity extends BridgeActivity {
