@@ -9,7 +9,7 @@
   --primary-dark: #c2361b;
   --blue: #2a9df4;
   --blue-dark: #1a6fb8;
-  --font: 'Fredoka', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font: 'Fredoka', 'Vazirmatn', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --st: env(safe-area-inset-top, 0px);
   --sr: env(safe-area-inset-right, 0px);
   --sb: env(safe-area-inset-bottom, 0px);
@@ -65,6 +65,26 @@ body {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: start;
+}
+
+/* Spacing out letters breaks the joins between Persian ones. */
+[dir='rtl'] :is(.distance, .pedal-label, .dial-label, .bike-dash .dash-label) {
+  letter-spacing: 0;
+}
+
+[dir='rtl'] .chev {
+  transform: scaleX(-1);
+}
+
+[dir='rtl'] .hud {
+  direction: ltr;
+}
+
+[dir='rtl'] .hud-center,
+[dir='rtl'] .toasts,
+[dir='rtl'] .start-lights,
+[dir='rtl'] .celebrate-banner {
+  direction: rtl;
 }
 
 .hud-left {
@@ -154,7 +174,7 @@ body {
 }
 
 .distance .unit {
-  margin-left: 4px;
+  margin-inline-start: 4px;
   font-size: 0.45em;
   opacity: 0.9;
 }
@@ -390,6 +410,12 @@ kbd {
   background: linear-gradient(90deg, transparent 40%, rgba(10, 30, 60, 0.25) 100%);
 }
 
+/* In Persian too the card stays on the right, clear of the car at the start line (the road runs left to right).
+   :where keeps this as weak as the rule above, so narrow screens still centre it. */
+:where([dir='rtl']) .overlay-title {
+  justify-content: flex-start;
+}
+
 .title-card,
 .card {
   display: flex;
@@ -414,6 +440,11 @@ kbd {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 2px;
+}
+
+/* Persian letters join up: spacing them out would break the word apart. */
+[dir='rtl'] .logo {
+  letter-spacing: 0;
 }
 
 .logo-a {
@@ -571,7 +602,7 @@ kbd {
 }
 
 .result-distance .unit {
-  margin-left: 4px;
+  margin-inline-start: 4px;
   font-size: 0.4em;
   color: var(--ink-soft);
 }
@@ -596,7 +627,7 @@ kbd {
 .tally {
   padding: 6px 14px;
   border-radius: 16px;
-  text-align: left;
+  text-align: start;
   background: rgba(30, 60, 100, 0.06);
 }
 
@@ -684,6 +715,25 @@ kbd {
     text-align: center;
     color: #fff;
     background: #12203a;
+  }
+}
+
+/* Typing with the screen upright (ui/typingUpright.ts): the form, not "Turn your phone sideways". */
+html.typing .rotate-hint {
+  display: none;
+}
+
+@media (orientation: portrait) {
+  /* A level's name: the box at the top, the preview back once the screen turns sideways again. */
+  html.typing .editor-preview {
+    display: none;
+  }
+  /* A page's name and the way back fill a narrow screen's top line: the coins wait. */
+  html.typing .garage-head .wallet {
+    display: none;
+  }
+  html.typing .garage-head h2 {
+    font-size: 22px;
   }
 }
 
@@ -885,7 +935,8 @@ kbd {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 16px 6px 8px;
+  padding-block: 6px;
+  padding-inline: 8px 16px;
   border-radius: 999px;
   font-weight: 700;
   font-size: 22px;
@@ -940,17 +991,17 @@ kbd {
 }
 
 .stage-nav.prev {
-  left: 10px;
+  inset-inline-start: 10px;
 }
 
 .stage-nav.next {
-  right: 10px;
+  inset-inline-end: 10px;
 }
 
 .stage-tag {
   position: absolute;
   top: 10px;
-  left: 12px;
+  inset-inline-start: 12px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1014,7 +1065,7 @@ kbd {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 0;
+  inset-inline-start: 0;
   border-radius: inherit;
   transition: width 0.35s ease;
 }
@@ -1025,6 +1076,14 @@ kbd {
 
 .stat-base {
   background: linear-gradient(90deg, #5cb8ff, #2a7de1);
+}
+
+[dir='rtl'] .stat-boost {
+  background: linear-gradient(270deg, #ffd84a, #ffb01f);
+}
+
+[dir='rtl'] .stat-base {
+  background: linear-gradient(270deg, #5cb8ff, #2a7de1);
 }
 
 .showroom-action {
@@ -1249,7 +1308,8 @@ kbd {
   }
   .wallet {
     font-size: 17px;
-    padding: 3px 12px 3px 6px;
+    padding-block: 3px;
+    padding-inline: 6px 12px;
   }
   .stage {
     min-height: 100px;
@@ -1260,7 +1320,7 @@ kbd {
   }
   .stage-tag {
     top: 6px;
-    left: 8px;
+    inset-inline-start: 8px;
     padding: 2px 9px;
     font-size: 12px;
   }
@@ -1923,7 +1983,8 @@ kbd {
   gap: 8px;
   max-width: min(240px, 34vw);
   height: 46px;
-  padding: 0 16px 0 14px;
+  padding-block: 0;
+  padding-inline: 14px 16px;
   border-radius: 999px;
   font-family: var(--font);
   font-size: 16px;
@@ -1951,6 +2012,15 @@ kbd {
 
 .pill-btn:active {
   transform: scale(0.95);
+}
+
+/* The language switch names the other language in its own script. */
+.lang-pill {
+  padding: 0 14px;
+}
+
+.lang-pill span[lang='fa'] {
+  font-family: 'Vazirmatn', var(--font);
 }
 
 .pill-btn:focus-visible {
@@ -2034,11 +2104,62 @@ kbd {
   color: #b77900;
 }
 
+/* Signed in, under "Go to game": the leaderboard and the settings (side by side on short screens, so the card fits). */
+.account-more {
+  display: grid;
+  gap: inherit;
+}
+
 .account-form {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  text-align: left;
+  text-align: start;
+}
+
+/* Under the form: creating an account and a forgotten password (or back to signing in), big enough to read and tap on a phone. */
+.account-alt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.account-alt .link-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 17px;
+}
+
+/* "or" between the mobile number form and Google's button, with a line on either side. */
+.account-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.account-or::before,
+.account-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #d6dde7;
+}
+
+/* Google's branding: white, a grey border, its four-colour G, and "Continue with Google" as written. */
+.btn-google {
+  gap: 10px;
+  border: 1px solid #747775;
+  color: #1f1f1f;
+  background: #fff;
+}
+
+.btn-google svg {
+  flex: none;
 }
 
 .account-form h2 {
@@ -2103,6 +2224,13 @@ kbd {
   border-color: var(--blue);
 }
 
+/* An example, light enough not to pass for something already typed in. */
+.field input::placeholder {
+  font-weight: 400;
+  color: #a9b4c4;
+  opacity: 1;
+}
+
 .form-error {
   margin: 0;
   padding: 8px 12px;
@@ -2111,6 +2239,59 @@ kbd {
   font-weight: 600;
   color: #9b2414;
   background: #ffe4de;
+}
+
+/* Done: a number saved, a password changed, a forgotten password's request sent. */
+.form-ok {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #12623a;
+  background: #dcf5e6;
+}
+
+/* Signed in with a password an admin set: pick your own. */
+.reset-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  color: #6b4500;
+  background: #fff1c9;
+}
+
+/* A line under a box: what it's for, or what it takes. */
+.field-hint {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+/* Account settings: the password, then the mobile number, each its own little form. */
+.settings-section {
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(30, 60, 100, 0.06);
+}
+
+.settings-section h3 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink);
+}
+
+/* Read by password managers (which account a new password is for), never seen. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .rank-line {
@@ -2201,7 +2382,8 @@ kbd {
   grid-template-columns: 40px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
-  padding: 8px 14px 8px 8px;
+  padding-block: 8px;
+  padding-inline: 8px 14px;
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 2px 0 rgba(30, 60, 100, 0.08);
@@ -2261,7 +2443,7 @@ kbd {
 .board-distance {
   min-width: 80px;
   font-weight: 700;
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2299,7 +2481,7 @@ kbd {
   .pill-label {
     display: none;
   }
-  .title-corner .pill-btn:not(.account-pill) {
+  .title-corner .pill-btn:not(.account-pill):not(.lang-pill) {
     width: 46px;
     padding: 0;
     justify-content: center;
@@ -2313,7 +2495,7 @@ kbd {
     font-size: 15px;
   }
   .title-corner .icon-btn,
-  .title-corner .pill-btn:not(.account-pill) {
+  .title-corner .pill-btn:not(.account-pill):not(.lang-pill) {
     width: 40px;
   }
   .card-account {
@@ -2334,7 +2516,8 @@ kbd {
     padding: 6px 12px;
   }
   .board-row {
-    padding: 5px 12px 5px 6px;
+    padding-block: 5px;
+    padding-inline: 6px 12px;
   }
   .board-rank {
     width: 28px;
@@ -2458,10 +2641,10 @@ kbd {
     height: 30px;
   }
   .stage-nav.prev {
-    left: 6px;
+    inset-inline-start: 6px;
   }
   .stage-nav.next {
-    right: 6px;
+    inset-inline-end: 6px;
   }
   .car-name {
     font-size: 16px;
@@ -2644,6 +2827,11 @@ kbd {
     gap: 10px;
     align-items: baseline;
   }
+  /* The name reads left to right in Persian too, at the card's right edge with its other lines. */
+  [dir='rtl'] .logo {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+  }
   .logo-a,
   .logo-b {
     font-size: 30px;
@@ -2730,7 +2918,7 @@ kbd {
     font-size: 11px;
   }
   .level-thumb .stage-tag {
-    left: 6px;
+    inset-inline-start: 6px;
   }
   .levels .garage-foot {
     padding: 5px 10px 7px;
@@ -2779,6 +2967,19 @@ kbd {
   }
   .card-account .sub {
     font-size: 12px;
+  }
+  .account-more {
+    grid-template-columns: 1fr 1fr;
+  }
+  /* Side by side, their tap areas reaching into the gaps around them, so the forms still fit a 360 px screen. */
+  .account-alt {
+    flex-flow: row wrap;
+    justify-content: center;
+    column-gap: 16px;
+    margin-block: -4px;
+  }
+  .account-alt .link-btn {
+    font-size: 16px;
   }
 }
 
@@ -2900,7 +3101,8 @@ kbd {
   grid-template-columns: 136px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  padding: 8px 12px 8px 8px;
+  padding-block: 8px;
+  padding-inline: 8px 12px;
   border-radius: 18px;
   background: #fff;
   box-shadow:
@@ -2940,7 +3142,7 @@ kbd {
 
 .level-row-thumb .stage-tag {
   top: 5px;
-  left: 6px;
+  inset-inline-start: 6px;
   padding: 2px 8px;
   font-size: 11px;
 }
@@ -3075,7 +3277,7 @@ kbd {
 }
 
 .chip-count {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 13px;
 }
 
@@ -3087,7 +3289,7 @@ kbd {
   border: 2px dashed #b9c6d8;
   border-radius: 18px;
   font-family: var(--font);
-  text-align: left;
+  text-align: start;
   color: var(--ink);
   background: rgba(255, 255, 255, 0.6);
   cursor: pointer;
@@ -3241,7 +3443,8 @@ kbd {
   flex-direction: column;
   gap: 12px;
   min-height: 0;
-  padding: 2px 6px 10px 2px;
+  padding-block: 2px 10px;
+  padding-inline: 2px 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -3280,7 +3483,7 @@ kbd {
   border: 2px solid transparent;
   border-radius: 12px;
   font: 600 13px/1.1 var(--font);
-  text-align: left;
+  text-align: start;
   color: var(--ink);
   background: #fff;
   box-shadow: 0 1px 4px rgba(10, 30, 60, 0.1);
@@ -3521,7 +3724,7 @@ kbd {
 .stat-btn {
   border: none;
   font-family: var(--font);
-  text-align: left;
+  text-align: start;
   color: inherit;
   cursor: pointer;
   touch-action: manipulation;
@@ -3588,6 +3791,11 @@ kbd {
   font-size: 14px;
   text-align: center;
   color: var(--ink-soft);
+}
+
+/* A long email address breaks rather than widen the card. */
+.code-sent strong {
+  overflow-wrap: anywhere;
 }
 
 .link-btn {
@@ -3696,7 +3904,8 @@ kbd {
   .level-row {
     grid-template-columns: 112px minmax(0, 1fr) auto;
     gap: 10px;
-    padding: 6px 10px 6px 6px;
+    padding-block: 6px;
+    padding-inline: 6px 10px;
     border-radius: 14px;
   }
   .level-row-thumb {
@@ -3849,8 +4058,9 @@ kbd {
   justify-content: space-between;
   gap: 8px;
   margin-top: 6px;
-  padding: 6px 4px 4px 12px;
-  border-left: 4px solid var(--brand);
+  padding-block: 6px 4px;
+  padding-inline: 12px 4px;
+  border-inline-start: 4px solid var(--brand);
   background: #f6f8fb;
 }
 
@@ -3877,11 +4087,12 @@ kbd {
   grid-template-columns: 84px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  padding: 4px 10px 4px 4px;
+  padding-block: 4px;
+  padding-inline: 4px 10px;
   border: none;
   border-radius: 14px;
   font-family: var(--font);
-  text-align: left;
+  text-align: start;
   color: var(--ink);
   background: #fff;
   box-shadow:
@@ -3961,7 +4172,8 @@ kbd {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
-  padding: 0 4px 4px 0;
+  padding-block: 0 4px;
+  padding-inline: 0 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -4037,7 +4249,7 @@ kbd {
   border: 2px solid transparent;
   border-radius: 12px;
   font-family: var(--font);
-  text-align: left;
+  text-align: start;
   color: var(--ink);
   background: #fff;
   box-shadow: 0 1px 4px rgba(10, 30, 60, 0.1);
@@ -4202,7 +4414,8 @@ kbd {
   }
   .catalog-row {
     grid-template-columns: 64px minmax(0, 1fr) auto;
-    padding: 3px 8px 3px 3px;
+    padding-block: 3px;
+    padding-inline: 3px 8px;
     border-radius: 12px;
   }
   .car-thumb {
@@ -4250,5 +4463,1089 @@ kbd {
   }
   .catalog-row-segment {
     display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ sharing and shared links */
+
+/* A text-like button inside a line: a maker's name, the coins on a shared level. */
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--blue-dark);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.link-btn:hover {
+  color: var(--blue);
+}
+
+.btn-share {
+  color: #fff;
+  background: linear-gradient(180deg, #4fb4ff, var(--blue));
+  box-shadow: 0 4px 0 var(--blue-dark);
+}
+
+.btn-share:active {
+  box-shadow: 0 1px 0 var(--blue-dark);
+}
+
+.share-run {
+  align-self: center;
+}
+
+.level-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* A shared level: its picture and details beside what to do with it. */
+.card-shared {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 22px;
+  width: min(760px, 96vw);
+}
+
+.shared-art,
+.shared-side {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shared-side {
+  justify-content: center;
+}
+
+.shared-thumb {
+  position: relative;
+  flex: none;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #8fd0ff, #d8f0ff);
+  box-shadow: 0 4px 14px rgba(10, 30, 60, 0.18);
+}
+
+.shared-thumb .level-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.card h2.shared-name {
+  margin: 4px 0 0;
+  font-size: 26px;
+  text-align: start;
+}
+
+.shared-place,
+.shared-by {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.shared-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.shared-challenge {
+  margin: 2px 0 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-weight: 700;
+  color: #7a4b00;
+  background: #fff3c4;
+}
+
+.logo-shared {
+  align-items: center;
+}
+
+.logo-shared .logo-a {
+  font-size: 40px;
+}
+
+.shared-lead {
+  margin: 0;
+  text-align: center;
+  font-weight: 600;
+}
+
+.shared-goals {
+  justify-content: center;
+}
+
+.shared-unlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.shared-unlock .level-buy {
+  justify-content: center;
+}
+
+.shared-wallet {
+  font-size: 14px;
+}
+
+.card .shared-notice {
+  margin: 0;
+}
+
+/* The app's stores: badges, each saying "soon" until the app is published there. */
+.store-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.store-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  font-weight: 700;
+  font-size: 16px;
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+  background: #1d2433;
+  box-shadow: 0 4px 0 #0b0f18;
+}
+
+.store-bazaar {
+  background: linear-gradient(180deg, #3fbf6a, #20934a);
+  box-shadow: 0 4px 0 #156b35;
+}
+
+.store-myket {
+  background: linear-gradient(180deg, #4f8bff, #2a5fd6);
+  box-shadow: 0 4px 0 #1c419b;
+}
+
+.store-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.store-soon {
+  filter: saturate(0.55);
+}
+
+.soon-tag {
+  position: absolute;
+  top: -8px;
+  inset-inline-end: -4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: #4a2a00;
+  background: var(--gold);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+}
+
+/* After a guest's first run in a browser: its bonus, and the stores. */
+.get-app {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: #fff3c4;
+  color: #6b4100;
+}
+
+.get-app p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.get-app .store-btn {
+  padding: 7px 10px;
+  font-size: 14px;
+}
+
+.tally-welcome {
+  color: #8a5a00;
+  font-weight: 700;
+}
+
+.tally-welcome svg {
+  vertical-align: -2px;
+}
+
+/* ------------------------------------------------------------------ a level maker's profile */
+
+.creator-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 3px 10px rgba(10, 30, 60, 0.08);
+}
+
+.creator-avatar {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  font-size: 28px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15);
+}
+
+.creator-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.creator-name {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+
+.creator-note {
+  font-size: 13px;
+  color: var(--blue-dark);
+  font-weight: 600;
+}
+
+.creator-stats {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.creator-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 14px;
+  color: var(--ink-soft);
+  background: #eef4fb;
+}
+
+.creator-stat strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ink);
+}
+
+.creator-stat svg {
+  color: #ffc21a;
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  .card-shared {
+    flex-direction: column;
+  }
+}
+
+@media (max-height: 460px) {
+  .card-shared {
+    gap: 14px;
+  }
+  .shared-thumb {
+    aspect-ratio: 2 / 1;
+  }
+  .card h2.shared-name {
+    font-size: 20px;
+  }
+  .shared-place,
+  .shared-by,
+  .shared-challenge {
+    font-size: 13px;
+  }
+  .shared-challenge {
+    padding: 5px 9px;
+  }
+  .logo-shared .logo-a {
+    font-size: 28px;
+  }
+  .shared-lead {
+    font-size: 14px;
+  }
+  .store-btn {
+    padding: 7px 10px;
+    font-size: 14px;
+  }
+  .get-app {
+    gap: 6px;
+    padding: 7px 10px;
+  }
+  .get-app p {
+    font-size: 13px;
+  }
+  .creator-card {
+    padding: 10px 12px;
+  }
+  .creator-avatar {
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
+  }
+  .creator-name {
+    font-size: 18px;
+  }
+}
+
+/* ------------------------------------------------------------------ a message over the menus */
+
+/* Coins kept by Save and quit, and the like: a pill at the top that fades away. */
+/* Below the title screen's corner buttons. */
+.menu-toast {
+  position: absolute;
+  top: calc(72px + var(--st));
+  left: 50%;
+  z-index: 9;
+  padding: 7px 18px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 17px;
+  color: #4a2a00;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #ffd84a, #ff9f1a);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation:
+    menu-toast-in 0.3s cubic-bezier(0.2, 1.4, 0.4, 1),
+    menu-toast-out 0.4s ease-in 2.7s forwards;
+}
+
+@keyframes menu-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px) scale(0.9);
+  }
+}
+
+@keyframes menu-toast-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+
+/* ---------------------------------------------------------------- challenges between players */
+
+.challenges-pill {
+  position: relative;
+}
+
+/* What is new in the player's challenges (requests, results). */
+.pill-badge {
+  position: absolute;
+  top: -5px;
+  inset-inline-end: -5px;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: 11px;
+  font: 700 12px/21px var(--font);
+  font-style: normal;
+  text-align: center;
+  color: #fff;
+  background: var(--primary);
+  box-shadow: 0 2px 0 var(--primary-dark);
+  animation: pop-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.challenge-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
+  padding-inline: 10px 14px;
+  border-inline-start: 5px solid transparent;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 3px 10px rgba(10, 30, 60, 0.08);
+}
+
+.challenge-row .creator-avatar {
+  width: 42px;
+  height: 42px;
+  font-size: 20px;
+}
+
+.challenge-new {
+  border-inline-start-color: var(--primary);
+}
+
+.challenge-turn {
+  border-inline-start-color: var(--blue);
+}
+
+.challenge-won {
+  border-inline-start-color: #2fae5b;
+}
+
+.challenge-lost,
+.challenge-over {
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.challenge-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.challenge-details {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.challenge-time {
+  font-weight: 700;
+  color: var(--blue-dark);
+  white-space: nowrap;
+}
+
+.challenge-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.challenge-counted {
+  font-weight: 700;
+  color: #17673a;
+}
+
+/* The player's challenge wins and badges, at the top of the challenges (ui/Badges.tsx). */
+.challenge-record {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 3px 10px rgba(10, 30, 60, 0.08);
+}
+
+.challenge-record-new {
+  background: linear-gradient(135deg, #fff4c7, #fff 70%);
+  animation: pop-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.record-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.record-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.record-title {
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.record-badge {
+  font-weight: 700;
+  color: var(--blue-dark);
+}
+
+.record-new {
+  font-weight: 800;
+  color: #8a5a00;
+}
+
+.badge-medal {
+  flex: none;
+}
+
+.badge-medal.badge-dim {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+
+.badge-shelf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.badge-slot {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 34px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.badge-slot.earned small {
+  color: var(--ink);
+}
+
+.creator-card .badge-shelf {
+  grid-column: 1 / -1;
+}
+
+/* A player's best badge, next to their name (leaderboards, profiles). */
+.top-badge {
+  display: inline-flex;
+  flex: none;
+  vertical-align: -3px;
+}
+
+.board-name .top-badge {
+  margin-inline-start: 4px;
+}
+
+.challenge-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow:
+    0 3px 10px rgba(10, 30, 60, 0.08),
+    0 0 0 2px var(--blue);
+}
+
+.challenge-form h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.challenge-form .sub {
+  margin: 0;
+  font-size: 13px;
+}
+
+.challenge-form .btn-row {
+  grid-template-columns: 1fr 2fr;
+}
+
+.challenge-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.challenge-level {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 2px solid #d6dde7;
+  border-radius: 12px;
+  font: 600 15px var(--font);
+  color: var(--ink);
+  background: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.challenge-level small {
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.challenge-level.on {
+  border-color: var(--blue);
+  background: #e8f4ff;
+}
+
+.challenge-level:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.challenge-empty {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* Players whose names match what was typed: chips under the box, so they fit above a phone's keyboard. */
+.player-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-suggestions li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px 4px 4px;
+  border: 2px solid #d6dde7;
+  border-radius: 999px;
+  font: 600 15px var(--font);
+  color: var(--ink);
+  background: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+html[dir='rtl'] .player-suggestions li {
+  padding: 4px 4px 4px 12px;
+}
+
+.player-suggestions li:hover,
+.player-suggestions li.on {
+  border-color: var(--blue);
+  background: #e8f4ff;
+}
+
+.player-suggestions .creator-avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.15);
+}
+
+.player-suggestions li.player-none {
+  padding: 6px 12px;
+  border-style: dashed;
+  font-weight: 500;
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+/* On a player's profile, below who they are. */
+.creator-challenge {
+  order: 1;
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+/* A leaderboard row: challenge that player on this level. */
+.board-distance {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.board-challenge.icon-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  color: var(--blue-dark);
+  background: #e8f4ff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.board-challenge-space {
+  flex: none;
+  width: 32px;
+}
+
+.board-name .link-btn {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit;
+}
+
+/* After a challenge's run: whether it got past the distance, and the win (with a new badge). */
+.challenge-outcome {
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--ink);
+  background: #eef4fb;
+}
+
+.challenge-outcome svg {
+  vertical-align: -3px;
+}
+
+.challenge-outcome .sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.challenge-outcome-won {
+  color: #17673a;
+  background: #e6f7ec;
+  animation: pop-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.challenge-wins {
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+.challenge-wins .badge-medal {
+  vertical-align: -5px;
+}
+
+.challenge-new-badge {
+  margin-top: 2px;
+  font-weight: 800;
+  color: #8a5a00;
+}
+
+@media (max-height: 460px) {
+  .challenge-row {
+    padding-block: 6px;
+  }
+  .challenge-row .creator-avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+  }
+}
+
+/* ---------------------------------------------------------------- notifications (ui/Notifications.tsx) */
+
+/* The bell on the title screen: round, with the unread count. */
+.title-corner .notes-pill {
+  position: relative;
+  width: 46px;
+  padding: 0;
+  justify-content: center;
+}
+
+.garage.notes {
+  width: min(680px, 100%);
+}
+
+.notes-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px;
+  scrollbar-width: thin;
+}
+
+.notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
+  padding-inline: 10px 14px;
+  border-inline-start: 5px solid transparent;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 3px 10px rgba(10, 30, 60, 0.06);
+}
+
+/* Unread when the list was opened. */
+.note-new {
+  border-inline-start-color: var(--primary);
+  background: #fff;
+}
+
+.note-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--blue);
+}
+
+.note-good {
+  background: #2fae5b;
+}
+
+.note-bad {
+  background: var(--primary);
+}
+
+.note-quiet {
+  background: #9aa3b5;
+}
+
+.note-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.note-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.note-time {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.note-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Alerts on this device (the switch at the top of the list) */
+.notes-alerts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  color: var(--ink);
+  background: rgba(42, 157, 244, 0.12);
+}
+
+.notes-alerts > svg {
+  flex: none;
+  color: var(--blue-dark);
+}
+
+.notes-alerts-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.notes-alerts-text strong {
+  font-size: 15px;
+}
+
+.notes-alerts-text span {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #c5ccd8;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.switch i {
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.3);
+  transition: inset-inline-start 0.2s;
+}
+
+.switch.on {
+  background: var(--primary);
+}
+
+.switch.on i {
+  inset-inline-start: 25px;
+}
+
+.switch:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.switch:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.note-actions .icon-btn {
+  width: 38px;
+  height: 38px;
+}
+
+/* New ones popping up over the menus, below the title screen's corner buttons. */
+.note-toasts {
+  position: absolute;
+  top: calc(72px + var(--st));
+  left: 50%;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: min(520px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  animation:
+    menu-toast-in 0.3s cubic-bezier(0.2, 1.4, 0.4, 1),
+    menu-toast-out 0.4s ease-in 7.6s forwards;
+}
+
+.note-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  padding-inline-start: 8px;
+  border: none;
+  border-radius: 18px;
+  font: 500 15px/1.35 var(--font);
+  text-align: start;
+  color: var(--ink);
+  cursor: pointer;
+  background: var(--panel);
+  box-shadow: 0 8px 22px rgba(10, 30, 60, 0.22);
+  touch-action: manipulation;
+}
+
+.note-toast:active {
+  transform: scale(0.98);
+}
+
+.note-toast .note-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.note-more {
+  align-self: center;
+  padding: 6px 14px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+@media (max-height: 460px) {
+  .title-corner .notes-pill {
+    width: 40px;
+  }
+  .note-toasts {
+    top: calc(60px + var(--st));
+  }
+  .note-text,
+  .note-toast {
+    font-size: 14px;
+  }
+  .notes-alerts {
+    margin-bottom: 8px;
+    padding: 6px 12px;
+  }
+  .notes-alerts-text span {
+    font-size: 12px;
+  }
+}
+
+/* ------------------------------------------------------------------ carrying on a run for coins */
+
+.card-continue {
+  width: min(360px, 92vw);
+}
+
+.continue-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.continue-bank {
+  margin-top: -4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.tally-spent {
+  color: #8a5a00;
+}
+
+.continue-doubled {
+  font-weight: 700;
+  color: #8a5a00;
+}
+
+/* Short screens: the two halves side by side, as on the game over card. */
+@media (max-height: 560px) {
+  .card-continue {
+    width: min(620px, 96vw);
+  }
+}
+
+@media (max-height: 460px) {
+  .card-continue .sub {
+    font-size: 13px;
   }
 }

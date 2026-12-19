@@ -1,5 +1,5 @@
 /** Placeholder name. Change it here and it updates everywhere. */
-export const GAME_TITLE = 'Road Atlas';
+export const GAME_TITLE = 'Jaddeh';
 
 /** Pixels per physics meter at camera zoom 1. */
 export const PPM = 64;

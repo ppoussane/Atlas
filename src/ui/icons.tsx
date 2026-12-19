@@ -69,6 +69,16 @@ export function RestartIcon({ size = 22 }: P) {
   );
 }
 
+/** A floppy disk: saving. */
+export function SaveIcon({ size = 22 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 4h11.5L20 7.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M8 4v5h7V4M8 20v-6h8v6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function HomeIcon({ size = 22 }: P) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
@@ -94,9 +104,10 @@ export function SoundIcon({ muted, size = 22 }: P & { muted: boolean }) {
   );
 }
 
+/** Points back (left) or on (right); in Persian, which reads right to left, it turns around. */
 export function ChevronIcon({ dir, size = 22 }: P & { dir: 'left' | 'right' }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="chev" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       <path
         d={dir === 'left' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}
         fill="none"
@@ -294,6 +305,59 @@ export function PaintIcon({ size = 18 }: P) {
       <path d="M4 4.5h12.5a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 9V6A1.5 1.5 0 0 1 4 4.5z" fill="currentColor" />
       <path d="M18 7.5h2a1 1 0 0 1 1 1v3.5a1 1 0 0 1-1 1h-8.5V15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
       <rect x="9.5" y="14.5" width="4" height="7" rx="1.4" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function ShareIcon({ size = 18 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M8.2 10.9l7.6-4.4M8.2 13.1l7.6 4.4" stroke="currentColor" strokeWidth="2.2" />
+      <circle cx="18" cy="5.2" r="3.2" fill="currentColor" />
+      <circle cx="6" cy="12" r="3.2" fill="currentColor" />
+      <circle cx="18" cy="18.8" r="3.2" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Two crossed swords: challenges between players. */
+export function SwordsIcon({ size = 20 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <g fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+        <path d="M4 4l11 11M12.5 17.5l5-5M16 16l4 4" />
+        <path d="M20 4L9 15M6.5 12.5l5 5M8 16l-4 4" />
+      </g>
+    </svg>
+  );
+}
+
+export function PhoneIcon({ size = 18 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="6" y="2" width="12" height="20" rx="2.6" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <path d="M10 18.5h4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function GearIcon({ size = 20 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="currentColor"
+        fillRule="evenodd"
+        d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L14.9 3.4h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"
+      />
+    </svg>
+  );
+}
+
+export function BellIcon({ size = 20 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3a6 6 0 0 0-6 6v4.2L4.3 16.4a.9.9 0 0 0 .8 1.4h13.8a.9.9 0 0 0 .8-1.4L18 13.2V9a6 6 0 0 0-6-6z" fill="currentColor" />
+      <path d="M9.6 19.4a2.5 2.5 0 0 0 4.8 0z" fill="currentColor" />
     </svg>
   );
 }

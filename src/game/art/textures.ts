@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { PPM } from '../../config';
+import { t } from '../../i18n';
 
 // All art is drawn with the Canvas 2D API at startup, so the prototype needs
 // no image files. Real artwork (or admin-uploaded car bodies) can replace any
@@ -396,7 +397,7 @@ function drawFlag(ctx: CanvasRenderingContext2D, color: string, edge: string, te
   ctx.strokeStyle = edge;
   ctx.stroke();
   ctx.fillStyle = '#3a2a00';
-  ctx.font = '700 0.24px Fredoka, sans-serif';
+  ctx.font = '700 0.24px Fredoka, Vazirmatn, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, 0.62, -2.26);
@@ -483,10 +484,10 @@ function drawGate(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = '#ff4d3d';
   ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 0.34px Fredoka, sans-serif';
+  ctx.font = '700 0.34px Fredoka, Vazirmatn, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('START', 0, by + bh / 2 + 0.01);
+  ctx.fillText(t('START'), 0, by + bh / 2 + 0.01);
 
   // Housing for the three start lights (the lamps themselves are separate sprites).
   ctx.fillStyle = '#3a4150';
@@ -591,7 +592,7 @@ export function makeWorldTextures(scene: Phaser.Scene, s: number): void {
   meterTexture(scene, 'rock', 1.5, 0.8, 0.75, 0.72, s, drawRock);
   meterTexture(scene, 'sign', 1.6, 2.0, 0.8, 1.95, s, drawSign);
   meterTexture(scene, 'bumpsign', 1.1, 2.3, 0.55, 2.22, s, drawBumpSign);
-  meterTexture(scene, 'flag-best', 1.4, 2.8, 0.1, 2.74, s, (c) => drawFlag(c, '#ffcc29', '#a77a00', 'BEST'));
+  meterTexture(scene, 'flag-best', 1.4, 2.8, 0.1, 2.74, s, (c) => drawFlag(c, '#ffcc29', '#a77a00', t('BEST')));
   meterTexture(scene, 'flag-leader', 1.5, 3.3, 0.2, 3.24, s, drawLeaderFlag);
   meterTexture(scene, 'gate', 5.2, 3.6, 2.6, 3.42, s, drawGate);
   meterTexture(scene, 'fence', 3.4, 1.4, 1.7, 1.32, s, drawFence);

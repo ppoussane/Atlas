@@ -4,8 +4,10 @@
 
 import { setPlayerLevels, type LevelDef } from '../game/levels';
 import { userLevelDef } from '../game/userLevels';
+import { t } from '../i18n';
 import { api } from './api';
 import { currentAccount, onAccountChange } from './session';
+import { flushSave, takeServerSave } from './sync';
 import type { RaceLevelInfo } from './types';
 
 const key = (userId: number) => `road-atlas.levels.${userId}`;
@@ -64,6 +66,19 @@ export function rememberLevel(info: RaceLevelInfo): void {
   if (drivable(info)) list.unshift(info);
   write(account.user.id, list);
   apply(list);
+}
+
+/**
+ * Buys a player's level for the signed-in player, at the price they were shown (the server takes the coins from
+ * the saved progress, and answers 409 price_changed if the maker changed it). Afterwards it's theirs to drive.
+ */
+export async function buyLevel(info: RaceLevelInfo): Promise<RaceLevelInfo> {
+  // The server can only spend coins it knows about: send this device's first.
+  if (!(await flushSave())) throw new Error(t("You're offline. Connect to the internet to open levels."));
+  const res = await api.unlockLevel(info.id, info.price);
+  takeServerSave(res.save);
+  rememberLevel(res.level);
+  return res.level;
 }
 
 /** Fetches the player's own and bought levels from the server (the device's copy is used until it answers). */

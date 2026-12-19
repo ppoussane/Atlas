@@ -1,7 +1,7 @@
-# Road Atlas (working title)
+# Jaddeh (جاده)
 
-A 2D physics driving game in the hill-climb genre, part of the Games platform in
-[JLB3Match](https://github.com/ppoussane/JLB3Match): its server hosts Road Atlas at `/race/`, next to Matchday at `/`,
+A 2D physics driving game in the hill-climb genre (code name Road Atlas), part of the Games platform in
+[JLB3Match](https://github.com/ppoussane/JLB3Match): its server hosts Jaddeh at charehco.ir/jaddeh/, next to Tarkib (the match-3),
 and both share player accounts. So far: twelve levels (six Iranian places and the road to the north among them),
 eleven cars from three brands and six motorcycles from four, with upgrades, an automatic gearbox with a retro dashboard (a handlebar screen on the motorcycles),
 start lights, coins, fuel, repair toolboxes, crash damage, stunt bonuses, changing weather and snow, accounts with cloud saves,
@@ -35,7 +35,7 @@ address).
 To try it on a phone on the same Wi-Fi, run `npm run dev:race -- --host` and open the "Network" address it prints.
 
 Other scripts (in this folder, or from the root with `-w games/race`): `npm run build` (type-check + production
-build into `dist/`, for serving at `/race/`), `npm test` (the save rules), `npm run preview`, and for the Android app
+build into `dist/`, for serving at `/jaddeh/`), `npm test` (the save rules), `npm run preview`, and for the Android app
 `npm run build:app` (its copy of the game, into `dist-app/`) and `npm run android:sync` (that, copied into `android/`;
 see "Coins for money").
 
@@ -47,6 +47,10 @@ see "Coins for money").
 | Rear (slows the car, then drives it backwards) | ← or A (also ↓ / S) | left pedal |
 | Tilt in the air | gas = lean back, rear = lean forward | same pedals |
 | Pause | Esc or P | pause button |
+
+The pause menu has **Save and quit**: the run ends where it is and keeps its coins and distance (a best still counts,
+and a signed-in player's run still goes to the leaderboard and to any challenge on that level), then the game goes back
+to the menu it came from. A test drive from the level editor has "Main menu" there instead, as it keeps nothing.
 
 ## What's in it
 
@@ -171,13 +175,19 @@ see "Coins for money").
 - Coins (lines and arcs, bigger 25-coin gems), fuel cans that get further apart, distance signs, your best-distance flag.
 - Damage: roof hits hurt most; the run ends when the car is wrecked, flipped over, or out of fuel.
 - Bonuses for flips and big air.
-- **Accounts** (top left of the title screen): sign in or sign up with a one-time code sent by **email** or **SMS** (a new
-  address picks a username and becomes an account; no password to remember), or with a username and password. The
-  account is the platform's, so it works in Matchday too, and signing in or out in one game does the same in the other.
-  Until SMTP and an SMS vendor are set up (`.env.example`), the codes are written to the server log. Texts go to
-  Iranian mobile numbers only (anyone can use email). A code works once, for 10 minutes, and only with the challenge
-  the server gave the device that asked for it, so nobody else can use up its five tries; an address gets at most 5
-  codes an hour and 10 a day.
+- **Accounts** (top left of the title screen): sign in or sign up with a username and a password, and a mobile number
+  if you like. Nothing checks the number yet; it's where a new password goes. "Forgot your password?" sends the
+  username and a number to the admins, who set a new password in the admin panel and send it there; after signing in
+  with it, the game opens **Account settings** to pick your own. There you can also add, change or remove your number
+  and change your password (which signs your other devices out). The account is the platform's, so it works in Tarkib
+  too, and signing in or out in one game does the same in the other. Accounts made with an email address still sign
+  in with it.
+- **Codes and Google**, built but hidden until the server turns them on: a one-time code texted (**SMS**) to an Iranian
+  mobile number (`SMS_SIGN_IN=1` and an SMS vendor, see `.env.example`), and **Continue with Google** (`GOOGLE_CLIENT_ID`
+  and `GOOGLE_CLIENT_SECRET`). A new number or Google account picks a username and becomes an account. A code works
+  once, for 10 minutes, and only with the challenge the server gave the device that asked for it, so nobody else can
+  use up its five tries; a number gets at most 5 codes an hour and 10 a day. Google's popup hands the game a one-time
+  code, which the server exchanges with Google.
 - **Saved progress**: coins, cars, upgrades, unlocked levels and best distances are saved in the browser. When signed
   in, they also go to the server a moment later (or when the connection is back) and come back on any device. Two
   devices never lose each other's purchases; each one's coins earned and spent are added up. On signing in, a guest's
@@ -188,7 +198,20 @@ see "Coins for money").
 - **Beating the leader**: the level's record stands on the road as a crowned flag with the leader's name. Driving past
   it sets off a fanfare, fireworks over the road and a "New record!" banner with confetti, and the game-over screen
   says you are No. 1 (a guest who beats it is asked to sign in to keep the record).
-- **Players' levels** (the Levels screen has three tabs: Road Atlas, Players' and Mine). Signed-in players make levels
+- **Challenges** (the crossed swords on the title screen; a badge counts requests and news since you last looked).
+  Dare a player to beat **your best on a level**: from their name on the leaderboard (the swords next to it), from
+  their profile, or by typing their username. They have 3 days to accept or decline; once they accept they get **24
+  hours**, and every run of theirs on that level that the server counts goes towards it (Save and quit included). The
+  first one past your distance wins; if none does in time, you win. The road shows the distance as a flag with your
+  name, passing it sets off a "Challenge won!" banner, and the game over card says how it went. Nothing is paid or
+  staked: a win adds to the winner's **count of challenges won**, at most 3 a day and one against the same rival (a
+  win past that still shows as a win), and the count earns **badges** at 1, 5, 15, 30, 60 and 100 wins (bronze,
+  silver, gold, platinum, diamond, legend). The challenges screen shows your count, your badges and the next one, and
+  announces a new badge once; profiles show a player's count and badges, and leaderboards their best badge next to
+  their name. One challenge at a time between two players, and 10 open ones at most. A player's level can be used while it is listed, and the player
+  challenged can drive it during the challenge without opening it. Rules in `src/net/challengeRules.ts`; the server
+  settles challenges when they are read (`server/src/challenges.ts`), so nothing has to watch the clock.
+- **Players' levels** (the Levels screen has three tabs: Jaddeh, Players' and Mine). Signed-in players make levels
   in the editor: a place (any of the game's themes), hill height and length, bumps, a steady climb, gravity, speed
   bumps, mud and bridges, a road shape (seed), a name and a price to open (100 to 2,000 coins). A test drive tries the
   level first (no coins, bests or runs count). Players' levels are listed **top rated first** (average stars, pulled
@@ -196,7 +219,24 @@ see "Coins for money").
   rate a level (1 to 5 stars) after driving it. The server does the buying: it takes the coins from the account's saved
   progress, and only at the price the player was shown (if the maker changed it meanwhile, the player sees the new
   price first). A player may have 30 levels and make 5 a day; they can hide their own levels, and admins can
-  remove any (admin panel, Road Atlas page). Bought and own levels are kept on the device, so they play offline too.
+  remove any (admin panel, Jaddeh page). Bought and own levels are kept on the device, so they play offline too.
+- **Makers' profiles**: a maker's name on a players' level (in the lists and on a shared level) opens their profile:
+  when they joined, their listed levels best rated first, how often those were opened and played, and their average
+  rating (`GET /api/race/creators/:id`). Mine has "Your profile", to see yours as others do.
+- **Sharing**: makers share their listed levels (from Mine, their profile, and the notice after publishing), and every
+  player can share a run from the game over card, with the distance reached and its stars. Phones open their share
+  sheet; elsewhere the link is copied. A link names the level and the distance to beat:
+  `https://charehco.ir/jaddeh/l/u12?d=1500` (`src/links.ts`).
+- **Opening a shared link**: an installed copy opens on the level's card (Android sends links under `/jaddeh/` to the
+  web app added to the home screen). A browser shows a landing page, upright phones included: the level and the
+  friend's distance, buttons for Cafe Bazaar and Myket ("Soon" until their addresses are filled in `STORES` in
+  `src/links.ts`), and "Play online", which opens the level's card right there. A level the player hasn't unlocked
+  can be driven **once for free** on each device; after that it unlocks as usual (players' levels need an account).
+  For the Android app to open these links it needs an intent filter for `https://charehco.ir/jaddeh/l/`; the server
+  already publishes `/.well-known/assetlinks.json` from `ANDROID_PACKAGE` and `ANDROID_SHA256`.
+- **Welcome bonus**: a guest playing in a browser (not signed in, not an installed copy) gets **50% more coins** on
+  the first run that earns any, once per device (`src/welcome.ts`); the game over card shows it, with the store
+  buttons.
 - **Coins for money** (the coin store: the + on the coins, anywhere): packs of 3,000 to 120,000 coins, bought in the
   Android app through **Cafe Bazaar** or **Myket**. The server checks each purchase with the store before adding the
   coins (see "Coins for money" below). The web game shows the packs but has no store.
@@ -214,14 +254,20 @@ src/
   bus.ts                 events between the React UI and the game
   storage.ts             saves on the device: the guest's, each signed-in account's copy, and the sound setting
   progress.ts            garage and level actions: buy/select car, buy upgrade, buy a finish, paint, unlock/select level
+  links.ts               shared links: making and reading them, the stores' addresses, free runs from a link, sharing
+  welcome.ts             a browser guest's welcome bonus
   net/                   accounts: types.ts (the API, shared with the server), progress.ts (cleaning and merging
-                         saves, shared with the server), session.ts (sign-in shared with Matchday), sync.ts (cloud
+                         saves, shared with the server), session.ts (sign-in shared with Tarkib), sync.ts (cloud
                          saves), runs.ts (leaderboard runs), perks.ts (an admin's testing coins), levels.ts (players'
-                         levels kept on the device), leader.ts (each level's record holder), store.ts (coin packs,
-                         shared with the server), coins.ts (buying coins through the app's store), api.ts
+                         levels kept on the device), leader.ts (each level's record holder), challenges.ts and
+                         challengeRules.ts (challenges between players, and their rules, shared with the server),
+                         store.ts (coin packs, shared with the server), coins.ts (buying coins through the app's
+                         store), google.ts ("Continue with Google"), api.ts
   telemetry.ts           live rpm, speed and gear for the dashboard
   App.tsx, ui/           menus, HUD, pedals, garage, levels (Levels.tsx) and the level editor (LevelEditor.tsx), coin
-                         store (Coins.tsx), dashboard, start lights, account, leaderboard
+                         store (Coins.tsx), shared links (SharedLink.tsx, Share.tsx), players' profiles (Creator.tsx),
+                         challenges (Challenges.tsx) and their badges (Badges.tsx),
+                         dashboard, start lights, account, leaderboard
   game/
     createGame.ts        Phaser setup (WebGL, falls back to Canvas)
     scenes/RaceScene.ts  game loop: physics, camera, pickups, damage, bonuses
@@ -280,6 +326,8 @@ android/                 the Android app (Capacitor): app/build.gradle (store fl
   stores set the real prices).
 - **Players' levels:** the editor's ranges, prices and the maker's share in `src/game/userLevels.ts`; how many levels a
   player may make, and how "top rated" weighs few votes, in `server/src/userlevels.ts`.
+- **Challenges:** the time to beat a distance, how long a request waits, how many wins count a day, how many
+  challenges a player may have open, and the badges and the wins they take, in `src/net/challengeRules.ts`.
 
 ### Adding a level
 
@@ -322,7 +370,7 @@ A purchase the store says is fake is refused for good; when the store can't be a
 or its answer has no payload to check the account by, the server answers 503 and the app keeps the purchase to try
 again later. Each check uses some of the store's daily API quota, so a player whose purchases the store turns down
 10 times in a day has to wait until the next day. Purchases are listed in the admin panel
-(Road Atlas page, "Coins bought"). For development, `RACE_TEST_PURCHASES=1` adds a test store that takes made-up
+(Jaddeh page, "Coins bought"). For development, `RACE_TEST_PURCHASES=1` adds a test store that takes made-up
 purchases, so the packs can be tried in the browser.
 
 ### The Android app
@@ -330,8 +378,8 @@ purchases, so the packs can be tried in the browser.
 `android/` is a Capacitor 9 project around the game (app id `ir.chareharch.race`, landscape, full screen). It has two
 product flavors, `bazaar` and `myket`: the same app, each with its own store's library and permission. It shows the
 game's app build: `npm run build:app` builds into `dist-app/` with vite's `app` mode, which serves the game from the
-app's own files (no `/race/` base, no service worker) and calls the server at `VITE_API_URL` from `.env.app`
-(`https://games.chareharch.ir`). Android's back button works as Esc (pause, close a menu); on the title screen it
+app's own files (no `/jaddeh/` base, no service worker) and calls the server at `VITE_API_URL` from `.env.app`
+(`https://charehco.ir`). Android's back button works as Esc (pause, close a menu); on the title screen it
 leaves the game.
 
 It needs Node 24 or later (Capacitor 9's tools), JDK 21 and the Android SDK with platform 37: point `ANDROID_HOME` at
@@ -434,7 +482,7 @@ release build: the app keeps the server address it was last synced with.
 
 1. ~~Driving prototype~~
 2. ~~Garage: car classes, buying cars, upgrades; themes (city, seaside, desert, jungle, sky) and level select~~
-3. ~~Accounts, cloud saves and leaderboards, on the games server shared with Matchday~~. Still to do: continuing a run
+3. ~~Accounts, cloud saves and leaderboards, on the games server shared with Tarkib~~. Still to do: continuing a run
    later from where it was left, and moving every coin change to the server. Buying levels and coin packs happens
    there already, but the coin balance is still written by the device (runs earn coins there; cars, upgrades and paint
    are bought there), so a tampered save can still give itself coins. **Do this before coin packs go on sale to

@@ -1,14 +1,21 @@
 import '@fontsource/fredoka/500.css';
 import '@fontsource/fredoka/600.css';
 import '@fontsource/fredoka/700.css';
+// Persian letters (the Latin ones stay in Fredoka). Only downloaded once Persian is on the screen.
+import '@fontsource/vazirmatn/arabic-500.css';
+import '@fontsource/vazirmatn/arabic-600.css';
+import '@fontsource/vazirmatn/arabic-700.css';
 import './styles.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { GAME_TITLE } from './config';
+import { isFa, lang, t } from './i18n';
 import { recoverPurchases } from './net/coins';
 import { startLevels } from './net/levels';
 import { startRunReporting } from './net/runs';
 import { applyPerks } from './net/perks';
 import { startSync } from './net/sync';
+import { turnUprightWhileTyping } from './ui/typingUpright';
 
 /**
  * Menus are designed to fit a phone held sideways (at least about 350 px tall and 680 wide). On smaller
@@ -22,11 +29,22 @@ function fitMenus(): void {
 }
 fitMenus();
 window.addEventListener('resize', fitMenus);
+// The keyboard leaves little room on a phone held sideways: upright while typing.
+turnUprightWhileTyping();
+
+// Persian reads right to left: the menus follow (the race itself and the pedals keep their places).
+document.documentElement.lang = lang;
+document.documentElement.dir = isFa ? 'rtl' : 'ltr';
+document.title = t(GAME_TITLE);
 
 // The game draws text onto canvases, so wait for the font before starting.
 async function boot() {
   try {
-    await Promise.all([document.fonts.load('700 24px Fredoka'), document.fonts.load('600 24px Fredoka')]);
+    await Promise.all([
+      document.fonts.load('700 24px Fredoka'),
+      document.fonts.load('600 24px Fredoka'),
+      ...(isFa ? [document.fonts.load('700 24px Vazirmatn', 'فارسی'), document.fonts.load('600 24px Vazirmatn', 'فارسی')] : []),
+    ]);
   } catch {
     // Fall back to the system font if loading fails.
   }

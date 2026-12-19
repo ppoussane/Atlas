@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { bus, type Celebration, type HudState, type Toast } from '../bus';
+import { num, t } from '../i18n';
 import { Dashboard } from './Dashboard';
 import { CoinIcon, FlagIcon, FuelIcon, PauseIcon, TrophyIcon, WrenchIcon } from './icons';
 import { StartLights } from './StartLights';
@@ -42,7 +43,7 @@ function Toasts() {
 
 const CONFETTI_COLORS = ['#ffcf33', '#ff5a36', '#2a9df4', '#3ddc5a', '#ff7ad9', '#ffffff'];
 
-/** A run passed the leaderboard's record: a banner and a shower of confetti for a few seconds. */
+/** A run passed the leaderboard's record or a challenge's distance: a banner and a shower of confetti for a few seconds. */
 function CelebrationBanner() {
   const [shown, setShown] = useState<(Celebration & { id: number }) | null>(null);
   useEffect(() => {
@@ -77,10 +78,17 @@ function CelebrationBanner() {
       <div className="celebrate-banner">
         <TrophyIcon size={30} />
         <div>
-          <strong>New leader!</strong>
-          <span>
-            You passed {shown.username}'s record of {shown.distance.toLocaleString()} m
-          </span>
+          {shown.kind === 'challenge' ? (
+            <>
+              <strong>{t('Challenge won!')}</strong>
+              <span>{t("You passed {name}'s {n} m", { name: shown.username, n: shown.distance })}</span>
+            </>
+          ) : (
+            <>
+              <strong>{t('New leader!')}</strong>
+              <span>{t("You passed {name}'s record of {n} m", { name: shown.username, n: shown.distance })}</span>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -100,12 +108,12 @@ export function Hud({ onPause, showPause }: { onPause: () => void; showPause: bo
 
       <div className="hud-center">
         <div className="distance">
-          {hud.distance.toLocaleString()}
-          <span className="unit">m</span>
+          {num(hud.distance)}
+          <span className="unit">{t('m')}</span>
         </div>
         {hud.best > 0 && (
           <div className="best">
-            <FlagIcon /> Best {hud.best.toLocaleString()} m
+            <FlagIcon /> {t('Best {n} m', { n: hud.best })}
           </div>
         )}
       </div>
@@ -114,11 +122,11 @@ export function Hud({ onPause, showPause }: { onPause: () => void; showPause: bo
         <div className="coins">
           <CoinIcon />
           <span key={hud.coins} className="bump">
-            {hud.coins.toLocaleString()}
+            {num(hud.coins)}
           </span>
         </div>
         {showPause && (
-          <button className="icon-btn" onClick={onPause} aria-label="Pause">
+          <button className="icon-btn" onClick={onPause} aria-label={t('Pause')}>
             <PauseIcon />
           </button>
         )}

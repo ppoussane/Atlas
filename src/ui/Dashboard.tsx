@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { digits, t } from '../i18n';
 import { telemetry } from '../telemetry';
 
 // The instruments under the road. Cars get a retro cluster: tachometer, gear shifter and speedometer.
@@ -87,7 +88,7 @@ function Dial({ max, major, minor, label, needleRef, redRef, children }: DialPro
       const [tx, ty] = polar(55, a);
       ticks.push(
         <text key={`l${v}`} x={tx} y={ty} className="dial-num">
-          {Math.round(v)}
+          {digits(String(Math.round(v)))}
         </text>,
       );
     }
@@ -161,13 +162,13 @@ function CarCluster({ setup, onStale }: ClusterProps) {
       const wobble = rpm > 1000 ? Math.sin(performance.now() / 23) * 0.6 : 0;
       tachNeedle.current?.setAttribute('transform', `rotate(${angleFor(rpm / 1000, tachMax) + wobble} 100 100)`);
       speedNeedle.current?.setAttribute('transform', `rotate(${angleFor(speed, speedMax)} 100 100)`);
-      if (speedDigits.current) speedDigits.current.textContent = String(Math.round(speed)).padStart(3, '0');
+      if (speedDigits.current) speedDigits.current.textContent = digits(String(Math.round(speed)).padStart(3, '0'));
       if (telemetry.gear !== gear) {
         gear = telemetry.gear;
         const [x, y] = SLOTS[gear] ?? SLOTS.N;
         if (knob.current) knob.current.style.transform = `translate(${x}px, ${y}px)`;
         if (gearText.current) {
-          gearText.current.textContent = gear;
+          gearText.current.textContent = digits(gear);
           gearText.current.dataset.gear = gear;
         }
       }
@@ -187,7 +188,7 @@ function CarCluster({ setup, onStale }: ClusterProps) {
         max={setup.tach}
         major={setup.tach > 8 ? 2 : 1}
         minor={setup.tach > 8 ? 1 : 0.5}
-        label="RPM ×1000"
+        label={t('RPM ×1000')}
         needleRef={tachNeedle}
         redRef={redZone}
       />
@@ -207,7 +208,7 @@ function CarCluster({ setup, onStale }: ClusterProps) {
             const [x, y] = SLOTS[g];
             return (
               <text key={g} x={x} y={y < 60 ? y - 14 : y + 18} className={`shifter-num ${g === 'R' ? 'rev' : ''}`}>
-                {g}
+                {digits(g)}
               </text>
             );
           })}
@@ -221,10 +222,10 @@ function CarCluster({ setup, onStale }: ClusterProps) {
         </div>
       </div>
 
-      <Dial max={setup.speed} major={20} minor={10} label="km/h" needleRef={speedNeedle}>
+      <Dial max={setup.speed} major={20} minor={10} label={t('km/h')} needleRef={speedNeedle}>
         <rect x="76" y="116" width="48" height="19" rx="3" className="odo" />
         <text ref={speedDigits} x="100" y="126" className="odo-digits">
-          000
+          {digits('000')}
         </text>
       </Dial>
     </div>
@@ -277,7 +278,7 @@ function BikeCluster({ setup, onStale }: ClusterProps) {
   for (let v = 0; v <= setup.tach; v += step) {
     numbers.push(
       <text key={v} className="rev-num" x={BAR_X0 + (v / setup.tach) * span} y={bottom + 14}>
-        {v}
+        {digits(String(v))}
       </text>,
     );
   }
@@ -303,10 +304,10 @@ function BikeCluster({ setup, onStale }: ClusterProps) {
         for (let i = Math.min(n, lit); i < Math.max(n, lit); i++) segs.current[i]?.classList.toggle('on', i < n);
         lit = n;
       }
-      if (speedDigits.current) speedDigits.current.textContent = String(Math.round(speed));
+      if (speedDigits.current) speedDigits.current.textContent = digits(String(Math.round(speed)));
       if (telemetry.gear !== gear) {
         gear = telemetry.gear;
-        if (gearDigit.current) gearDigit.current.textContent = gear;
+        if (gearDigit.current) gearDigit.current.textContent = digits(gear);
         gearGroup.current?.setAttribute('data-gear', gear);
         order.forEach((g, i) => seq.current[i]?.classList.toggle('on', g === gear));
       }
@@ -342,7 +343,7 @@ function BikeCluster({ setup, onStale }: ClusterProps) {
         {segments}
         {numbers}
         <text className="dash-label" x="30" y="99">
-          GEAR
+          {t('GEAR')}
         </text>
         {order.map((g, i) => (
           <text
@@ -354,11 +355,11 @@ function BikeCluster({ setup, onStale }: ClusterProps) {
             x={36 + i * 17}
             y="121"
           >
-            {g}
+            {digits(g)}
           </text>
         ))}
         <text className="dash-label" x="30" y="148">
-          RPM ×1000
+          {t('RPM ×1000')}
         </text>
         <g ref={gearGroup} className="gear" data-gear="N">
           <rect className="gear-box" x="160" y="84" width="80" height="68" rx="12" />
@@ -367,10 +368,10 @@ function BikeCluster({ setup, onStale }: ClusterProps) {
           </text>
         </g>
         <text ref={speedDigits} className="speed" x="370" y="113">
-          0
+          {digits('0')}
         </text>
         <text className="dash-label unit" x="370" y="146">
-          km/h
+          {t('km/h')}
         </text>
       </svg>
     </div>

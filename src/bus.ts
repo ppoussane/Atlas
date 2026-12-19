@@ -1,6 +1,9 @@
 // A tiny typed event bus: the bridge between the React UI and the Phaser game.
 
-export type EndReason = 'fuel' | 'wreck' | 'flip';
+import type { RaceChallengeWin } from './net/types';
+
+/** quit: Save and quit, from the pause menu (the run keeps its coins and distance). */
+export type EndReason = 'fuel' | 'wreck' | 'flip' | 'quit';
 
 export interface HudState {
   distance: number;
@@ -41,13 +44,39 @@ export interface RunResult {
   bestAir: number;
   /** Driven from the level editor: nothing was saved or counted. */
   test: boolean;
+  /** The free run on a level from a shared link (links.ts): to drive it again, the player unlocks it. */
+  trial: boolean;
+  /** A guest's first run in a browser earns this many coins more (welcome.ts); already in `bank`. */
+  welcome: number;
+  /** A run for a challenge (levels.ts setChallengeDrive): whose distance it was to beat. */
+  challenge: { id: number; rival: string; target: number; endsAt: number } | null;
   /** The leaderboard's record this run passed (someone else's), if it did. */
   beatLeader: { username: string; distance: number } | null;
+  /** Times the run was carried on after it ended (game:offer), and the coins that cost; `bank` is after them. */
+  continues: number;
+  spent: number;
 }
 
-/** A run passed the leaderboard's record. */
+/**
+ * A run ended (out of fuel, wrecked or flipped over) and can go on for coins (game/continues.ts): the answer is
+ * ui:continue or ui:giveup. Its coins are in the bank already, and `bank` counts them.
+ */
+export interface ContinueOffer {
+  reason: Exclude<EndReason, 'quit'>;
+  bike: boolean;
+  distance: number;
+  /** The run's coins and stunt bonus so far. */
+  coins: number;
+  price: number;
+  bank: number;
+  /** Times the run has been carried on already: each one doubled the price. */
+  continues: number;
+}
+
+/** A run passed the leaderboard's record, or the distance a challenge set. */
 export interface Celebration {
-  /** Whose record it was. */
+  kind: 'leader' | 'challenge';
+  /** Whose record or distance it was. */
   username: string;
   distance: number;
 }
@@ -58,6 +87,10 @@ export interface RunRank {
   best: number;
   newBest: boolean;
   rank: number | null;
+  /** Challenges the run won. */
+  challenges?: RaceChallengeWin[];
+  /** With `challenges`: the player's counted challenge wins after the run (their badges come from it). */
+  wins?: number;
 }
 
 type Events = {
@@ -65,7 +98,13 @@ type Events = {
   'ui:pause': void;
   'ui:resume': void;
   'ui:restart': void;
+  /** Save and quit: the run ends where it is, keeping its coins and distance, and the scene goes back to its start line. */
+  'ui:savequit': void;
   'ui:title': void;
+  /** Pay for the run on offer (game:offer) and carry on driving. */
+  'ui:continue': void;
+  /** Turn the offer down: the run is over (game:over). */
+  'ui:giveup': void;
   'ui:input': { gas?: boolean; brake?: boolean };
   'ui:mute': boolean;
   'game:hud': HudState;
@@ -73,6 +112,7 @@ type Events = {
   'game:lights': Lights;
   'game:runstart': { levelId: string; carId: string; test: boolean };
   'game:celebrate': Celebration;
+  'game:offer': ContinueOffer;
   'game:over': RunResult;
   'net:runresult': RunRank;
 };

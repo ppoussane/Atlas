@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { GAME_TITLE } from '../config';
 import { sound } from '../game/audio/sound';
 import { LEVELS, getLevel, starsFor, type LevelDef } from '../game/levels';
 import type { UserLevelSettings } from '../game/userLevels';
 import { isUserLevelId } from '../game/userLevels';
+import { isFa, num, t } from '../i18n';
+import { levelLink, share } from '../links';
 import { api, ApiFailure } from '../net/api';
-import { drivable, levelDef, myLevels, onMyLevels, refreshMyLevels, rememberLevel } from '../net/levels';
-import { flushSave, takeServerSave } from '../net/sync';
+import { buyLevel, drivable, levelDef, myLevels, onMyLevels, refreshMyLevels, rememberLevel } from '../net/levels';
 import type { RaceLevelInfo, RaceLevelSort } from '../net/types';
 import { selectLevel, unlockLevel } from '../progress';
 import { loadSave, type SaveData } from '../storage';
 import { useAccount } from './Account';
 import { CheckIcon, ChevronIcon, CoinIcon, GiftIcon, LockIcon, MapIcon, PlayIcon, StarIcon, UserIcon } from './icons';
+import { levelShareText, ShareButton } from './Share';
 import { LevelEditor } from './LevelEditor';
 import { LevelPreview } from './LevelPreview';
 
@@ -18,16 +21,22 @@ export type LevelsTab = 'atlas' | 'players' | 'mine';
 
 const PAGE = 30;
 
-interface Notice {
+export interface Notice {
   text: string;
   /** A button next to the message. */
   action?: { label: string; run: () => void };
 }
 
-const errorText = (e: unknown): string => (e instanceof ApiFailure ? e.message : e instanceof Error ? e.message : 'Something went wrong. Try again.');
+export const errorText = (e: unknown): string => (e instanceof ApiFailure ? e.message : e instanceof Error ? e.message : t('Something went wrong. Try again.'));
 
 /** "1 play", "12 plays". */
-const counted = (n: number, word: string): string => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+const plays = (n: number): string => t(n === 1 ? '{n} play' : '{n} plays', { n });
+
+/** Between the details on a line (a middle dot; Persian has its comma). */
+const SEP = t(' · ');
+
+/** A level's name on screen: the game's own levels in the player's language, players' levels as their makers named them. */
+export const levelName = (level: { id: string; name: string }): string => (isUserLevelId(level.id) ? level.name : t(level.name));
 
 /** The tab last open, so coming back (from the coin store, say) shows it again. */
 let lastTab: LevelsTab | null = null;
@@ -38,11 +47,14 @@ export function Levels({
   onTestDrive,
   onAccount,
   onCoins,
+  onCreator,
   startTab,
   startInEditor = false,
 }: {
   onBack: () => void;
   onDrive: () => void;
+  /** Opens a level maker's profile. */
+  onCreator: (creatorId: number) => void;
   /** Drives a level from the editor without saving anything. */
   onTestDrive: (def: LevelDef) => void;
   /** Opens the account screen; `fromEditor`: come back to the editor afterwards. */
@@ -54,9 +66,9 @@ export function Levels({
   const [save, setSave] = useState(loadSave);
   // Open on the list with the level being played.
   const [tab, setTabState] = useState<LevelsTab>(() => startTab ?? lastTab ?? (isUserLevelId(loadSave().level) ? 'mine' : 'atlas'));
-  const setTab = (t: LevelsTab) => {
-    lastTab = t;
-    setTabState(t);
+  const setTab = (next: LevelsTab) => {
+    lastTab = next;
+    setTabState(next);
   };
   const [editing, setEditing] = useState(startInEditor);
   const [walletKey, setWalletKey] = useState(0);
@@ -100,7 +112,13 @@ export function Levels({
           setTab('mine');
           selectLevel(info.id);
           setSave(loadSave());
-          setNotice({ text: `“${info.name}” is out! Other players can find it in Players' levels.` });
+          setNotice({
+            text: t("“{name}” is out! Other players can find it in Players' levels.", { name: info.name }),
+            action: {
+              label: t('Share'),
+              run: () => void share(levelShareText(info.name), levelLink(info.id)).then((r) => r === 'copied' && setNotice({ text: t('Link copied: send it to your friends.') })),
+            },
+          });
         }}
       />
     );
@@ -110,31 +128,45 @@ export function Levels({
     <div className="overlay overlay-garage">
       <div className="garage levels">
         <header className="garage-head">
-          <button className="btn btn-ghost btn-back" onClick={onBack} aria-label="Back">
-            <ChevronIcon dir="left" /> <span className="back-label">Back</span>
+          <button className="btn btn-ghost btn-back" onClick={onBack} aria-label={t('Back')}>
+            <ChevronIcon dir="left" /> <span className="back-label">{t('Back')}</span>
           </button>
           <div className="level-tabs" role="tablist">
             {(
               [
-                ['atlas', 'Road Atlas'],
-                ['players', "Players'"],
-                ['mine', 'Mine'],
+                // The game's own levels, named after the game.
+                ['atlas', t(GAME_TITLE)],
+                ['players', t("Players'")],
+                ['mine', t('Mine')],
               ] as const
-            ).map(([t, label]) => (
-              <button key={t} type="button" role="tab" aria-selected={tab === t} className={`level-tab${tab === t ? ' on' : ''}`} onClick={() => setTab(t)}>
-                {t === 'atlas' ? <MapIcon size={18} /> : t === 'players' ? <StarIcon filled size={18} /> : <UserIcon size={18} />}
+            ).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} className={`level-tab${tab === id ? ' on' : ''}`} onClick={() => setTab(id)}>
+                {id === 'atlas' ? <MapIcon size={18} /> : id === 'players' ? <StarIcon filled size={18} /> : <UserIcon size={18} />}
                 <span>{label}</span>
               </button>
             ))}
           </div>
-          <button key={walletKey} className="wallet wallet-btn" onClick={onCoins} aria-label="Coins: get more">
-            <CoinIcon /> {save.bank.toLocaleString()} <span className="wallet-plus">+</span>
+          <button key={walletKey} className="wallet wallet-btn" onClick={onCoins} aria-label={t('Coins: get more')}>
+            <CoinIcon /> {num(save.bank)} <span className="wallet-plus">+</span>
           </button>
         </header>
 
         {tab === 'atlas' && <AtlasList save={save} onPick={pick} onChange={bump} />}
-        {tab === 'players' && <PlayerList save={save} signedIn={!!account} onPick={pick} onBought={bump} onAccount={() => onAccount()} onCoins={onCoins} setNotice={setNotice} />}
-        {tab === 'mine' && <MyList save={save} signedIn={!!account} onPick={pick} onNew={() => setEditing(true)} onAccount={() => onAccount()} setNotice={setNotice} />}
+        {tab === 'players' && (
+          <PlayerList save={save} signedIn={!!account} onPick={pick} onBought={bump} onAccount={() => onAccount()} onCoins={onCoins} onCreator={onCreator} setNotice={setNotice} />
+        )}
+        {tab === 'mine' && (
+          <MyList
+            save={save}
+            signedIn={!!account}
+            onPick={pick}
+            onNew={() => setEditing(true)}
+            onAccount={() => onAccount()}
+            onProfile={() => account && onCreator(account.user.id)}
+            onCreator={onCreator}
+            setNotice={setNotice}
+          />
+        )}
 
         {notice && (
           <div className="level-notice" role="status">
@@ -150,13 +182,13 @@ export function Levels({
         <footer className="garage-foot">
           <span className="foot-hint">
             {tab === 'atlas'
-              ? "Earn stars by reaching each level's goal distances."
+              ? t("Earn stars by reaching each level's goal distances.")
               : tab === 'players'
-                ? 'Levels made by players. Open one with coins: its maker gets half.'
-                : 'Make your own levels, and earn coins when other players open them.'}
+                ? t('Levels made by players. Open one with coins: its maker gets half.')
+                : t('Make your own levels, and earn coins when other players open them.')}
           </span>
           <button className="btn btn-primary btn-drive" onClick={onDrive}>
-            <PlayIcon /> Drive in {current.name}
+            <PlayIcon /> {t('Drive in {level}', { level: levelName(current) })}
           </button>
         </footer>
       </div>
@@ -218,7 +250,7 @@ function LevelRow({
           onPick();
         }
       }}
-      aria-label={`${def.name}, ${def.place}${locked ? ', locked' : ''}${selected ? ', selected' : ''}`}
+      aria-label={[levelName(def), t(def.place), ...(locked ? [t('locked')] : []), ...(selected ? [t('selected')] : [])].join(isFa ? '، ' : ', ')}
     >
       <div className="level-row-thumb">
         <LevelPreview theme={def.theme} settings={settings} />
@@ -229,13 +261,13 @@ function LevelRow({
         )}
         {selected && (
           <span className="stage-tag tag-mine">
-            <CheckIcon /> Selected
+            <CheckIcon /> {t('Selected')}
           </span>
         )}
         {!selected && tags}
       </div>
       <div className="level-row-body">
-        <div className="level-name">{def.name}</div>
+        <div className="level-name">{levelName(def)}</div>
         {details}
       </div>
       {action && (
@@ -261,7 +293,7 @@ function AtlasList({ save, onPick, onChange }: { save: SaveData; onPick: (id: st
     <div className="level-list" ref={box}>
       {freePick && (
         <p className="free-banner">
-          <GiftIcon size={20} /> Pick one level to unlock for free
+          <GiftIcon size={20} /> {t('Pick one level to unlock for free')}
         </p>
       )}
       {LEVELS.map((level) => {
@@ -277,19 +309,21 @@ function AtlasList({ save, onPick, onChange }: { save: SaveData; onPick: (id: st
             tags={
               save.freeLevel === level.id ? (
                 <span className="stage-tag tag-free">
-                  <GiftIcon size={14} /> Free pick
+                  <GiftIcon size={14} /> {t('Free pick')}
                 </span>
               ) : undefined
             }
             details={
               <>
                 <div className="level-place">
-                  {level.place} · <span className="level-feature">{level.feature}</span>
+                  {t(level.place)}
+                  {SEP}
+                  <span className="level-feature">{t(level.feature)}</span>
                 </div>
                 {unlocked && (
                   <div className="level-progress">
                     <Stars filled={starsFor(level, best)} />
-                    <span className="muted">{best > 0 ? `Best ${best.toLocaleString()} m` : 'Not driven yet'}</span>
+                    <span className="muted">{best > 0 ? t('Best {n} m', { n: best }) : t('Not driven yet')}</span>
                   </div>
                 )}
               </>
@@ -299,11 +333,11 @@ function AtlasList({ save, onPick, onChange }: { save: SaveData; onPick: (id: st
                 <div className="level-buy">
                   {freePick && (
                     <button className="btn btn-free btn-small" onClick={() => unlock(level.id, true)}>
-                      <GiftIcon size={16} /> Free
+                      <GiftIcon size={16} /> {t('Free')}
                     </button>
                   )}
                   <button className="btn btn-buy btn-small" disabled={save.bank < level.price} onClick={() => unlock(level.id, false)}>
-                    <CoinIcon size={16} /> {level.price.toLocaleString()}
+                    <CoinIcon size={16} /> {num(level.price)}
                   </button>
                 </div>
               )
@@ -317,16 +351,33 @@ function AtlasList({ save, onPick, onChange }: { save: SaveData; onPick: (id: st
 
 /** Average stars out of five, and how many players rated. */
 function Rating({ info }: { info: RaceLevelInfo }) {
-  if (info.ratings === 0) return <span className="level-rating level-rating-new">New</span>;
+  if (info.ratings === 0) return <span className="level-rating level-rating-new">{t('New')}</span>;
+  const rating = num(info.rating, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return (
-    <span className="level-rating" title={`${info.rating} stars from ${info.ratings} player${info.ratings === 1 ? '' : 's'}`}>
-      <StarIcon filled size={14} /> {info.rating.toFixed(1)} <span className="muted">({info.ratings.toLocaleString()})</span>
+    <span className="level-rating" title={t(info.ratings === 1 ? '{rating} stars from {n} player' : '{rating} stars from {n} players', { rating, n: info.ratings })}>
+      <StarIcon filled size={14} /> {rating} <span className="muted">({num(info.ratings)})</span>
     </span>
   );
 }
 
-/** One player's level in a list. */
-function PlayerLevelRow({ info, save, onPick, action, extra }: { info: RaceLevelInfo; save: SaveData; onPick: (id: string) => void; action?: ReactNode; extra?: ReactNode }) {
+/** One player's level in a list. `onCreator`: its maker's name opens their profile; `byline: false` leaves the name out (their own profile). */
+export function PlayerLevelRow({
+  info,
+  save,
+  onPick,
+  onCreator,
+  byline = true,
+  action,
+  extra,
+}: {
+  info: RaceLevelInfo;
+  save: SaveData;
+  onPick: (id: string) => void;
+  onCreator?: (creatorId: number) => void;
+  byline?: boolean;
+  action?: ReactNode;
+  extra?: ReactNode;
+}) {
   const def = levelDef(info);
   const open = drivable(info);
   const best = save.levelBest[info.id] ?? 0;
@@ -337,20 +388,41 @@ function PlayerLevelRow({ info, save, onPick, action, extra }: { info: RaceLevel
       selected={save.level === info.id}
       locked={!open}
       onPick={() => onPick(info.id)}
-      tags={info.mine ? <span className="stage-tag tag-maker">Yours</span> : undefined}
+      tags={info.mine ? <span className="stage-tag tag-maker">{t('Yours')}</span> : undefined}
       details={
         <>
           <div className="level-place">
-            {info.mine ? def.place : `${def.place} · by ${info.creator.username}`} · <span className="level-feature">{def.feature}</span>
+            {t(def.place)}
+            {!info.mine && byline && (
+              <>
+                {SEP}
+                {onCreator ? (
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={(e) => {
+                      e.stopPropagation(); // not picking the level
+                      onCreator(info.creator.id);
+                    }}
+                  >
+                    {t('by {name}', { name: info.creator.username })}
+                  </button>
+                ) : (
+                  t('by {name}', { name: info.creator.username })
+                )}
+              </>
+            )}
+            {SEP}
+            <span className="level-feature">{t(def.feature)}</span>
           </div>
           <div className="level-progress">
             <Rating info={info} />
             {open ? (
               <span className="muted level-best">
-                <Stars filled={starsFor(def, best)} size={13} /> {best > 0 ? `Best ${best.toLocaleString()} m` : 'Not driven yet'}
+                <Stars filled={starsFor(def, best)} size={13} /> {best > 0 ? t('Best {n} m', { n: best }) : t('Not driven yet')}
               </span>
             ) : (
-              <span className="muted">{counted(info.plays, 'play')}</span>
+              <span className="muted">{plays(info.plays)}</span>
             )}
           </div>
           {extra}
@@ -427,6 +499,40 @@ function useSentinel(onVisible: () => void) {
   return ref;
 }
 
+/**
+ * Opens (buys) a player's level for the signed-in player, saying what's missing first (an account, coins) and what
+ * went wrong after. `replace` gets the level's new details (bought, or a price its maker changed meanwhile).
+ */
+export async function openPlayerLevel(
+  info: RaceLevelInfo,
+  ctx: { signedIn: boolean; bank: number; onAccount: () => void; onCoins: () => void; setNotice: (n: Notice) => void; replace: (info: RaceLevelInfo) => void },
+): Promise<RaceLevelInfo | null> {
+  if (!ctx.signedIn) {
+    ctx.setNotice({ text: t("Sign in to open players' levels: they stay in your account."), action: { label: t('Sign in'), run: ctx.onAccount } });
+    return null;
+  }
+  if (ctx.bank < info.price) {
+    sound.play('denied');
+    ctx.setNotice({ text: t('You need {n} more coins to open “{name}”.', { n: info.price - ctx.bank, name: info.name }), action: { label: t('Get coins'), run: ctx.onCoins } });
+    return null;
+  }
+  try {
+    const level = await buyLevel(info);
+    ctx.replace(level);
+    selectLevel(level.id);
+    sound.play('buy');
+    return level;
+  } catch (e) {
+    sound.play('denied');
+    // The creator changed the price since the list loaded: show the new one, and let the player decide again.
+    const changed = e instanceof ApiFailure && e.code === 'price_changed' ? (e.body.level as RaceLevelInfo | undefined) : undefined;
+    if (changed) ctx.replace(changed);
+    const short = e instanceof ApiFailure && e.code === 'not_enough_coins';
+    ctx.setNotice({ text: errorText(e), ...(short ? { action: { label: t('Get coins'), run: ctx.onCoins } } : {}) });
+    return null;
+  }
+}
+
 function PlayerList({
   save,
   signedIn,
@@ -434,6 +540,7 @@ function PlayerList({
   onBought,
   onAccount,
   onCoins,
+  onCreator,
   setNotice,
 }: {
   save: SaveData;
@@ -442,6 +549,7 @@ function PlayerList({
   onBought: () => void;
   onAccount: () => void;
   onCoins: () => void;
+  onCreator: (creatorId: number) => void;
   setNotice: (n: Notice | null) => void;
 }) {
   const [sort, setSort] = useState<'top' | 'new'>('top');
@@ -450,48 +558,22 @@ function PlayerList({
   const sentinel = useSentinel(list.more);
 
   const open = async (info: RaceLevelInfo) => {
-    if (!signedIn) {
-      setNotice({ text: "Sign in to open players' levels: they stay in your account.", action: { label: 'Sign in', run: onAccount } });
-      return;
-    }
-    if (save.bank < info.price) {
-      sound.play('denied');
-      setNotice({ text: `You need ${(info.price - save.bank).toLocaleString()} more coins to open “${info.name}”.`, action: { label: 'Get coins', run: onCoins } });
-      return;
-    }
     setBusy(info.id);
-    try {
-      // The server can only spend coins it knows about: send this device's first.
-      if (!(await flushSave())) throw new Error("You're offline. Connect to the internet to open levels.");
-      const res = await api.unlockLevel(info.id, info.price);
-      takeServerSave(res.save);
-      rememberLevel(res.level);
-      list.replace(res.level);
-      selectLevel(res.level.id);
-      onBought();
-      sound.play('buy');
-    } catch (e) {
-      sound.play('denied');
-      // The creator changed the price since the list loaded: show the new one, and let the player decide again.
-      const level = e instanceof ApiFailure && e.code === 'price_changed' ? (e.body.level as RaceLevelInfo | undefined) : undefined;
-      if (level) list.replace(level);
-      const short = e instanceof ApiFailure && e.code === 'not_enough_coins';
-      setNotice({ text: errorText(e), ...(short ? { action: { label: 'Get coins', run: onCoins } } : {}) });
-    } finally {
-      setBusy(null);
-    }
+    const level = await openPlayerLevel(info, { signedIn, bank: save.bank, onAccount, onCoins, setNotice, replace: list.replace });
+    setBusy(null);
+    if (level) onBought();
   };
 
   return (
     <div className="level-list">
       <div className="chip-row level-sorts">
         <button className={`chip${sort === 'top' ? ' on' : ''}`} onClick={() => setSort('top')}>
-          <StarIcon filled size={14} /> Top rated
+          <StarIcon filled size={14} /> {t('Top rated')}
         </button>
         <button className={`chip${sort === 'new' ? ' on' : ''}`} onClick={() => setSort('new')}>
-          Newest
+          {t('Newest')}
         </button>
-        {list.total > 0 && <span className="muted chip-count">{counted(list.total, 'level')}</span>}
+        {list.total > 0 && <span className="muted chip-count">{t(list.total === 1 ? '{n} level' : '{n} levels', { n: list.total })}</span>}
       </div>
       {list.levels.map((info) => (
         <PlayerLevelRow
@@ -499,14 +581,15 @@ function PlayerList({
           info={info}
           save={save}
           onPick={onPick}
+          onCreator={onCreator}
           action={
             drivable(info) ? undefined : (
-              <button className="btn btn-buy btn-small" disabled={busy !== null} onClick={() => void open(info)} aria-label={`Open for ${info.price} coins`}>
+              <button className="btn btn-buy btn-small" disabled={busy !== null} onClick={() => void open(info)} aria-label={t('Open for {n} coins', { n: info.price })}>
                 {busy === info.id ? (
                   '…'
                 ) : (
                   <>
-                    <CoinIcon size={16} /> {info.price.toLocaleString()}
+                    <CoinIcon size={16} /> {num(info.price)}
                   </>
                 )}
               </button>
@@ -518,16 +601,16 @@ function PlayerList({
         <div className="list-state">
           <p>{list.error}</p>
           <button className="btn btn-small" onClick={list.retry}>
-            Try again
+            {t('Try again')}
           </button>
         </div>
       )}
       {!list.error && !list.loading && list.levels.length === 0 && (
         <div className="list-state">
-          <p>No players' levels yet. Make the first one in Mine!</p>
+          <p>{t("No players' levels yet. Make the first one in Mine!")}</p>
         </div>
       )}
-      {list.loading && <div className="list-state muted">Loading levels…</div>}
+      {list.loading && <div className="list-state muted">{t('Loading levels…')}</div>}
       <div ref={sentinel} className="list-sentinel" />
     </div>
   );
@@ -539,6 +622,8 @@ function MyList({
   onPick,
   onNew,
   onAccount,
+  onProfile,
+  onCreator,
   setNotice,
 }: {
   save: SaveData;
@@ -546,6 +631,9 @@ function MyList({
   onPick: (id: string) => void;
   onNew: () => void;
   onAccount: () => void;
+  /** The player's own profile, as others see it. */
+  onProfile: () => void;
+  onCreator: (creatorId: number) => void;
   setNotice: (n: Notice | null) => void;
 }) {
   const [levels, setLevels] = useState<RaceLevelInfo[]>(myLevels);
@@ -567,7 +655,9 @@ function MyList({
     try {
       const updated = await api.updateLevel(info.id, { status: info.status === 'published' ? 'hidden' : 'published' });
       rememberLevel(updated);
-      setNotice({ text: updated.status === 'hidden' ? `“${updated.name}” is hidden. Players who opened it keep it.` : `“${updated.name}” is listed again.` });
+      setNotice({
+        text: updated.status === 'hidden' ? t('“{name}” is hidden. Players who opened it keep it.', { name: updated.name }) : t('“{name}” is listed again.', { name: updated.name }),
+      });
     } catch (e) {
       setNotice({ text: errorText(e) });
     } finally {
@@ -579,14 +669,14 @@ function MyList({
     return (
       <div className="level-list">
         <div className="list-state make-level">
-          <h3>Make your own levels</h3>
-          <p>Pick a place, shape the hills and set a price. Every time another player opens your level, you get half its price in coins.</p>
+          <h3>{t('Make your own levels')}</h3>
+          <p>{t('Pick a place, shape the hills and set a price. Every time another player opens your level, you get half its price in coins.')}</p>
           <div className="btn-row">
             <button className="btn btn-primary" onClick={onAccount}>
-              <UserIcon /> Sign in to make levels
+              <UserIcon /> {t('Sign in to make levels')}
             </button>
             <button className="btn" onClick={onNew}>
-              Try the editor
+              {t('Try the editor')}
             </button>
           </div>
         </div>
@@ -601,11 +691,18 @@ function MyList({
       <button className="level-new" onClick={onNew}>
         <span className="level-new-plus">+</span>
         <span className="level-new-text">
-          <strong>Make a new level</strong>
-          <span className="muted">Choose the place, hills, mud, gravity and price</span>
+          <strong>{t('Make a new level')}</strong>
+          <span className="muted">{t('Choose the place, hills, mud, gravity and price')}</span>
         </span>
       </button>
-      {made.length > 0 && <h3 className="level-heading">Made by you</h3>}
+      {made.length > 0 && (
+        <h3 className="level-heading level-heading-row">
+          <span>{t('Made by you')}</span>
+          <button type="button" className="btn btn-ghost btn-small" onClick={onProfile}>
+            <UserIcon size={16} /> {t('Your profile')}
+          </button>
+        </h3>
+      )}
       {made.map((info) => (
         <PlayerLevelRow
           key={info.id}
@@ -614,30 +711,43 @@ function MyList({
           onPick={onPick}
           extra={
             <div className="level-earned">
-              <span className={`pill ${info.status === 'published' ? 'pill-on' : 'pill-off'}`}>{info.status === 'published' ? 'Listed' : 'Hidden'}</span>
+              <span className={`pill ${info.status === 'published' ? 'pill-on' : 'pill-off'}`}>{info.status === 'published' ? t('Listed') : t('Hidden')}</span>
               <span>
-                <CoinIcon size={14} /> {info.earned.toLocaleString()} earned
+                <CoinIcon size={14} /> {t('{n} earned', { n: info.earned })}
               </span>
               <span className="muted">
-                {info.unlocks.toLocaleString()} opened · {counted(info.plays, 'play')}
+                {t('{n} opened', { n: info.unlocks })}
+                {SEP}
+                {plays(info.plays)}
               </span>
             </div>
           }
           action={
-            <button className="btn btn-ghost btn-small" disabled={busy !== null} onClick={() => void toggleListed(info)}>
-              {busy === info.id ? '…' : info.status === 'published' ? 'Hide' : 'List'}
-            </button>
+            <>
+              {info.status === 'published' && (
+                <ShareButton
+                  className="btn-small"
+                  iconOnly
+                  label={t('Share “{name}”', { name: info.name })}
+                  text={() => levelShareText(info.name)}
+                  url={() => levelLink(info.id)}
+                />
+              )}
+              <button className="btn btn-ghost btn-small" disabled={busy !== null} onClick={() => void toggleListed(info)}>
+                {busy === info.id ? '…' : info.status === 'published' ? t('Hide') : t('List')}
+              </button>
+            </>
           }
         />
       ))}
-      {bought.length > 0 && <h3 className="level-heading">Opened by you</h3>}
+      {bought.length > 0 && <h3 className="level-heading">{t('Opened by you')}</h3>}
       {bought.map((info) => (
-        <PlayerLevelRow key={info.id} info={info} save={save} onPick={onPick} />
+        <PlayerLevelRow key={info.id} info={info} save={save} onPick={onPick} onCreator={onCreator} />
       ))}
-      {loading && levels.length === 0 && <div className="list-state muted">Loading your levels…</div>}
+      {loading && levels.length === 0 && <div className="list-state muted">{t('Loading your levels…')}</div>}
       {!loading && levels.length === 0 && (
         <div className="list-state">
-          <p>Levels you make, and players' levels you open, show up here.</p>
+          <p>{t("Levels you make, and players' levels you open, show up here.")}</p>
         </div>
       )}
     </div>

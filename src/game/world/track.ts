@@ -106,6 +106,24 @@ export function difficultyAt(s: number): number {
 const GRID = 0.5;
 
 /**
+ * Dips are rounded off to at least this radius (m), the way a ball this big rolled over the road would leave them.
+ * In a sharp dip a car's nose dug into the far side and it stopped dead at the bottom, where it couldn't climb out;
+ * now it drives through and on up. Crests keep their shape (and their jumps).
+ */
+export const DIP_RADIUS = 8;
+/** How many table entries the ball reaches either side of its middle, and the height of its lower edge there. */
+const REACH = Math.round(DIP_RADIUS / GRID);
+const ARC = Array.from({ length: REACH + 1 }, (_, k) => Math.sqrt(DIP_RADIUS ** 2 - (k * GRID) ** 2));
+
+/** The array, or a longer copy of it if it has no entry `n`. */
+function room(a: Float32Array<ArrayBuffer>, n: number): Float32Array<ArrayBuffer> {
+  if (n < a.length) return a;
+  const bigger = new Float32Array(Math.max(n + 1, a.length * 2));
+  bigger.set(a);
+  return bigger;
+}
+
+/**
  * The steepest the road gets (rise over run) at a difficulty `d` (see STAGES) on a road with this much grip. Tyres
  * hold on a slope up to the square root of their own grip times the road's. The limit starts well below what the
  * starter car's tyres can climb and ends a little above it, where upgraded tyres still hold: hard, never impossible.
@@ -138,9 +156,15 @@ export class Track {
   /** The road's height every GRID meters from x = 0, filled in as far as anyone has asked (see natural()). */
   private heights = new Float32Array(1024);
   private filled = 1; // entries so far (the first is 0)
-  /** The last entry at full precision, and the hills' height there before their slope was limited. */
+  /** The hills with their slopes eased, before the dips are rounded off (entries as in `heights`). */
+  private eased = new Float32Array(1024);
+  private easedFilled = 1;
+  /** The last of those at full precision, and the hills' height there before their slope was limited. */
   private last = 0;
   private lastHills = 0;
+  /** How high the middle of a ball of DIP_RADIUS resting on the eased hills is, over each entry. */
+  private ball = new Float32Array(1024);
+  private ballFilled = 0;
 
   constructor(readonly spec: TrackSpec) {
     const s = spec.seed;
@@ -178,14 +202,36 @@ export class Track {
     return p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
   }
 
-  /** Fills the height table up to entry `n`: the hills, with slopes steeper than tyres can hold eased to what they can. */
+  /** Fills the height table up to entry `n`: the eased hills (see ease()), with their dips rounded off. */
   private fill(n: number): void {
-    if (n >= this.heights.length) {
-      const bigger = new Float32Array(Math.max(n + 1, this.heights.length * 2));
-      bigger.set(this.heights);
-      this.heights = bigger;
-    }
+    this.ease(n + 2 * REACH);
+    this.ball = room(this.ball, n + REACH);
+    for (let j = this.ballFilled; j <= n + REACH; j++) this.ball[j] = this.ballOver(j);
+    this.ballFilled = Math.max(this.ballFilled, n + REACH + 1);
+    this.heights = room(this.heights, n);
     for (let i = this.filled; i <= n; i++) {
+      // The lowest the ball's lower edge gets over this spot as it rolls past.
+      let low = Infinity;
+      for (let k = -REACH; k <= REACH; k++) {
+        const j = i + k;
+        low = Math.min(low, (j < 0 ? this.ballOver(j) : this.ball[j]) - ARC[Math.abs(k)]);
+      }
+      this.heights[i] = low;
+    }
+    this.filled = n + 1;
+  }
+
+  /** Where the middle of the ball is when it rests on the eased hills over entry j. */
+  private ballOver(j: number): number {
+    let top = -Infinity;
+    for (let k = -REACH; k <= REACH; k++) top = Math.max(top, (j + k <= 0 ? 0 : this.eased[j + k]) + ARC[Math.abs(k)]);
+    return top;
+  }
+
+  /** Fills the eased hills up to entry `n`: the hills, with slopes steeper than tyres can hold eased to what they can. */
+  private ease(n: number): void {
+    this.eased = room(this.eased, n);
+    for (let i = this.easedFilled; i <= n; i++) {
       const x = i * GRID;
       const hills = this.hills(x);
       const slope = (hills - this.lastHills) / GRID;
@@ -193,9 +239,9 @@ export class Track {
       // Gentle slopes stay as they are; steep ones level off at the limit.
       this.last += (GRID * slope) / Math.sqrt(Math.sqrt(1 + r * r));
       this.lastHills = hills;
-      this.heights[i] = this.last;
+      this.eased[i] = this.last;
     }
-    this.filled = n + 1;
+    this.easedFilled = Math.max(this.easedFilled, n + 1);
   }
 
   /** The hills as the noise makes them (meters, up). They grow with the distance driven (see STAGES). */
