@@ -22,6 +22,7 @@ export const FA_UI: Record<string, string> = {
   "Couldn't save just now: trying again soon": 'الان ذخیره نشد؛ به‌زودی دوباره امتحان می‌کنیم',
   'Something went wrong. Try again.': 'مشکلی پیش آمد. دوباره امتحان کن.',
   'Back': 'بازگشت',
+  'Go to game': 'رفتن به بازی',
   'Try again now': 'همین حالا دوباره امتحان کن',
   'Your cars, upgrades, coins and levels go with your account, on any device. The same account works in Tarkib.':
     'ماشین‌ها، ارتقاها، سکه‌ها و مرحله‌هایت روی هر دستگاهی همراه حسابت هستند. همین حساب در بازی ترکیب هم کار می‌کند.',

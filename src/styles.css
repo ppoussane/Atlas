@@ -2104,6 +2104,12 @@ html.typing .rotate-hint {
   color: #b77900;
 }
 
+/* Signed in, under "Go to game": the leaderboard and the settings (side by side on short screens, so the card fits). */
+.account-more {
+  display: grid;
+  gap: inherit;
+}
+
 .account-form {
   display: flex;
   flex-direction: column;
@@ -2111,7 +2117,7 @@ html.typing .rotate-hint {
   text-align: start;
 }
 
-/* The last way in, under the mobile number form and Google's button: a password from before codes (or back to the number). */
+/* Under the form: creating an account and a forgotten password (or back to signing in), big enough to read and tap on a phone. */
 .account-alt {
   display: flex;
   flex-direction: column;
@@ -2120,7 +2126,9 @@ html.typing .rotate-hint {
 }
 
 .account-alt .link-btn {
-  font-size: 13px;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 17px;
 }
 
 /* "or" between the mobile number form and Google's button, with a line on either side. */
@@ -2959,6 +2967,19 @@ html.typing .rotate-hint {
   }
   .card-account .sub {
     font-size: 12px;
+  }
+  .account-more {
+    grid-template-columns: 1fr 1fr;
+  }
+  /* Side by side, their tap areas reaching into the gaps around them, so the forms still fit a 360 px screen. */
+  .account-alt {
+    flex-flow: row wrap;
+    justify-content: center;
+    column-gap: 16px;
+    margin-block: -4px;
+  }
+  .account-alt .link-btn {
+    font-size: 16px;
   }
 }
 

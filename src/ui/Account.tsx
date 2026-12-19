@@ -9,7 +9,7 @@ import type { AccountSettings, GoogleUsernameRequired } from '../net/types';
 import { digits, t } from '../i18n';
 import { tx } from '../i18n/react';
 import { guestProgress } from '../storage';
-import { ChevronIcon, CloudIcon, GearIcon, TrophyIcon, UserIcon } from './icons';
+import { ChevronIcon, CloudIcon, GearIcon, PlayIcon, TrophyIcon, UserIcon } from './icons';
 
 /** The sync state in a few words, for the account screen and the title screen's account button. */
 export const SYNC_TEXT: Record<SyncState, string> = {
@@ -208,11 +208,14 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
   return (
     <div className="overlay overlay-dim">
       <div className="card card-account">
-        <div className="card-head">
-          <button className="btn btn-ghost btn-back" onClick={back} disabled={busy}>
-            <ChevronIcon dir="left" /> {t('Back')}
-          </button>
-        </div>
+        {/* Signed in, the way out is "Go to game" below instead. */}
+        {!(account && view === 'main') && (
+          <div className="card-head">
+            <button className="btn btn-ghost btn-back" onClick={back} disabled={busy}>
+              <ChevronIcon dir="left" /> {t('Back')}
+            </button>
+          </div>
+        )}
 
         {account && view === 'settings' ? (
           <AccountSettingsView username={account.user.username} settings={settings} onChange={setSettings} />
@@ -236,12 +239,17 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
                 {t('An admin set this password for you. Pick a new one that only you know.')}
               </p>
             )}
-            <button className="btn btn-primary" onClick={onLeaderboard} disabled={busy}>
-              <TrophyIcon /> {t('Leaderboard')}
+            <button className="btn btn-primary" onClick={onBack} disabled={busy}>
+              <PlayIcon /> {t('Go to game')}
             </button>
-            <button className="btn" onClick={() => setView('settings')} disabled={busy}>
-              <GearIcon /> {t('Account settings')}
-            </button>
+            <div className="account-more">
+              <button className="btn" onClick={onLeaderboard} disabled={busy}>
+                <TrophyIcon /> {t('Leaderboard')}
+              </button>
+              <button className="btn" onClick={() => setView('settings')} disabled={busy}>
+                <GearIcon /> {t('Account settings')}
+              </button>
+            </div>
             <button className="btn btn-ghost" onClick={() => void leave()} disabled={busy}>
               {t('Sign out')}
             </button>
