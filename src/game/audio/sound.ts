@@ -1,8 +1,9 @@
 import { mulberry32 } from '../world/rng';
+import peelOff from './peel-off.mp3';
 
-// All sounds are synthesised with the Web Audio API: no audio files, nothing
-// to license. The engine is a looped "combustion pulse" buffer whose playback
-// rate follows the RPM.
+// Sounds are synthesised with the Web Audio API, all but the take-off (PEEL
+// below). The engine is a looped "combustion pulse" buffer whose playback rate
+// follows the RPM.
 
 export type Sfx =
   | 'coin'
@@ -75,55 +76,37 @@ function makeNoise(ctx: AudioContext): AudioBuffer {
 }
 
 /**
- * Squealing tyres: tread blocks that stick and slip on the road. A few harsh tones close together, wavering and rasping,
- * over the rush of the rubber. It loops, so everything in it fits its length a whole number of times. At half the usual
- * sample rate and from a table of one wave, so that a phone makes it in a blink.
+ * The take-off is a recording of a real car: "Car peels off" by therisingorder (https://freesound.org/s/271337/), in the
+ * public domain (CC0). In seconds from its start: the tyres break `loose`, scream so evenly between `from` and `to` that
+ * it can repeat for as long as they spin, then `grip`, and the car drives off until the `end`.
  */
-function makeSquealBuffer(ctx: AudioContext): AudioBuffer {
-  const sr = 24_000;
-  const secs = 1.5;
-  const len = sr * secs;
-  const buf = ctx.createBuffer(1, len, sr);
-  const d = buf.getChannelData(0);
-  const rand = mulberry32(21);
-  const wave = Float32Array.from({ length: 1024 }, (_, i) => {
-    const a = (2 * Math.PI * i) / 1024;
-    return [1, 0.85, 0.5, 0.35, 0.2, 0.12].reduce((sum, level, k) => sum + level * Math.sin((k + 1) * a + k * 0.7), 0);
-  });
-  /** A wavering between -1 and 1 that goes up and down between `from` and `to` times a second, as a value every 48 samples. */
-  const waver = (from: number, to: number): Float32Array => {
-    const parts = [0, 1, 2].map(() => [Math.round((from + rand() * (to - from)) * secs), rand() * 2 * Math.PI]);
-    return Float32Array.from({ length: len / 48 }, (_, i) => parts.reduce((sum, [n, at]) => sum + Math.sin((2 * Math.PI * n * i * 48) / len + at), 0) / 3);
-  };
-  for (const [freq, level] of [
-    [780, 1],
-    [828, 0.8],
-    [1190, 0.45],
-  ]) {
-    const slow = waver(1.5, 5);
-    const fast = waver(18, 38);
-    const swell = waver(6, 15);
-    let at = 0; // in waves
-    for (let i = 0; i < len; i++) {
-      const k = Math.floor(i / 48);
-      at += (freq * (1 + 0.035 * slow[k] + 0.012 * fast[k])) / sr;
-      d[i] += level * (0.75 + 0.25 * swell[k]) * wave[Math.floor(at * 1024) & 1023];
-    }
+const PEEL = { loose: 0.2, from: 0.53, to: 1.2, grip: 1.2, end: 2.9 };
+/** The join where the scream repeats: its last stretch turns into the one before its beginning (s). */
+const PEEL_JOIN = 0.08;
+/** How loud it is. */
+const PEEL_LEVEL = 0.55;
+
+/** The recording from where the tyres break loose, up to where the scream goes back to its beginning without a seam. */
+function makeScream(ctx: AudioContext, peel: AudioBuffer): AudioBuffer {
+  const at = (s: number) => Math.round(s * peel.sampleRate);
+  const whole = peel.getChannelData(0);
+  const d = whole.slice(at(PEEL.loose), at(PEEL.to));
+  const join = at(PEEL_JOIN);
+  for (let i = 0; i < join; i++) {
+    const turn = ((i / join) * Math.PI) / 2;
+    const k = d.length - join + i;
+    d[k] = d[k] * Math.cos(turn) + whole[at(PEEL.from) - join + i] * Math.sin(turn);
   }
-  let peak = 0;
-  let last = 0;
-  for (let i = 0; i < len; i++) {
-    const white = rand() * 2 - 1;
-    d[i] = Math.tanh(d[i] * 0.9) + (white - last) * 0.16;
-    last = white;
-    peak = Math.max(peak, Math.abs(d[i]));
-  }
-  for (let i = 0; i < len; i++) d[i] /= peak;
+  const buf = ctx.createBuffer(1, d.length, peel.sampleRate);
+  buf.copyToChannel(d, 0);
   return buf;
 }
 
-/** How loud tyres squeal at most. */
-const SQUEAL = 0.16;
+/** A sound that's playing, and its volume. */
+interface Playing {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+}
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -135,8 +118,11 @@ class SoundEngine {
   private whine: OscillatorNode | null = null;
   private whineGain: GainNode | null = null;
   private rainGain: GainNode | null = null;
-  private squealBuffer: AudioBuffer | null = null;
-  private squeal: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  /** The take-off's recording, once it's loaded, and the scream in it. */
+  private peel: { all: AudioBuffer; scream: AudioBuffer } | null = null;
+  private peelLoading = false;
+  private scream: Playing | null = null;
+  private drivingOff: Playing | null = null;
   private muted = false;
   private streak = 0;
   private lastCoin = 0;
@@ -178,10 +164,25 @@ class SoundEngine {
       this.whineGain.gain.value = 0;
       this.whine.connect(whineFilter).connect(this.whineGain).connect(this.master);
       this.whine.start();
-      // Made a little later but ahead of the first take-off, which would stutter while it's made.
-      window.setTimeout(() => (this.squealBuffer ??= makeSquealBuffer(ctx)), 400);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+    void this.loadPeel(this.ctx);
+  }
+
+  /** Gets the take-off's recording ready ahead of the first one; if that fails, again with the next click. */
+  private async loadPeel(ctx: AudioContext): Promise<void> {
+    if (this.peel || this.peelLoading) return;
+    this.peelLoading = true;
+    try {
+      const file = await fetch(peelOff);
+      if (!file.ok) throw new Error(`${file.status}`);
+      const all = await ctx.decodeAudioData(await file.arrayBuffer());
+      this.peel = { all, scream: makeScream(ctx, all) };
+    } catch {
+      // No connection: the take-off goes without its sound.
+    } finally {
+      this.peelLoading = false;
+    }
   }
 
   setMuted(muted: boolean): void {
@@ -236,32 +237,50 @@ class SoundEngine {
     this.rainGain.gain.setTargetAtTime(Math.max(0, level) * 0.07, ctx.currentTime, 0.5);
   }
 
-  /** Tyres spinning on the road (every frame): 0 = they grip, 1 = flat out. The faster they spin, the higher they squeal. */
-  setSqueal(level: number): void {
-    const { ctx, master } = this;
-    if (!ctx || !master) return;
-    const t = ctx.currentTime;
-    if (level <= 0) {
-      if (!this.squeal) return;
-      this.squeal.gain.gain.setTargetAtTime(0, t, 0.06);
-      this.squeal.src.stop(t + 0.4);
-      this.squeal = null;
-      return;
+  /**
+   * The driven tyres in a burnout and a take-off (every frame). They scream for as long as they spin. When they grip on
+   * the `move`, the car is heard driving off; when it isn't moving (still at the lights, paused), it just goes quiet.
+   */
+  setTyres(spinning: boolean, move = false): void {
+    const { peel } = this;
+    if (!peel) return;
+    if (spinning) {
+      if (this.scream) return;
+      this.scream = this.start(peel.scream, 0);
+      this.scream.src.loop = true;
+      this.scream.src.loopStart = PEEL.from - PEEL.loose;
+      this.scream.src.loopEnd = peel.scream.duration;
+    } else if (this.scream) {
+      this.hush(this.scream);
+      this.scream = null;
+      if (move) this.drivingOff = this.start(peel.all, PEEL.grip, PEEL.end - PEEL.grip);
     }
-    if (!this.squeal) {
-      this.squealBuffer ??= makeSquealBuffer(ctx);
-      const src = ctx.createBufferSource();
-      src.buffer = this.squealBuffer;
-      src.loop = true;
-      src.playbackRate.value = 0.84;
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
-      src.connect(gain).connect(master);
-      src.start();
-      this.squeal = { src, gain };
+    if (!move) {
+      this.hush(this.drivingOff);
+      this.drivingOff = null;
     }
-    this.squeal.src.playbackRate.setTargetAtTime(0.84 + 0.3 * level, t, 0.05);
-    this.squeal.gain.gain.setTargetAtTime(SQUEAL * Math.min(1, level * 1.8), t, 0.03);
+  }
+
+  /** Starts a part of the take-off, from this many seconds into it. */
+  private start(buffer: AudioBuffer, from: number, secs?: number): Playing {
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(PEEL_LEVEL, ctx.currentTime, 0.015);
+    src.connect(gain).connect(this.master!);
+    src.start(0, from, secs);
+    return { src, gain };
+  }
+
+  /** Lets a sound die away in a moment. */
+  private hush(sound: Playing | null): void {
+    if (!sound) return;
+    const t = this.ctx!.currentTime;
+    sound.gain.gain.cancelScheduledValues(t);
+    sound.gain.gain.setTargetAtTime(0, t, 0.03);
+    sound.src.stop(t + 0.25);
   }
 
   play(name: Sfx, intensity = 1): void {

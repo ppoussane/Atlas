@@ -267,8 +267,9 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
   opening a shared link or an alert. It's written in `index.html`, which also works out the language.
 - **As sharp as the screen**: the race is drawn in the screen's own pixels, up to 3 for each CSS pixel. A phone that can't
   keep up 50 frames a second with that gets a coarser picture by itself, in steps down to 2 (`src/game/quality.ts`).
-- All art and sound are generated in code (Canvas 2D and Web Audio). The only picture files are the app's icons and the
-  opening's two pictures, which were made from the same art.
+- All art and sound are generated in code (Canvas 2D and Web Audio), except the take-off's sound: a recording of a real
+  car, "Car peels off" by therisingorder (https://freesound.org/s/271337/), in the public domain (CC0). The only picture
+  files are the app's icons and the opening's two pictures, which were made from the same art.
 
 ## Where things live
 
@@ -322,7 +323,7 @@ src/
     art/propsIran.ts     plane trees, cypresses, orange trees, Judas trees, roses, flowering bushes, flower beds,
                          Tehran blocks, Gilan houses
     art/textures.ts      coins, fuel can, toolbox, trees, signs, start lights, particles; snow-capped copies
-    audio/sound.ts       synthesised engine and sound effects
+    audio/sound.ts       synthesised engine and sound effects, and the take-off's recording (peel-off.mp3)
 android/                 the Android app (Capacitor): app/build.gradle (store flavors, signing, Myket's key)
   app/src/main/java/ir/charehco/jaddeh/
     MainActivity.java    full screen, the back button as Esc
@@ -357,8 +358,8 @@ android/                 the Android app (Capacitor): app/build.gradle (store fl
 - **The picture:** `MAX_DPR` and `MIN_DPR` in `src/config.ts`; how slow is too slow, in `src/game/quality.ts`.
 - **Close to a record:** `RECORD_NEAR` in `src/game/records.ts`.
 - **Take-off:** how fast the wheels spin, how long it lasts and how hard it pushes are the `SPIN_…` and `TAKEOFF_…` numbers
-  in `src/game/car/Vehicle.ts`; how exact the player has to be, in `src/game/takeoff.ts`; the tyres' squeal is
-  `makeSquealBuffer` in `src/game/audio/sound.ts`, and `SQUEAL` there is how loud it gets.
+  in `src/game/car/Vehicle.ts`; how exact the player has to be, in `src/game/takeoff.ts`; its sound is
+  `peel-off.mp3` in `src/game/audio/`, with `PEEL` (which part of it is what) and `PEEL_LEVEL` (how loud) in `sound.ts`.
 - **Challenges:** the time to beat a distance, how long a request waits, how many wins count a day, how many
   challenges a player may have open, and the badges and the wins they take, in `src/net/challengeRules.ts`.
 

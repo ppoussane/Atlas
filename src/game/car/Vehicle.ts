@@ -204,7 +204,7 @@ export class Vehicle {
     return this.cls.rearShare >= 0.5;
   }
 
-  /** How hard a wheel spins on the road in a burnout or a take-off (0..1), for its smoke and squeal. */
+  /** How hard a wheel spins on the road in a burnout or a take-off (0..1), for its smoke. */
   wheelspin(wheel: 'rear' | 'front'): number {
     if ((!this.burnout && !this.takingOff) || this.contacts[wheel] === 0) return 0;
     const w = wheel === 'rear' ? this.wheelRear : this.wheelFront;

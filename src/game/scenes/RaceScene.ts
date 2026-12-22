@@ -341,7 +341,7 @@ export class RaceScene extends Phaser.Scene {
         this.resumeMode = this.mode;
         this.mode = 'paused';
         sound.setEngine(false, this.car.rpm, 0);
-        sound.setSqueal(0);
+        sound.setTyres(false);
       }),
       bus.on('ui:resume', () => {
         if (this.mode === 'paused') this.mode = this.resumeMode;
@@ -358,7 +358,7 @@ export class RaceScene extends Phaser.Scene {
       this.offs.forEach((off) => off());
       this.scale.off('resize', this.onResize, this);
       sound.setEngine(false, 900, 0);
-      sound.setSqueal(0);
+      sound.setTyres(false);
       sound.setRain(0);
       this.weather?.destroy();
       this.snowfall?.destroy();
@@ -485,7 +485,7 @@ export class RaceScene extends Phaser.Scene {
     // Motorcycles rev much higher: the engine sound works on the same scale as a car's, at a higher pitch.
     const soundRpm = car.rpm * Math.min(1, 7000 / this.cls.redline);
     sound.setEngine(engineOn, soundRpm, car.throttle, this.cls.enginePitch, gearNum, car.gearbox.shifting);
-    sound.setSqueal(engineOn ? Math.max(car.wheelspin('rear'), car.wheelspin('front')) : 0);
+    sound.setTyres(engineOn && (car.burnout || car.takingOff), this.mode === 'playing');
     telemetry.rpm = engineOn || this.mode === 'paused' ? car.rpm : 0;
     telemetry.speedKmh = Math.abs(car.forwardSpeed) * 3.6;
     telemetry.gear = car.gearLabel;
