@@ -674,19 +674,7 @@ export class ChunkManager {
       if (m <= 0) continue;
       const gy = track.groundY(m) + 0.1;
       this.image(this.layers.props, 'sign', m, gy, objects);
-      const label = this.scene.add
-        .text(m * PPM, (gy - 1.56) * PPM, t('{m} m', { m: num(m, { useGrouping: false }) }), {
-          fontFamily: 'Fredoka, Vazirmatn, sans-serif',
-          fontStyle: '700',
-          fontSize: `${Math.round(0.36 * PPM)}px`,
-          color: '#5a3612',
-          // In Persian the number goes first, on the right ("۱۰۰ متر"): the sign is written right to left.
-          rtl: isFa,
-        })
-        .setOrigin(0.5)
-        .setResolution(Math.max(1, this.texScale));
-      this.layers.props.add(label);
-      objects.push(label);
+      this.signText(m, gy - 1.56, objects);
     }
 
     // A warning sign before each speed bump.
@@ -702,6 +690,34 @@ export class ChunkManager {
 
     if (x0 <= 6 && 6 < x1) this.image(this.layers.props, 'gate', 6, 0.05, objects);
     if (x0 <= -12 && -12 < x1) this.image(this.layers.props, 'fence', -12.4, 0.1, objects);
+  }
+
+  /**
+   * The distance on a sign whose board has its middle at `m`, `y` (meters): a big number with a small "m" next to it,
+   * on the side the language reads on to (left in Persian), made to fit the board. They're two texts because of Phaser's
+   * `rtl`: drawn finer than a pixel a pixel, as on phones, it slides a right-to-left text out of its own picture, and
+   * the signs there lost their numbers.
+   */
+  private signText(m: number, y: number, objects: Phaser.GameObjects.GameObject[]): void {
+    const write = (text: string, size: number) => {
+      const label = this.scene.add
+        .text(0, 0, text, { fontFamily: 'Fredoka, Vazirmatn, sans-serif', fontStyle: '700', fontSize: `${Math.round(size * PPM)}px`, color: '#5a3612' })
+        .setOrigin(0.5)
+        .setResolution(Math.max(1, this.texScale));
+      this.layers.props.add(label);
+      objects.push(label);
+      return label;
+    };
+    const number = write(num(m, { useGrouping: false }), 0.42);
+    const unit = write(t('m'), 0.27);
+    const gap = 0.07 * PPM;
+    const width = number.width + gap + unit.width;
+    const scale = Math.min(1, (1.24 * PPM) / width);
+    const side = isFa ? -1 : 1;
+    /** How far a text's baseline is below its middle. */
+    const baseline = (text: Phaser.GameObjects.Text) => text.getTextMetrics().ascent - text.height / 2;
+    number.setScale(scale).setPosition(m * PPM - (side * scale * (width - number.width)) / 2, y * PPM);
+    unit.setScale(scale).setPosition(m * PPM + (side * scale * (width - unit.width)) / 2, y * PPM + scale * (baseline(number) - baseline(unit)));
   }
 
   /**

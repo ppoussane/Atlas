@@ -49,6 +49,9 @@ see "Coins for money").
 | Take off at the start | gas and rear together while the second light is on, then keep the gas down | same pedals |
 | Pause | Esc or P | pause button |
 
+The **Sound** switch at the top left of the title screen turns all sound off and on (the pause menu has one too), and
+the device remembers it.
+
 The pause menu has **Save and quit**: the run ends where it is and keeps its coins and distance (a best still counts,
 and a signed-in player's run still goes to the leaderboard and to any challenge on that level), then the game goes back
 to the menu it came from. A test drive from the level editor has "Main menu" there instead, as it keeps nothing.
@@ -90,7 +93,7 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
   | Bentley | Continental GT | grand tourer | 18,500 | heavy with big torque, all-wheel drive, strong for a coupe |
   | Rolls-Royce | Phantom | limousine | 22,000 | very heavy and soft, rear-wheel drive: no climber |
   | Rolls-Royce | Cullinan | big luxury SUV | 24,000 | the heaviest and toughest car, a top climber once upgraded |
-  | Kawasaki | KLX300 | trail bike | 2,500 | light, soft suspension, knobbly tyres, flips easily |
+  | Kawasaki | KLX300 | trail bike | 2,500 | light, soft suspension, knobbly tyres |
   | Honda | CG125 | street bike | 1,800 | the cheapest bike: a thrifty 125 single, slow and steady, road tyres |
   | Honda | CRF300L | trail bike | 2,800 | a touch faster and tougher than the KLX |
   | Kawasaki | Ninja ZX-10RR | race bike | 11,000 | very fast, the toughest race bike |
@@ -102,12 +105,19 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
   Prado and Land Cruiser 300 with the same physics; saves and leaderboards that hold the old ids are read as the new ones.
 - **Motorcycles** have a rider: trail riders in motocross gear, race bikes ridden by a woman in one-piece leathers
   (ponytail out of the helmet), and the CG125 street bike by a commuter in an open-face helmet, jacket and jeans. The
-  swingarm and fork move with the suspension. Bikes are light and flip easily; hitting the ground with the rider hurts,
-  and the run ends once the rider is down. Like real modern bikes they have
-  **wheelie control**: once the front wheel is up, the power fades out as the nose rises (from about 17° to 41° against
-  the road), so even a fully upgraded bike doesn't flip over backwards at full throttle. In the air the rider leans the
-  bike at a steady rate (gas back, rear forward) and holds it still when neither is pressed. The rear pedal brakes the
-  back wheel only, so a landing with it still pressed doesn't throw the rider over the bars.
+  swingarm and fork move with the suspension. Hitting the ground with the rider hurts, and the run ends once the rider
+  is down. A bike is light, so it has help to stay on its wheels, about as steady as a car in the end:
+  - Its **gas is gentle**: the power comes in over about a second, however strong the engine. Like real modern bikes it
+    has **wheelie control** as well: once the front wheel is up, the power fades out as the nose rises (from about 6° to
+    29° against the road).
+  - The rider **keeps the balance**: on one wheel they bring the bike back down onto both. A landing too close to standing
+    on end still throws them off.
+  - In the air the pedals lean the bike (gas back, rear forward): gently at first, faster the longer they're held, and at
+    once when that brings it back level. Gas held since before the jump hardly leans it for the first second. With
+    neither pressed it levels itself with the road below.
+
+  The numbers are at the top of `src/game/car/Vehicle.ts`. The rear pedal brakes the back wheel only, so a landing with
+  it still pressed doesn't throw the rider over the bars.
 - **Garage**: a catalog of every brand and model that scrolls up and down (brand by brand, with the brand's country and
   how many of its models you have), with a search box and filters for cars, bikes and the ones you own, so it keeps
   working as brands and models are added. Beside it is the chosen model: buy it, pick the one you drive, and buy

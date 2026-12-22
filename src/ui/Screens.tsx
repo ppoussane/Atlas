@@ -142,21 +142,34 @@ export function TitleScreen({
         </p>
         <p className="hint hint-touch">{t('Right pedal: gas · Left pedal: rear')}</p>
       </div>
-      {/* Top left, clear of the title card: account, notifications, leaderboard, challenges, sound, language. */}
+      {/* Top left, clear of the title card: account, notifications, leaderboard, challenges, language; sound below them. */}
       <div className="title-corner">
-        <AccountButton onClick={onAccount} />
-        <NotificationsButton onClick={onNotifications} />
-        <button className="pill-btn" onClick={onLeaderboard} aria-label={t('Leaderboard')}>
-          <TrophyIcon size={20} />
-          <span className="pill-label">{t('Leaderboard')}</span>
-        </button>
-        <ChallengesButton onClick={onChallenges} />
-        <button className="icon-btn" onClick={onMute} aria-label={muted ? t('Unmute') : t('Mute')}>
-          <SoundIcon muted={muted} />
-        </button>
-        <LanguageButton />
+        <div className="title-corner-row">
+          <AccountButton onClick={onAccount} />
+          <NotificationsButton onClick={onNotifications} />
+          <button className="pill-btn" onClick={onLeaderboard} aria-label={t('Leaderboard')}>
+            <TrophyIcon size={20} />
+            <span className="pill-label">{t('Leaderboard')}</span>
+          </button>
+          <ChallengesButton onClick={onChallenges} />
+          <LanguageButton />
+        </div>
+        <SoundSwitch muted={muted} onMute={onMute} />
       </div>
     </div>
+  );
+}
+
+/** Turns all of the game's sound on or off. It has its name and a switch, as a bare speaker among the other buttons went unnoticed. */
+function SoundSwitch({ muted, onMute }: { muted: boolean; onMute: () => void }) {
+  return (
+    <button className="pill-btn sound-pill" role="switch" aria-checked={!muted} onClick={onMute}>
+      <SoundIcon muted={muted} size={20} />
+      <span>{t('Sound')}</span>
+      <span className={`switch${muted ? '' : ' on'}`}>
+        <i />
+      </span>
+    </button>
   );
 }
 

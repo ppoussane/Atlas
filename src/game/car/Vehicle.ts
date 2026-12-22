@@ -12,13 +12,40 @@ export type CarPart = 'body' | 'cabin' | 'rear' | 'front' | 'stop';
  * Motorcycle electronics, as on real modern bikes: once the front wheel is up, the power fades out between these
  * angles (radians of nose-up against the road), and sooner while the nose is still rising.
  */
-const WHEELIE_FROM = 0.3;
-const WHEELIE_CUT = 0.72;
+const WHEELIE_FROM = 0.1;
+const WHEELIE_CUT = 0.5;
 /**
- * In the air a rider leans the bike into a steady turn (radians per second) and holds it still when nothing is
- * pressed. A light bike pushed as hard as a car would spin out of reach; this way the upgrades only make it answer sooner.
+ * A motorcycle's gas comes in gently, however strong its engine: at first the bike speeds up by GAS_SOFT m/s² at most
+ * (and gets what a climb takes on top), then by GAS_RISE more for every second the gas is held. That's more than any
+ * tyre can take by GAS_FULL seconds. With all the power at once a touch of the gas made it rear up. Let go, the gas is
+ * back to gentle GAS_FORGET times as fast.
  */
-const BIKE_SPIN = 3.2;
+const GAS_SOFT = 3;
+const GAS_RISE = 10;
+const GAS_FULL = 1.5;
+const GAS_FORGET = 4;
+/**
+ * A rider's balance: with one wheel off the road they bring the bike back down onto both, by RIGHTING (rad/s²) for each
+ * radian it's off the road's angle and STEADYING against each rad/s it turns, up to RIGHTING_MAX. From LOST_FROM radians
+ * on it slips out of their hands, and at LOST it's gone: a bad enough landing still throws them off.
+ */
+const RIGHTING = 30;
+const STEADYING = 6;
+const RIGHTING_MAX = 20;
+const LOST_FROM = 1;
+const LOST = 1.5;
+/**
+ * In the air a rider leans the bike into a turn of up to BIKE_SPIN (radians per second); upgrades only make it answer
+ * sooner. A pedal that brings the bike back level with the road (to within LEVEL) gets all of that at once. One that
+ * tips it further starts gently: with `from` of it, all of it `rise` seconds after the first `wait`. A pedal held since
+ * before the bike left the road was for driving, not for a flip, and starts more gently still. With neither pressed,
+ * the rider brings the bike level with the road below, turning by LEVELLING rad/s for each radian, up to LEVEL_SPIN.
+ */
+const BIKE_SPIN = 3.6;
+const LEAN = { pressed: { from: 0.2, wait: 0.1, rise: 0.6 }, held: { from: 0.1, wait: 1, rise: 0.6 } };
+const LEVEL = 0.1;
+const LEVELLING = 3;
+const LEVEL_SPIN = 1.2;
 
 /**
  * Crawling out. A vehicle can come to a stop where its tyres can't take it on: nose first into the far side of a deep
@@ -101,6 +128,12 @@ export class Vehicle {
   private stuckTime = 0;
   private crawlPush = 0;
   private crawlFree = 0;
+  /** Seconds a motorcycle's gas has been down, up to GAS_FULL. */
+  private gasTime = 0;
+  /** The pedal a motorcycle's rider leans with (see LEAN): -1 the gas, 1 the rear one; for how long, and since before the jump or not. */
+  private lean: -1 | 0 | 1 = 0;
+  private leanTime = 0;
+  private leanHeld = false;
   /** Waiting at the start lights with the driven wheel spinning on the spot (see TAKEOFF_TIME). */
   burnout = false;
   /** Seconds of a take-off still to go (0: none). */
@@ -161,6 +194,11 @@ export class Vehicle {
     return this.takeOffLeft > 0;
   }
 
+  /** All of it, wheels and rider too. */
+  private get mass(): number {
+    return this.chassis.getMass() + this.wheelRear.getMass() + this.wheelFront.getMass();
+  }
+
   /** The wheel the gearbox follows: the one that gets most of the power. */
   private get rearDriven(): boolean {
     return this.cls.rearShare >= 0.5;
@@ -188,6 +226,8 @@ export class Vehicle {
     const forward = v.x * Math.cos(a) + v.y * Math.sin(a);
     this.forwardSpeed = forward;
     const airborne = this.airborne;
+    const bike = this.def.kind === 'bike';
+    const pitch = wrapAngle(a - ground);
     const stopped = Math.abs(forward) < 0.4;
     const reversing = !held && brake && !gas && canDrive && forward <= 1.2; // with both pedals down, the gas wins
 
@@ -222,8 +262,9 @@ export class Vehicle {
       torque = cls.brakeTorque; // wait at the lights
     } else if (gas && canDrive) {
       speed = gearbox.maxWheelSpeed();
-      torque = cls.torque * gearbox.torqueFactor() * this.wheelieControl(wrapAngle(a - ground), airborne);
+      torque = cls.torque * gearbox.torqueFactor() * this.wheelieControl(pitch, airborne);
       split = cls.rearShare;
+      if (bike && !this.takingOff) torque = Math.min(torque, this.gentleTorque(ground));
       if (this.takingOff) {
         speed = Math.max(speed, this.treadSpeed / r);
         torque *= TAKEOFF_TORQUE;
@@ -255,16 +296,10 @@ export class Vehicle {
     this.crawlOut(gas && canDrive && !held, forward, airborne, Math.cos(a - ground) > 0.5, dt);
 
     // Tilt control in the air: gas leans back, brake leans forward.
-    if (airborne && canDrive && !held) {
-      const dir = gas ? -1 : brake ? 1 : 0;
-      if (this.def.kind === 'bike') {
-        const err = dir * BIKE_SPIN - this.chassis.getAngularVelocity();
-        const push = err * this.chassis.getInertia() * 8;
-        this.chassis.applyTorque(Math.max(-cls.airTorque, Math.min(cls.airTorque, push)), true);
-      } else if (dir !== 0) {
-        this.chassis.applyTorque(dir * cls.airTorque, true);
-      }
-    }
+    const dir = gas ? -1 : brake ? 1 : 0;
+    if (bike) this.ride(dir, pitch, airborne, canDrive && !held, dt);
+    else if (airborne && canDrive && !held && dir !== 0) this.chassis.applyTorque(dir * cls.airTorque, true);
+    this.gasTime = gas && canDrive && !held ? Math.min(GAS_FULL, this.gasTime + dt) : Math.max(0, this.gasTime - dt * GAS_FORGET);
   }
 
   /** Green, after a burnout: off the line with the wheels still spinning. */
@@ -296,9 +331,9 @@ export class Vehicle {
 
   /** Pushes the vehicle forward (m/s²), at its centre so that it doesn't tip. */
   private push(accel: number): void {
-    const mass = this.chassis.getMass() + this.wheelRear.getMass() + this.wheelFront.getMass();
     const a = this.chassis.getAngle();
-    this.chassis.applyForceToCenter(new Vec2(Math.cos(a) * mass * accel, Math.sin(a) * mass * accel), true);
+    const force = this.mass * accel;
+    this.chassis.applyForceToCenter(new Vec2(Math.cos(a) * force, Math.sin(a) * force), true);
   }
 
   /** Pushes a vehicle that's stuck on with the gas down (see STUCK_TIME). */
@@ -321,6 +356,50 @@ export class Vehicle {
       return;
     }
     if (!airborne) this.push(accel);
+  }
+
+  /** The most torque a motorcycle's gas gives after this long, on a road at this angle (see GAS_SOFT). */
+  private gentleTorque(ground: number): number {
+    const climb = Math.max(0, -Math.sin(ground)) * this.world.getGravity().length();
+    return (GAS_SOFT + GAS_RISE * this.gasTime + climb) * this.mass * this.def.wheelRadius;
+  }
+
+  /**
+   * What a motorcycle's rider does with their weight for one step: keeps the balance on one wheel (see RIGHTING), and
+   * leans the bike round in the air (see BIKE_SPIN). `dir` is the pedal: -1 the gas (back), 1 the rear one (forward);
+   * `pitch` the bike's angle against the road's.
+   */
+  private ride(dir: -1 | 0 | 1, pitch: number, airborne: boolean, able: boolean, dt: number): void {
+    const { chassis, contacts, cls } = this;
+    const turning = chassis.getAngularVelocity();
+    if (!airborne) {
+      this.lean = dir;
+      this.leanTime = 0;
+      this.leanHeld = true;
+      if (!able || contacts.rear > 0 === contacts.front > 0) return;
+      const hold = Math.max(0, Math.min(1, (LOST - Math.abs(pitch)) / (LOST - LOST_FROM)));
+      const accel = Math.max(-RIGHTING_MAX, Math.min(RIGHTING_MAX, -RIGHTING * pitch - STEADYING * turning));
+      chassis.applyTorque(accel * hold * chassis.getInertia(), true);
+      return;
+    }
+    if (dir !== this.lean) {
+      this.lean = dir;
+      this.leanTime = 0;
+      this.leanHeld = false;
+    }
+    if (!able) return;
+    let spin = -LEVELLING * pitch;
+    if (dir === 0) spin = Math.max(-LEVEL_SPIN, Math.min(LEVEL_SPIN, spin));
+    else if (pitch * dir < -LEVEL) {
+      this.leanTime = 0;
+      spin = dir * BIKE_SPIN;
+    } else {
+      this.leanTime += dt;
+      const { from, wait, rise } = this.leanHeld ? LEAN.held : LEAN.pressed;
+      spin = dir * BIKE_SPIN * (from + (1 - from) * Math.max(0, Math.min(1, (this.leanTime - wait) / rise)));
+    }
+    const push = (spin - turning) * chassis.getInertia() * 8;
+    chassis.applyTorque(Math.max(-cls.airTorque, Math.min(cls.airTorque, push)), true);
   }
 
   /**
@@ -376,6 +455,7 @@ export class Vehicle {
     this.crawlPush = 0;
     this.crawlFree = 0;
     this.takeOffLeft = 0;
+    this.gasTime = 0;
   }
 
   /** World position (meters) of a point given in chassis coordinates. */

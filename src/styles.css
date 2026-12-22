@@ -2123,6 +2123,18 @@ html.typing .rotate-hint {
   top: calc(14px + var(--st));
   left: calc(14px + var(--sl));
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* At the left edge in Persian too: under a long name the switch would reach the title card. */
+[dir='rtl'] .title-corner {
+  align-items: flex-end;
+}
+
+.title-corner-row {
+  display: flex;
   align-items: center;
   gap: 8px;
 }
@@ -2171,6 +2183,31 @@ html.typing .rotate-hint {
 
 .lang-pill span[lang='fa'] {
   font-family: 'Vazirmatn', var(--font);
+}
+
+/* Sound on or off, with a smaller switch than the menus' own (.switch). */
+.sound-pill {
+  padding-inline: 14px 10px;
+}
+
+.sound-pill .switch {
+  width: 38px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.sound-pill .switch i {
+  top: 3px;
+  width: 16px;
+  height: 16px;
+}
+
+.sound-pill .switch.on {
+  background: #3ddc84;
+}
+
+.sound-pill .switch.on i {
+  inset-inline-start: 19px;
 }
 
 .pill-btn:focus-visible {
@@ -2631,7 +2668,7 @@ html.typing .rotate-hint {
   .pill-label {
     display: none;
   }
-  .title-corner .pill-btn:not(.account-pill):not(.lang-pill) {
+  .title-corner-row .pill-btn:not(.account-pill):not(.lang-pill) {
     width: 46px;
     padding: 0;
     justify-content: center;
@@ -2639,13 +2676,11 @@ html.typing .rotate-hint {
 }
 
 @media (max-height: 460px) {
-  .pill-btn,
-  .title-corner .icon-btn {
+  .pill-btn {
     height: 40px;
     font-size: 15px;
   }
-  .title-corner .icon-btn,
-  .title-corner .pill-btn:not(.account-pill):not(.lang-pill) {
+  .title-corner-row .pill-btn:not(.account-pill):not(.lang-pill) {
     width: 40px;
   }
   .card-account {

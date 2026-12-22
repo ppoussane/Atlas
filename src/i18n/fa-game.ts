@@ -194,7 +194,6 @@ const CONTENT: Record<string, string> = {
   // Drawn on the road: the start banner, the player's best and the distance signs (art/textures.ts, world/chunks.ts)
   'START': 'شروع',
   'BEST': 'رکورد',
-  '{m} m': '{m} متر',
 
   // Over a pickup as it's taken (scenes/RaceScene.ts)
   'FUEL': 'بنزین',
