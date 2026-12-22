@@ -11,7 +11,7 @@ const TAU = Math.PI * 2;
 /** Where each world texture's anchor sits, as a 0..1 fraction of its size. */
 export const ORIGINS: Record<string, { x: number; y: number }> = {};
 
-type Draw = (ctx: CanvasRenderingContext2D) => void;
+export type Draw = (ctx: CanvasRenderingContext2D) => void;
 
 /**
  * Creates a texture measured in meters. `ctx` is pre-scaled so drawing code
@@ -41,14 +41,23 @@ export function meterTexture(
   ORIGINS[key] = { x: ox / w, y: oy / h };
 }
 
-/** Creates a texture measured in screen pixels. */
-export function pixelTexture(scene: Phaser.Scene, key: string, w: number, h: number, draw: Draw): void {
+/** Creates a texture measured in screen pixels; with a `density`, that many of them to each unit of the drawing. */
+export function pixelTexture(scene: Phaser.Scene, key: string, w: number, h: number, draw: Draw, density = 1): void {
   if (scene.textures.exists(key)) scene.textures.remove(key);
-  const tex = scene.textures.createCanvas(key, Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h)));
+  const pw = Math.max(1, Math.round(w * density));
+  const ph = Math.max(1, Math.round(h * density));
+  const tex = scene.textures.createCanvas(key, pw, ph);
   if (!tex) throw new Error(`Could not create texture ${key}`);
-  draw(tex.context);
+  const ctx = tex.context;
+  ctx.save();
+  ctx.scale(pw / w, ph / h);
+  draw(ctx);
+  ctx.restore();
   tex.refresh();
 }
+
+/** The density for a texture that repeats, shown `scale` times as big: a power of two, so that it repeats smoothly. */
+export const tileDensity = (scale: number): number => (scale > 2.6 ? 4 : scale > 1.3 ? 2 : 1);
 
 function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string): void {
   ctx.beginPath();
@@ -674,7 +683,12 @@ export function snowify(scene: Phaser.Scene, key: string, depth: number, texScal
   const src = scene.textures.get(key).getSourceImage() as HTMLCanvasElement;
   const w = src.width;
   const h = src.height;
-  if (scene.textures.exists(out)) scene.textures.remove(out);
+  if (scene.textures.exists(out)) {
+    // Made before, at this size: the level is driven again.
+    const made = scene.textures.get(out).getSourceImage();
+    if (made.width === w && made.height === h) return out;
+    scene.textures.remove(out);
+  }
   const tex = scene.textures.createCanvas(out, w, h);
   if (!tex) return key;
   const ctx = tex.context;
@@ -693,7 +707,7 @@ export function snowify(scene: Phaser.Scene, key: string, depth: number, texScal
   // How far each pixel is below an edge that faces up: first straight down its column. An edge counts where it's
   // clear a few pixels straight up, so the soft sides of a trunk or a wall don't catch snow...
   const far = 1e6;
-  const lift = 3;
+  const lift = Math.max(3, Math.round(2.4 * texScale));
   const down = new Float32Array(w * h).fill(far);
   for (let x = 0; x < w; x++) {
     let since = far;
@@ -725,7 +739,8 @@ export function snowify(scene: Phaser.Scene, key: string, depth: number, texScal
   }
   for (let x = 0; x < w; x++) {
     // A little deeper here and there, so the snow line isn't ruler-straight.
-    const deep = Math.max(2, px * (0.8 + 0.2 * Math.sin(x * 0.19) + 0.12 * Math.sin(x * 0.71 + 1)));
+    const u = x / texScale;
+    const deep = Math.max(2, px * (0.8 + 0.2 * Math.sin(u * 0.24) + 0.12 * Math.sin(u * 0.89 + 1)));
     for (let y = 0; y < h; y++) {
       const i = y * w + x;
       const since = dist[i];

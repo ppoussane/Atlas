@@ -17,5 +17,9 @@ export const PHYSICS_STEP = 1 / 60;
 /** Width of one streamed terrain chunk, in meters. */
 export const CHUNK_M = 16;
 
-/** Cap on device pixel ratio, to keep phones cool. */
-export const MAX_DPR = 2;
+/**
+ * Canvas pixels for every CSS pixel: as many as the screen has, up to MAX_DPR. A phone that's too slow for that gets
+ * fewer, down to MIN_DPR (game/quality.ts).
+ */
+export const MAX_DPR = 3;
+export const MIN_DPR = 2;

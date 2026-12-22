@@ -10,6 +10,7 @@ import { tx } from '../i18n/react';
 import { api, ApiFailure, isOffline } from '../net/api';
 import { CHALLENGE_HOURS, CHALLENGE_REQUEST_DAYS, COUNTED_WINS_PER_DAY, PLAYER_SEARCH_MIN, type ChallengeBadge } from '../net/challengeRules';
 import { attentionCount, knownChallenges, knownWins, loadChallenges, markBadgeSeen, markChallengesSeen, onChallenges, putChallenge, unseenBadge } from '../net/challenges';
+import { runReported } from '../net/runs';
 import type { RaceChallenge, RaceChallengeLevel, RaceLevelInfo } from '../net/types';
 import { loadSave } from '../storage';
 import { useAccount } from './Account';
@@ -21,7 +22,7 @@ import { errorText, levelName } from './Levels';
 /** Between the details on a line (a middle dot; Persian has its comma). */
 const SEP = t(' · ');
 
-/** Who to challenge, and on which level, when the form opens from a profile, the leaderboard or a rematch. */
+/** Who to challenge, and on which level, when the form opens from the end of a run, a profile, the leaderboard or a rematch. */
 export interface ChallengeDraft {
   opponent?: { id: number; username: string };
   levelId?: string;
@@ -349,14 +350,17 @@ export function Challenges({
           </div>
         )}
 
-        <footer className="garage-foot">
-          <span className="foot-hint">{t('Dare a player to beat your best on a level. Wins earn badges.')}</span>
-          {account && (
-            <button className="btn btn-primary btn-drive" onClick={() => setForm({})} disabled={form !== null}>
-              <SwordsIcon /> {t('New challenge')}
-            </button>
-          )}
-        </footer>
+        {/* While a challenge is being written, its own buttons get the room (on a phone they'd be below the screen's edge). */}
+        {!form && (
+          <footer className="garage-foot">
+            <span className="foot-hint">{t('Dare a player to beat your best on a level. Wins earn badges.')}</span>
+            {account && (
+              <button className="btn btn-primary btn-drive" onClick={() => setForm({})}>
+                <SwordsIcon /> {t('New challenge')}
+              </button>
+            )}
+          </footer>
+        )}
       </div>
     </div>
   );
@@ -384,7 +388,9 @@ function ChallengeForm({ draft, onClose, onSent }: { draft: ChallengeDraft; onCl
   /** The suggestion the arrow keys are on. */
   const [active, setActive] = useState(-1);
   const [levels, setLevels] = useState<RaceChallengeLevel[] | null>(null);
-  const [levelId, setLevelId] = useState<string | null>(draft.levelId ?? null);
+  /** The level the form opened for, and the one picked. */
+  const wanted = draft.levelId ?? null;
+  const [levelId, setLevelId] = useState<string | null>(wanted);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLInputElement>(null);
@@ -453,18 +459,23 @@ function ChallengeForm({ draft, onClose, onSent }: { draft: ChallengeDraft; onCl
 
   useEffect(() => {
     let live = true;
-    api.challengeLevels().then(
-      (res) => {
-        if (!live) return;
-        setLevels(res.levels);
-        setLevelId((id) => (res.levels.some((l) => l.levelId === id) ? id : (res.levels[0]?.levelId ?? null)));
-      },
-      (e: unknown) => live && setError(errorText(e)),
-    );
+    // Straight from the end of a run: its distance has to be on the server first.
+    void runReported()
+      .then(api.challengeLevels)
+      .then(
+        (res) => {
+          if (!live) return;
+          // The level the form opened for comes first, picked. When it can't be set (no counted run there), the player
+          // picks another: not one they didn't ask for.
+          setLevels([...res.levels.filter((l) => l.levelId === wanted), ...res.levels.filter((l) => l.levelId !== wanted)]);
+          setLevelId(res.levels.some((l) => l.levelId === wanted) ? wanted : wanted ? null : (res.levels[0]?.levelId ?? null));
+        },
+        (e: unknown) => live && setError(errorText(e)),
+      );
     return () => {
       live = false;
     };
-  }, []);
+  }, [wanted]);
 
   const send = async () => {
     if (!typed) return setError(t('Type the name of the player to challenge.'));
@@ -568,6 +579,9 @@ function ChallengeForm({ draft, onClose, onSent }: { draft: ChallengeDraft; onCl
         <span>{t('Level and distance to beat')}</span>
         {levels === null && !error && <span className="muted">{t('Loading your levels…')}</span>}
         {levels && levels.length === 0 && <span className="challenge-empty">{t('Drive a level while signed in first: your best there is the distance to beat.')}</span>}
+        {levels && levels.length > 0 && wanted && !levels.some((l) => l.levelId === wanted) && (
+          <span className="challenge-empty">{t('The server has no run of yours on that level yet: drive it again while signed in, or pick another one.')}</span>
+        )}
         {levels && levels.length > 0 && (
           <div className="challenge-levels" role="radiogroup" aria-label={t('Level and distance to beat')}>
             {levels.map((l) => (

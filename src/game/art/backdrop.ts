@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { mulberry32 } from '../world/rng';
 import { drawLandmark, landmarkWidth } from './landmarks';
-import { pixelTexture } from './textures';
+import { pixelTexture, type Draw } from './textures';
 import type { BackdropLayer, Theme } from './theme';
 
 // The sky, sun or moon, clouds and far scenery. Drawn by a separate, unzoomed
@@ -101,21 +101,28 @@ function drawRidgeLayer(ctx: CanvasRenderingContext2D, spec: BackdropLayer, tw: 
 
   if (spec.snow) {
     const line = 0.7;
+    const over = (i: number) => Math.max(0, hs[i % tw] - line);
+    // The lower edge ripples, in whole waves around the tile.
+    const wave = (TAU * Math.round((tw * 0.09) / TAU)) / tw;
     ctx.fillStyle = 'rgba(250, 253, 255, 0.95)';
+    // Once around from a gap between two caps: one that lies across the tile's edge is a single shape, drawn at both ends.
     let x = 0;
-    while (x < tw) {
-      if (hs[x] <= line) {
+    while (x < tw && over(x) > 0) x++;
+    const end = x + tw;
+    while (x < end) {
+      if (over(x) === 0) {
         x++;
         continue;
       }
       const start = x;
-      while (x < tw && hs[x] > line) x++;
-      ctx.beginPath();
-      ctx.moveTo(start, yAt(start));
-      for (let i = start; i < x; i++) ctx.lineTo(i, yAt(i));
-      for (let i = x - 1; i >= start; i--) ctx.lineTo(i, yAt(i) + (hs[i] - line) * h * 0.6 * (0.75 + 0.25 * Math.sin(i * 0.09)));
-      ctx.closePath();
-      ctx.fill();
+      while (x < end && over(x) > 0) x++;
+      for (const dx of x > tw ? [0, -tw] : [0]) {
+        ctx.beginPath();
+        for (let i = start; i <= x; i++) ctx.lineTo(i + dx, yAt(i));
+        for (let i = x; i >= start; i--) ctx.lineTo(i + dx, yAt(i) + over(i) * h * 0.6 * (0.75 + 0.25 * Math.sin(i * wave)));
+        ctx.closePath();
+        ctx.fill();
+      }
     }
   }
 
@@ -533,6 +540,17 @@ function drawSun(ctx: CanvasRenderingContext2D, theme: Theme, cx: number, cy: nu
   }
 }
 
+/** Pixels per unit for clouds shown at up to `scale`, so that the biggest are sharp too. */
+const cloudDensity = (scale: number): number => Phaser.Math.Clamp(Math.ceil(scale * 4) / 4, 1, 2.5);
+
+/** What the scenery's textures were painted for. */
+interface Painted {
+  theme: Theme;
+  W: number;
+  H: number;
+  detail: number;
+}
+
 export class Backdrop {
   private readonly objects: Phaser.GameObjects.GameObject[] = [];
   private layers: LiveLayer[] = [];
@@ -544,6 +562,8 @@ export class Backdrop {
   private snow = 0;
   private W = 0;
   private H = 0;
+  /** Clouds come and go this far outside the screen: more than half of the widest one. */
+  private margin = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -551,50 +571,85 @@ export class Backdrop {
     private readonly theme: Theme,
   ) {}
 
-  /** (Re)builds everything for a canvas of W x H pixels. */
-  build(W: number, H: number): void {
+  /**
+   * (Re)builds everything for a canvas of W x H pixels. `detail`: how many of them there are for every pixel the
+   * scenery is designed in, on screens finer than that (quality.ts): the picture is the same, only sharper.
+   */
+  build(W: number, H: number, detail: number): void {
+    // Built again for another canvas during a run, the sky goes on as it was.
+    const along = (clouds: Cloud[]) => clouds.map((c) => c.x / (this.W + 2 * this.margin));
+    const clouds = along(this.clouds);
+    const stormClouds = along(this.stormClouds);
     this.clear();
     this.W = W;
     this.H = H;
+    this.margin = H * 0.45;
+    const span = W + 2 * this.margin;
     const { scene, theme } = this;
+    // Driven again, a level's scenery is there already.
+    const last = scene.registry.get('scenery') as Painted | undefined;
+    const painted = last?.theme === theme && last.W === W && last.H === H && last.detail === detail;
+    scene.registry.set('scenery', { theme, W, H, detail } satisfies Painted);
+    const paint = (key: string, w: number, h: number, draw: Draw, density?: number) => {
+      if (!painted) pixelTexture(scene, key, w, h, draw, density);
+    };
 
-    pixelTexture(scene, 'bg-sky', 4, 512, (c) => drawSky(c, theme, 4, 512));
-    this.add(scene.add.image(0, 0, 'bg-sky').setOrigin(0, 0).setDisplaySize(W, H));
+    // (A little taller than the screen: at its very edges, a repeating texture's top and bottom rows blend.)
+    paint('bg-sky', 4, 512, (c) => drawSky(c, theme, 4, 512));
+    this.add(
+      scene.add
+        .image(0, -4, 'bg-sky')
+        .setOrigin(0, 0)
+        .setDisplaySize(W, H + 8),
+    );
 
-    pixelTexture(scene, 'bg-sun', 512, 512, (c) => drawSun(c, theme, 256, 256, 512));
     const sunSize = H * 0.62 * (theme.sun.size ?? 1);
+    const sunPx = Phaser.Math.Clamp(Math.ceil(sunSize), 512, 1024);
+    paint('bg-sun', sunPx, sunPx, (c) => drawSun(c, theme, sunPx / 2, sunPx / 2, sunPx));
     this.sun = scene.add.image(W * theme.sun.x, H * theme.sun.y, 'bg-sun').setDisplaySize(sunSize, sunSize);
     this.add(this.sun);
 
     const [light, shade] = theme.cloudColors ?? ['#ffffff', '#c4dcf0'];
-    for (let i = 0; i < 3; i++) pixelTexture(scene, `bg-cloud-${i}`, 512, 200, (c) => drawCloud(c, 101 + i * 17, light, shade));
+    const fine = cloudDensity((H / 1100) * 1.15);
+    for (let i = 0; i < 3; i++) paint(`bg-cloud-${i}`, 512, 200, (c) => drawCloud(c, 101 + i * 17, light, shade), fine);
     const rand = mulberry32(77);
     for (let i = 0; i < theme.cloudCount; i++) {
       const scale = (H / 1100) * (0.55 + rand() * 0.6);
-      const img = scene.add.image(0, 0, `bg-cloud-${i % 3}`).setScale(scale).setAlpha(0.95);
+      const img = scene.add
+        .image(0, 0, `bg-cloud-${i % 3}`)
+        .setScale(scale / fine)
+        .setAlpha(0.95);
       this.add(img);
-      this.clouds.push({ img, x: rand() * (W + 600), y: H * (0.07 + rand() * 0.33), speed: 4 + rand() * 9, par: 0.015 + rand() * 0.03 });
+      const x = rand();
+      this.clouds.push({ img, x: (clouds[i] ?? x) * span, y: H * (0.07 + rand() * 0.33), speed: (4 + rand() * 9) * detail, par: 0.015 + rand() * 0.03 });
     }
 
     if (theme.weather || theme.snow) {
       // Rain clouds, low and grey, that roll in with bad weather (see setOvercast); snow clouds are paler.
       const [cl, cs] = theme.snow ? ['#d3dae2', '#a6b1bd'] : ['#aab5c2', '#76828f'];
-      for (let i = 0; i < 3; i++) pixelTexture(scene, `bg-cloud-dark-${i}`, 512, 200, (c) => drawCloud(c, 211 + i * 13, cl, cs));
+      const fineStorm = cloudDensity((H / 1100) * 1.9);
+      for (let i = 0; i < 3; i++) paint(`bg-cloud-dark-${i}`, 512, 200, (c) => drawCloud(c, 211 + i * 13, cl, cs), fineStorm);
       const r2 = mulberry32(91);
       for (let i = 0; i < 9; i++) {
         const scale = (H / 1100) * (1.0 + r2() * 0.9);
-        const img = scene.add.image(0, 0, `bg-cloud-dark-${i % 3}`).setScale(scale).setAlpha(0);
+        const img = scene.add
+          .image(0, 0, `bg-cloud-dark-${i % 3}`)
+          .setScale(scale / fineStorm)
+          .setAlpha(0);
         this.add(img);
-        this.stormClouds.push({ img, x: r2() * (W + 600), y: H * (0.02 + r2() * 0.3), speed: 10 + r2() * 14, par: 0.02 + r2() * 0.03 });
+        const x = r2();
+        this.stormClouds.push({ img, x: (stormClouds[i] ?? x) * span, y: H * (0.02 + r2() * 0.3), speed: (10 + r2() * 14) * detail, par: 0.02 + r2() * 0.03 });
       }
     }
 
     theme.layers.forEach((spec, i) => {
       const h = Math.max(32, Math.round(H * spec.heightFrac));
-      // A landmark's strip is wider than the screen, so it never shows twice at once.
-      const tw = spec.kind === 'landmark' ? Math.min(4096, Math.max(2048, Math.ceil(W * 1.35))) : 2048;
+      // The layer in design units. A landmark's strip is wider than the screen, so it never shows twice at once.
+      const dh = h / detail;
+      const dw = W / detail;
+      const tw = spec.kind === 'landmark' ? Math.min(Math.floor(4096 / detail), Math.max(2048, Math.ceil(dw * 1.35))) : 2048;
       const key = `bg-layer-${i}`;
-      pixelTexture(scene, key, tw, h, (c) => drawLayer(c, spec, tw, h, W));
+      paint(key, tw, dh, (c) => drawLayer(c, spec, tw, dh, dw), detail);
       const baseY = H * spec.baseFrac;
       const tile = scene.add.tileSprite(0, baseY, W, h, key).setOrigin(0, 1);
       this.add(tile);
@@ -606,7 +661,7 @@ export class Backdrop {
       let snowFill: Phaser.GameObjects.Rectangle | null = null;
       const snowy = theme.snow ? snowyLayer(spec) : null;
       if (snowy) {
-        pixelTexture(scene, `${key}-snow`, tw, h, (c) => drawLayer(c, snowy, tw, h, W));
+        paint(`${key}-snow`, tw, dh, (c) => drawLayer(c, snowy, tw, dh, dw), detail);
         snowTile = scene.add.tileSprite(0, baseY, W, h, `${key}-snow`).setOrigin(0, 1).setAlpha(0);
         this.add(snowTile);
         snowFill = scene.add.rectangle(0, baseY - 1, W, H, hex(snowy.bottom)).setOrigin(0, 0).setAlpha(0);
@@ -626,20 +681,21 @@ export class Backdrop {
     const { W, H } = this;
     for (const l of this.layers) {
       l.tile.tilePositionX = worldX * scale * l.spec.px;
-      const shift = Phaser.Math.Clamp(-worldDy * scale * l.spec.py, -H * 0.3, H * 0.3);
-      l.tile.y = l.baseY + shift;
-      if (l.fill) l.fill.y = l.baseY + shift - 1;
+      // In whole pixels: half-covered ones at a tile's top edge would show a line of its bottom row there.
+      const y = Math.round(l.baseY + Phaser.Math.Clamp(-worldDy * scale * l.spec.py, -H * 0.3, H * 0.3));
+      l.tile.y = y;
+      if (l.fill) l.fill.y = y - 1;
       if (l.snowTile) {
         l.snowTile.tilePositionX = l.tile.tilePositionX;
-        l.snowTile.y = l.tile.y;
+        l.snowTile.y = y;
       }
-      if (l.snowFill) l.snowFill.y = l.baseY + shift - 1;
+      if (l.snowFill) l.snowFill.y = y - 1;
     }
-    const span = W + 600;
+    const span = W + 2 * this.margin;
     for (const c of [...this.clouds, ...this.stormClouds]) {
       c.x -= c.speed * dt;
       const sx = c.x - worldX * scale * c.par;
-      const wrappedX = (((sx % span) + span) % span) - 300;
+      const wrappedX = (((sx % span) + span) % span) - this.margin;
       const shift = Phaser.Math.Clamp(-worldDy * scale * c.par, -H * 0.2, H * 0.2);
       c.img.setPosition(wrappedX, c.y + shift);
     }

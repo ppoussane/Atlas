@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { mulberry32 } from '../world/rng';
-import { pixelTexture } from './textures';
+import { pixelTexture, tileDensity } from './textures';
 import type { WeatherSpec } from './theme';
 
 // Changing weather for levels that have it (Rasht): spells of sun, cloud, rain and downpours, one after another.
@@ -119,24 +119,30 @@ export class Weather {
     return 1 - this.spec.wetGrip * this.wet;
   }
 
-  /** (Re)builds the rain and shade for a W x H screen. */
-  build(W: number, H: number): void {
+  /** (Re)builds the rain and shade for a W x H screen, `detail` times as fine as the one it's designed for (quality.ts). */
+  build(W: number, H: number, detail: number): void {
     for (const o of this.objects) o.destroy();
     this.objects = [];
     this.drops = [];
     const { scene } = this;
-    pixelTexture(scene, 'rain-far', 256, 256, (c) => drawRain(c, 256, 21, 46));
-    pixelTexture(scene, 'rain-near', 256, 256, (c) => drawRain(c, 256, 37, 22));
     this.shade = scene.add.rectangle(0, 0, W, H, 0x2c3a4a).setOrigin(0, 0).setAlpha(0);
     this.add(this.shade);
-    const scale = Math.max(1, H / 700);
-    for (const [key, s, speed, alpha] of [
-      ['rain-far', scale * 0.8, 900, 0.65],
-      ['rain-near', scale * 1.35, 1500, 0.9],
-    ] as [string, number, number, number][]) {
-      const tile = scene.add.tileSprite(0, 0, W, H, key).setOrigin(0, 0).setTileScale(s).setAlpha(0);
+    const scale = Math.max(1, H / detail / 700);
+    for (const [key, seed, count, size, speed, alpha] of [
+      ['rain-far', 21, 46, 0.8, 900, 0.65],
+      ['rain-near', 37, 22, 1.35, 1500, 0.9],
+    ] as [string, number, number, number, number, number][]) {
+      const s = scale * size * detail;
+      const density = tileDensity(s);
+      pixelTexture(scene, key, 256, 256, (c) => drawRain(c, 256, seed, count), density);
+      const tile = scene.add
+        .tileSprite(0, 0, W, H, key)
+        .setOrigin(0, 0)
+        .setTileScale(s / density)
+        .setAlpha(0);
       this.add(tile);
-      this.drops.push({ tile, speed: speed * scale, alpha });
+      // (In the texture's own pixels.)
+      this.drops.push({ tile, speed: speed * scale * density, alpha });
     }
     this.light = scene.add.rectangle(0, 0, W, H, 0xffffff).setOrigin(0, 0).setAlpha(0);
     this.add(this.light);
@@ -179,10 +185,6 @@ export class Weather {
     // A double flicker for lightning.
     this.light?.setAlpha(this.flash > 0.5 ? 0.45 * (this.flash - 0.5) * 2 : this.flash > 0.2 ? 0.12 : 0);
     for (const d of this.drops) d.tile.setAlpha(Math.min(1, this.rain * 1.15) * d.alpha);
-  }
-
-  resize(W: number, H: number): void {
-    this.build(W, H);
   }
 
   private add(o: Phaser.GameObjects.GameObject): void {

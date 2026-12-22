@@ -213,6 +213,8 @@ const CONTENT: Record<string, string> = {
   'Back on the road!': 'دوباره در جاده!',
   'Low fuel!': 'بنزین کم است!',
   'New record!': 'رکورد جدید!',
+  "{n} m to {name}'s record!": '{n} متر تا رکورد {name}!',
+  '{n} m to your best!': '{n} متر تا بهترین رکوردت!',
   'Backflip +{bonus}': 'پشتک +{bonus}',
   'Frontflip +{bonus}': 'وارو +{bonus}',
   'Backflip x{flips} +{bonus}': 'پشتک ×{flips} +{bonus}',

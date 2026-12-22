@@ -244,19 +244,6 @@ export class Vehicle {
     return t <= 0 ? 1 : t >= 1 ? 0 : 1 - t * t * (3 - 2 * t);
   }
 
-  /** Moves the vehicle, standing still, so its rear wheel touches the ground at x (development tool). */
-  teleport(x: number, groundY: number): void {
-    const p = this.chassis.getPosition();
-    const dx = x - p.x;
-    const dy = groundY - (this.def.wheelRear.y + this.def.wheelRadius) - 0.05 - p.y;
-    for (const b of [this.chassis, this.wheelRear, this.wheelFront]) {
-      const q = b.getPosition();
-      b.setTransform(new Vec2(q.x + dx, q.y + dy), b === this.chassis ? 0 : b.getAngle());
-      b.setLinearVelocity(new Vec2(0, 0));
-      b.setAngularVelocity(0);
-    }
-  }
-
   /**
    * Puts the vehicle back on its wheels, standing still with its body at x and tilted with the road between its wheels
    * (`ground` is the road's y at x, y down; the wheels where they're drawn, just clear of it): carrying on a run that

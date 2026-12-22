@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { bus, type Lights } from '../bus';
 import { t } from '../i18n';
 
@@ -10,7 +10,7 @@ bus.on('game:lights', (l) => {
 });
 
 /** The three start lights: they turn red one by one, then all go green. */
-export function StartLights() {
+export const StartLights = memo(function StartLights() {
   const [state, setState] = useState<Lights>(last);
   useEffect(() => bus.on('game:lights', setState), []);
   if (!state.show) return null;
@@ -24,4 +24,4 @@ export function StartLights() {
       <div className="lights-text">{state.green ? t('GO!') : state.lit > 0 ? t('Get ready…') : ''}</div>
     </div>
   );
-}
+});

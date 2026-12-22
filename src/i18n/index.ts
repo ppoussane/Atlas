@@ -11,27 +11,12 @@ import { FA_UI } from './fa-ui';
 
 export type Lang = 'en' | 'fa';
 
-/** Saved choice. Matchday on the same site reads the same key, so picking a language there carries over. */
+/** The saved choice (index.html reads it). Matchday on the same site reads the same key, so picking a language there carries over. */
 export const LANG_KEY = 'games.lang';
 
+/** index.html works the language out, for the opening, before the game loads: the saved choice, else the phone's. (Tests run without a page, in English.) */
 function detect(): Lang {
-  // Tests check the English texts, wherever the computer running them is.
-  if (import.meta.env.MODE === 'test') return 'en';
-  try {
-    const saved = localStorage.getItem(LANG_KEY);
-    if (saved === 'en' || saved === 'fa') return saved;
-  } catch {
-    // storage blocked: fall through
-  }
-  try {
-    const langs = navigator.languages?.length ? navigator.languages : [navigator.language ?? ''];
-    if (langs.some((l) => /^fa\b/i.test(l))) return 'fa';
-    // In Iran: many phones there are set to English, but the players read Persian.
-    if (Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Tehran') return 'fa';
-  } catch {
-    // no language or time zone support
-  }
-  return 'en';
+  return typeof document !== 'undefined' && document.documentElement.lang === 'fa' ? 'fa' : 'en';
 }
 
 export const lang: Lang = detect();
@@ -45,7 +30,7 @@ export function setLang(next: Lang): void {
   try {
     localStorage.setItem(LANG_KEY, next);
   } catch {
-    // storage blocked: the reload detects the language again
+    // storage blocked: the reload goes by the phone's language again
   }
   location.reload();
 }

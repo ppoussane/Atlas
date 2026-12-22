@@ -11,6 +11,7 @@ import { onPushNews, openedFromAlert, startPush } from './net/push';
 import { currentAccount } from './net/session';
 import { onProgressReload } from './net/sync';
 import type { RaceChallenge, RaceNotification } from './net/types';
+import { closeOpening } from './opening/opening';
 import { selectLevel } from './progress';
 import { loadSave, writeSave } from './storage';
 import { AccountScreen } from './ui/Account';
@@ -97,6 +98,9 @@ export function App() {
   // Notifications come in while the game is open (net/notifications.ts), and as alerts while it's closed (net/push.ts).
   useEffect(() => startNotifications(), []);
   useEffect(() => startPush(), []);
+
+  // The opening gives way to the first screen (opened from a link or an alert, without waiting to be read).
+  useEffect(() => closeOpening(!OPENED && !FROM_ALERT), []);
 
   // Reloading starts the game as usual once a link has been read.
   useEffect(() => {
@@ -440,6 +444,7 @@ export function App() {
           onEditor={backToEditor}
           onLevel={backToLink}
           onChallenges={() => openChallenges('over')}
+          onChallenge={() => openChallenges('over', { levelId: result.levelId })}
         />
       )}
       {screen === 'garage' && <Garage key={progressKey} onBack={toTitle} onDrive={restart} onCoins={() => openCoins('garage')} />}

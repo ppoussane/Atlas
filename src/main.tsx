@@ -9,7 +9,7 @@ import './styles.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { GAME_TITLE } from './config';
-import { isFa, lang, t } from './i18n';
+import { isFa, t } from './i18n';
 import { recoverPurchases } from './net/coins';
 import { startLevels } from './net/levels';
 import { startRunReporting } from './net/runs';
@@ -32,9 +32,6 @@ window.addEventListener('resize', fitMenus);
 // The keyboard leaves little room on a phone held sideways: upright while typing.
 turnUprightWhileTyping();
 
-// Persian reads right to left: the menus follow (the race itself and the pedals keep their places).
-document.documentElement.lang = lang;
-document.documentElement.dir = isFa ? 'rtl' : 'ltr';
 document.title = t(GAME_TITLE);
 
 // The game draws text onto canvases, so wait for the font before starting.

@@ -102,6 +102,9 @@ export const FA_UI: Record<string, string> = {
   '{n} m': '{n} متر',
   'm': 'متر',
   'Best {n} m': 'بهترین: {n} متر',
+  // Within a kilometre of a record (ui/Hud.tsx)
+  "{n} m to {name}'s record": '{n} متر تا رکورد {name}',
+  '{n} m to your best': '{n} متر تا بهترین رکوردت',
   'Coins: get more': 'سکه‌ها: خرید سکه‌ی بیشتر',
   'Garage': 'گاراژ',
   'Menu': 'منو',
@@ -150,6 +153,8 @@ export const FA_UI: Record<string, string> = {
   "You beat {name}'s record of {n} m!": 'رکورد {n} متری {name} را شکستی!',
   'New best in {level}!': 'رکورد جدید در {level}!',
   'Best in {level}: {n} m': 'بهترین رکوردت در {level}: {n} متر',
+  "{left} m to {name}'s record of {n} m": '{left} متر تا رکورد {n} متری {name}',
+  '{left} m to your best of {n} m': '{left} متر تا بهترین رکوردت ({n} متر)',
   'No. 1 on the {level} leaderboard!': 'نفر اول جدول رکوردهای {level}!',
   '#{rank} on the {level} leaderboard': 'رتبه‌ی {rank} در جدول رکوردهای {level}',
   'Sign in to take the top spot on the leaderboard': 'وارد شو تا صدر جدول رکوردها مال تو شود',
@@ -162,6 +167,7 @@ export const FA_UI: Record<string, string> = {
   'Total coins': 'مجموع سکه‌ها',
   'Spend your coins in the garage on upgrades and new cars.': 'سکه‌هایت را در گاراژ برای ارتقا و ماشین‌های تازه خرج کن.',
   'Drive again': 'دوباره رانندگی کن',
+  'Challenge a player': 'چالش با یک بازیکن',
   'Turn your phone sideways to play': 'برای بازی، گوشی را افقی بگیر',
 
   // Garage (ui/Garage.tsx)
@@ -423,7 +429,6 @@ export const FA_UI: Record<string, string> = {
   "You beat {name}'s {n} m": 'از {n} متر {name} جلو زدی',
   "You beat {name}'s {n} m!": 'از {n} متر {name} جلو زدی!',
   "{name}'s {n} m stood": '{n} متر {name} پابرجا ماند',
-  "{name}'s {n} m still stands.": '{n} متر {name} هنوز پابرجاست.',
   '{name} said no': '{name} نپذیرفت',
   'You said no to {name}': 'چالش {name} را نپذیرفتی',
   "{name} didn't answer": '{name} جواب نداد',
@@ -447,6 +452,8 @@ export const FA_UI: Record<string, string> = {
   'Type {n} letters or more to see matching players.': 'دست‌کم {n} حرف بنویس تا بازیکن‌ها پیدا شوند.',
   'Level and distance to beat': 'مرحله و فاصله‌ای که باید از آن جلو زد',
   'Drive a level while signed in first: your best there is the distance to beat.': 'اول با حسابت در یک مرحله رانندگی کن: رکوردت در آن‌جا فاصله‌ای است که حریف باید از آن جلو بزند.',
+  'The server has no run of yours on that level yet: drive it again while signed in, or pick another one.':
+    'هنوز دوری از تو در آن مرحله روی سرور ثبت نشده: با حسابت دوباره در آن بران، یا مرحله‌ی دیگری انتخاب کن.',
   'Once they accept, they have {h} hours to beat your best. Wins earn badges: up to {k} count each day, one per rival.':
     'وقتی حریف بپذیرد، {h} ساعت وقت دارد از رکوردت جلو بزند. بردها نشان می‌آورند: هر روز تا {k} برد حساب می‌شود، از هر حریف یکی.',
   "A request that isn't answered in {d} days lapses.": 'درخواستی که تا {d} روز جواب نگیرد، باطل می‌شود.',

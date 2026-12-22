@@ -5,6 +5,7 @@ import { COUNTED_WINS_PER_DAY, topBadge } from '../net/challengeRules';
 import { getCar } from '../game/car/carData';
 import { CONTINUE_PER_KM } from '../game/continues';
 import { getLevel } from '../game/levels';
+import type { RecordAhead } from '../game/records';
 import { isUserLevelId } from '../game/userLevels';
 import { isFa, num, setLang, t } from '../i18n';
 import { tx } from '../i18n/react';
@@ -195,6 +196,17 @@ function useRunRank(levelId: string): RunRank | null {
   return rank;
 }
 
+/** What the run fell short of (game/records.ts): how far it was to the challenge's distance, the level's record or the player's best. */
+function RecordLeft({ ahead }: { ahead: RecordAhead }) {
+  const { kind, left, username, distance } = ahead;
+  return (
+    <div className="record-left">
+      {kind === 'challenge' ? <SwordsIcon size={16} /> : kind === 'leader' ? <TrophyIcon size={16} /> : <FlagIcon size={16} />}
+      {kind === 'own' ? t('{left} m to your best of {n} m', { left, n: distance }) : t("{left} m to {name}'s record of {n} m", { left, name: username, n: distance })}
+    </div>
+  );
+}
+
 /**
  * A run for a challenge: whether it got past the distance, and once the server has counted the run, whether that won
  * the challenge, whether the win counts (the day's limit), the player's count of wins and any new badge.
@@ -214,8 +226,7 @@ function ChallengeOutcome({ result, challenge, ranked }: { result: RunResult; ch
   if (!beaten) {
     return (
       <div className="challenge-outcome">
-        <SwordsIcon size={18} /> {t("{name}'s {n} m still stands.", { name: challenge.rival, n: challenge.target })}{' '}
-        <span className="challenge-time">{timeLeft(challenge.endsAt, Date.now())}</span>
+        {result.ahead && <RecordLeft ahead={result.ahead} />} <span className="challenge-time">{timeLeft(challenge.endsAt, Date.now())}</span>
       </div>
     );
   }
@@ -290,6 +301,9 @@ const REASONS: Record<RunResult['reason'], { title: string; icon: ReactNode }> =
   quit: { title: t('Saved'), icon: <SaveIcon size={30} /> }, // (Save and quit goes to the menu instead)
 };
 
+/** Whether a challenge can be set on a level: the game's own ones, and players' levels while they're published. */
+const canSetChallenge = (levelId: string): boolean => !isUserLevelId(levelId) || myLevels().some((l) => l.id === levelId && l.status === 'published');
+
 /** Stars for a player's level, after a run on it (the server takes them once it has counted a finished run). */
 function RateLevel({ levelId }: { levelId: string }) {
   const known = myLevels().find((l) => l.id === levelId);
@@ -357,6 +371,7 @@ export function GameOver({
   onEditor,
   onLevel,
   onChallenges,
+  onChallenge,
 }: {
   result: RunResult;
   onRetry: () => void;
@@ -364,6 +379,8 @@ export function GameOver({
   onTitle: () => void;
   onAccount: () => void;
   onChallenges: () => void;
+  /** Dare another player to beat this player's best on the level just driven. */
+  onChallenge: () => void;
   /** After a test drive: back to the level editor. */
   onEditor: () => void;
   /** After the free run on a level from a link: back to that level, to unlock it. */
@@ -413,6 +430,9 @@ export function GameOver({
     );
   }
   const [g1, g2, g3] = result.goals;
+  // (A challenge's run says how far it was from the challenge's distance in its outcome.)
+  const ahead = result.challenge ? null : result.ahead;
+  const dare = !result.challenge && !result.trial && canSetChallenge(result.levelId);
   return (
     <div className="overlay overlay-dim">
       <div className="card card-result">
@@ -441,9 +461,10 @@ export function GameOver({
           )}
           {result.newBest && !result.beatLeader ? (
             <div className="ribbon">{t('New best in {level}!', { level })}</div>
-          ) : result.newBest ? null : (
+          ) : result.newBest || ahead?.kind === 'own' ? null : (
             <div className="sub">{t('Best in {level}: {n} m', { level, n: result.best })}</div>
           )}
+          {ahead && <RecordLeft ahead={ahead} />}
           {ranked?.newBest && ranked.rank !== null && (
             <div className={`rank-line${ranked.rank === 1 ? ' rank-first' : ''}`}>
               <TrophyIcon size={20} /> {ranked.rank === 1 ? t('No. 1 on the {level} leaderboard!', { level }) : t('#{rank} on the {level} leaderboard', { rank: ranked.rank, level })}
@@ -457,14 +478,6 @@ export function GameOver({
           {result.challenge && <ChallengeOutcome result={result} challenge={result.challenge} ranked={ranked} />}
           {account && isUserLevelId(result.levelId) && <RateLevel levelId={result.levelId} />}
           {result.welcome > 0 && <GetTheApp />}
-          {result.distance > 0 && (
-            <ShareButton
-              className="btn-small share-run"
-              label={t('Share your run')}
-              text={() => runShareText(level, result.distance, result.stars)}
-              url={() => levelLink(result.levelId, result.distance)}
-            />
-          )}
         </div>
 
         <div className="result-side">
@@ -543,6 +556,21 @@ export function GameOver({
               <RestartIcon /> {t('Drive again')}
             </button>
           )}
+          {result.distance > 0 && (
+            <div className="result-send">
+              {dare && (
+                <button className="btn btn-challenge" onClick={onChallenge}>
+                  <SwordsIcon /> {t('Challenge a player')}
+                </button>
+              )}
+              <ShareButton
+                className="share-run"
+                label={dare ? t('Share') : t('Share your run')}
+                text={() => runShareText(level, result.distance, result.stars)}
+                url={() => levelLink(result.levelId, result.distance)}
+              />
+            </div>
+          )}
           <div className="btn-row btn-row-even">
             {result.challenge && result.distance <= result.challenge.target ? (
               <button className="btn" onClick={onChallenges}>
@@ -581,6 +609,7 @@ export function ContinueCard({ offer, onContinue, onGiveUp }: { offer: ContinueO
             {num(offer.distance)}
             <span className="unit">{t('m')}</span>
           </div>
+          {offer.ahead && <RecordLeft ahead={offer.ahead} />}
           <p className="sub">{offer.bike ? t('Carry on from here with a full tank and your bike repaired.') : t('Carry on from here with a full tank and your car repaired.')}</p>
         </div>
         <div className="result-side">

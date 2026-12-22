@@ -198,9 +198,12 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
 - **Beating the leader**: the level's record stands on the road as a crowned flag with the leader's name. Driving past
   it sets off a fanfare, fireworks over the road and a "New record!" banner with confetti, and the game-over screen
   says you are No. 1 (a guest who beats it is asked to sign in to keep the record).
+- **Close to a record**: the last kilometre to the level's record counts down in gold under the distance, and a message
+  and a sound say when it begins. In a challenge it's the distance to beat, and without either your own best. When the
+  run ends, the card says how far it still was ("1,420 m to ali's record of 2,630 m"). Rules in `src/game/records.ts`.
 - **Challenges** (the crossed swords on the title screen; a badge counts requests and news since you last looked).
-  Dare a player to beat **your best on a level**: from their name on the leaderboard (the swords next to it), from
-  their profile, or by typing their username. They have 3 days to accept or decline; once they accept they get **24
+  Dare a player to beat **your best on a level**: from the game over card (it picks the level just driven), from their
+  name on the leaderboard (the swords next to it), from their profile, or by typing their username. They have 3 days to accept or decline; once they accept they get **24
   hours**, and every run of theirs on that level that the server counts goes towards it (Save and quit included). The
   first one past your distance wins; if none does in time, you win. The road shows the distance as a flag with your
   name, passing it sets off a "Challenge won!" banner, and the game over card says how it went. Nothing is paid or
@@ -244,7 +247,13 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
   On short screens (a phone held sideways) the menus switch to compact layouts: the level lists and the garage's
   catalog scroll up and down in smaller rows, the game over card has two columns, the sign-in form goes side by side. Screens under about 350 px tall zoom the menus out
   (`--ui-zoom`, set in `main.tsx`) instead of scrolling.
-- All art and sound are generated in code (Canvas 2D and Web Audio), so there are no asset files yet.
+- **The opening**: a picture over the whole screen with the game's name in big letters and a line under it, from the first
+  moment, while the game loads behind it. It stays long enough to read; a tap or a key goes on at once, and so does
+  opening a shared link or an alert. It's written in `index.html`, which also works out the language.
+- **As sharp as the screen**: the race is drawn in the screen's own pixels, up to 3 for each CSS pixel. A phone that can't
+  keep up 50 frames a second with that gets a coarser picture by itself, in steps down to 2 (`src/game/quality.ts`).
+- All art and sound are generated in code (Canvas 2D and Web Audio). The only picture files are the app's icons and the
+  opening's two pictures, which were made from the same art.
 
 ## Where things live
 
@@ -256,6 +265,7 @@ src/
   progress.ts            garage and level actions: buy/select car, buy upgrade, buy a finish, paint, unlock/select level
   links.ts               shared links: making and reading them, the stores' addresses, free runs from a link, sharing
   welcome.ts             a browser guest's welcome bonus
+  opening/               takes the opening (in index.html) away once the game is ready; its pictures and its letters
   net/                   accounts: types.ts (the API, shared with the server), progress.ts (cleaning and merging
                          saves, shared with the server), session.ts (sign-in shared with Tarkib), sync.ts (cloud
                          saves), runs.ts (leaderboard runs), perks.ts (an admin's testing coins), levels.ts (players'
@@ -270,6 +280,8 @@ src/
                          dashboard, start lights, account, leaderboard
   game/
     createGame.ts        Phaser setup (WebGL, falls back to Canvas)
+    quality.ts           how sharp the race is drawn: the screen's pixels, fewer on a phone that's too slow for them
+    records.ts           the records a run goes for, and how far away they are
     scenes/RaceScene.ts  game loop: physics, camera, pickups, damage, bonuses
     world/track.ts       terrain from a seed (hills, climbs, bridges, difficulty stages) + coin, fuel and repair layout
     world/snow.ts        snow that comes with the distance: how hard it falls, how much lies, grip
@@ -326,6 +338,8 @@ android/                 the Android app (Capacitor): app/build.gradle (store fl
   stores set the real prices).
 - **Players' levels:** the editor's ranges, prices and the maker's share in `src/game/userLevels.ts`; how many levels a
   player may make, and how "top rated" weighs few votes, in `server/src/userlevels.ts`.
+- **The picture:** `MAX_DPR` and `MIN_DPR` in `src/config.ts`; how slow is too slow, in `src/game/quality.ts`.
+- **Close to a record:** `RECORD_NEAR` in `src/game/records.ts`.
 - **Challenges:** the time to beat a distance, how long a request waits, how many wins count a day, how many
   challenges a player may have open, and the badges and the wins they take, in `src/net/challengeRules.ts`.
 

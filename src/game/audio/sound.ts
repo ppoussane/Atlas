@@ -22,6 +22,7 @@ export type Sfx =
   | 'light'
   | 'go'
   | 'thunder'
+  | 'near'
   | 'record'
   | 'firework';
 
@@ -247,6 +248,11 @@ class SoundEngine {
         break;
       case 'over':
         this.tone(520, now, 0.7, 'triangle', 0.2, 130);
+        break;
+      case 'near':
+        // Something's coming up: two quick notes, then a higher one that stays.
+        [659, 784].forEach((f, i) => this.tone(f, now + i * 0.1, 0.09, 'square', 0.06));
+        this.tone(1046, now + 0.2, 0.32, 'square', 0.06);
         break;
       case 'record':
         // A little fanfare: da-da-da-daaa, with a chord under the last note.

@@ -15,10 +15,11 @@
         <item name="android:background">@null</item>
     </style>
 
-    <!-- The launch screen, until the game's first frame: its icon on the sky. -->
+    <!-- The launch screen, until the game's page is up: only the sky. Its picture follows at once, over the whole
+         screen (the opening in index.html); the icon here would be a small copy of it first. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

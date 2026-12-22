@@ -21,6 +21,8 @@ import { applyUpgrades } from '../car/upgrades';
 import { groundPart, wrapAngle } from '../car/Vehicle';
 import { challengeDriveLevel, getLevel, starsFor, testDriveLevel, trialDriveLevel, type LevelDef } from '../levels';
 import { fetchLeader, isMine, type Leader } from '../../net/leader';
+import { pictureDetail, timePicture } from '../quality';
+import { RECORD_NEAR, recordAhead, type RecordAhead, type RecordKind, type RecordMark } from '../records';
 import { ChunkManager, type LiveCoin, type LivePickup } from '../world/chunks';
 import { snowCoverAt, snowGripAt } from '../world/snow';
 import { STAGES, Track } from '../world/track';
@@ -64,6 +66,8 @@ function freshRun(cls: CarClass) {
     lowFuelWarned: false,
     beepTimer: 0,
     recordToasted: false,
+    /** The records whose last kilometre the player has been told about. */
+    nearToasted: [] as RecordKind[],
     /** Passed the leaderboard's record (someone else's) in this run. */
     leaderPassed: false,
     /** Passed the distance of the challenge this run is for. */
@@ -120,7 +124,7 @@ export class RaceScene extends Phaser.Scene {
   private trial = false;
   /** A run for a challenge: its id, and whose distance is the one to beat. */
   private rival: { id: number; username: string; distance: number; endsAt: number } | null = null;
-  /** The level's leaderboard record, once the server has said (see net/leader.ts). */
+  /** The level's leaderboard record, once the server has said (see net/leader.ts), when it's somebody else's. */
   private leader: Leader | null = null;
   /** Bumped on every (re)start, so a late answer about the leader doesn't reach the next run. */
   private runToken = 0;
@@ -137,6 +141,8 @@ export class RaceScene extends Phaser.Scene {
   private fxAcc = { rear: 0, front: 0, smoke: 0 };
   private texScale = 1;
   private baseZoom = 1;
+  /** The canvas the scene is laid out for. */
+  private size = { W: 0, H: 0 };
   private zoom = 1;
   private camX = 0;
   private camY = 0;
@@ -146,6 +152,8 @@ export class RaceScene extends Phaser.Scene {
   private timeScale = 1;
   private toastId = 0;
   private offs: (() => void)[] = [];
+  /** Set from asking for a new start line until it's there (startOver). */
+  private upcoming: { autostart: boolean } | null = null;
 
   constructor() {
     super('race');
@@ -153,6 +161,7 @@ export class RaceScene extends Phaser.Scene {
 
   create(data: { autostart?: boolean }): void {
     // Phaser reuses this object on restart, so reset all state here.
+    this.upcoming = null;
     this.mode = 'ready';
     this.save = loadSave();
     const test = testDriveLevel();
@@ -185,6 +194,7 @@ export class RaceScene extends Phaser.Scene {
 
     const W = this.scale.width;
     const H = this.scale.height;
+    this.size = { W, H };
     this.baseZoom = this.fitZoom(W, H);
     this.texScale = Phaser.Math.Clamp(Math.ceil(this.baseZoom * 4) / 4, 1, 2.5);
     if (this.registry.get('texScale') !== this.texScale) {
@@ -214,7 +224,8 @@ export class RaceScene extends Phaser.Scene {
     this.cam.ignore(bg);
 
     this.backdrop = new Backdrop(this, bg, this.theme);
-    this.backdrop.build(W, H);
+    const detail = pictureDetail();
+    this.backdrop.build(W, H, detail);
 
     // Weather (rain, storms, snow) is drawn over everything by a third, unzoomed camera.
     this.weather = null;
@@ -230,7 +241,7 @@ export class RaceScene extends Phaser.Scene {
     }
     if (sky && this.theme.snow) {
       const snow = new Snowfall(this, sky, this.theme.snow, START_X);
-      snow.build(W, H);
+      snow.build(W, H, detail);
       snow.onChange = (kind) => {
         if (this.mode !== 'playing') return;
         if (kind === 'heavy') this.toast(t('Heavy snow! The road is slippery'), 'info');
@@ -241,7 +252,7 @@ export class RaceScene extends Phaser.Scene {
     }
     if (sky && this.theme.weather) {
       const weather = new Weather(this, sky, this.theme.weather, this.level.track.seed);
-      weather.build(W, H);
+      weather.build(W, H, detail);
       weather.onChange = (s) => {
         if (this.mode !== 'playing') return;
         if (s === 'storm') this.toast(t('Downpour! The road is slippery'), 'info');
@@ -279,9 +290,9 @@ export class RaceScene extends Phaser.Scene {
       this.chunks.setLeader(START_X + this.rival.distance, `⚔ ${this.rival.username}`);
     } else if (!this.testDrive) {
       void fetchLeader(this.level.id).then((leader) => {
-        if (token !== this.runToken || !leader || leader.distance < 20) return;
+        if (token !== this.runToken || !leader || leader.distance < 20 || isMine(leader)) return;
         this.leader = leader;
-        if (!isMine(leader)) this.chunks.setLeader(START_X + leader.distance, `★ ${leader.username}`);
+        this.chunks.setLeader(START_X + leader.distance, `★ ${leader.username}`);
       });
     }
 
@@ -316,7 +327,9 @@ export class RaceScene extends Phaser.Scene {
 
     this.offs.push(
       bus.on('ui:start', () => {
-        if (this.mode === 'ready') this.startCountdown();
+        // Pressed while the start line is being set up again (the player's progress just came in, say): that one starts.
+        if (this.upcoming) this.upcoming.autostart = true;
+        else if (this.mode === 'ready') this.startCountdown();
       }),
       bus.on('ui:pause', () => {
         if (this.mode !== 'playing' && this.mode !== 'countdown') return;
@@ -327,9 +340,9 @@ export class RaceScene extends Phaser.Scene {
       bus.on('ui:resume', () => {
         if (this.mode === 'paused') this.mode = this.resumeMode;
       }),
-      bus.on('ui:restart', () => this.scene.restart({ autostart: true })),
+      bus.on('ui:restart', () => this.startOver(true)),
       bus.on('ui:savequit', () => this.saveAndQuit()),
-      bus.on('ui:title', () => this.scene.restart({ autostart: false })),
+      bus.on('ui:title', () => this.startOver(false)),
       bus.on('ui:continue', () => this.carryOn()),
       bus.on('ui:giveup', () => this.giveUp()),
       bus.on('ui:input', (inp) => Object.assign(this.touch, inp)),
@@ -356,7 +369,7 @@ export class RaceScene extends Phaser.Scene {
         setInput: (gas: boolean, brake: boolean) => Object.assign(this.touch, { gas, brake }),
         setRun: (patch: Partial<ReturnType<typeof freshRun>>) => Object.assign(this.run, patch),
         teleport: (x: number) => {
-          this.car.teleport(x, this.track.groundY(x));
+          this.car.placeOnRoad(x, (at) => this.track.groundY(at));
           this.run.maxX = Math.max(this.run.maxX, x);
           this.updateCamera(0, true);
         },
@@ -405,12 +418,15 @@ export class RaceScene extends Phaser.Scene {
           price: this.run.price,
           continues: this.run.continues,
           fps: Math.round(this.game.loop.actualFps),
+          canvas: [this.size.W, this.size.H],
         }),
       };
     }
   }
 
   update(time: number): void {
+    // (This may give the canvas another size, so it goes first.)
+    timePicture(this.game.loop.rawDelta / 1000, this.mode === 'playing');
     // Use the raw frame time: Phaser's smoothed delta is capped at 1/60 s
     // whenever the window loses focus, which would slow the physics down.
     const real = Math.min(this.game.loop.rawDelta / 1000, 0.1);
@@ -498,6 +514,12 @@ export class RaceScene extends Phaser.Scene {
     this.car.drive((playing || waiting) && gasDown, playing && brakeDown, playing && this.run.fuel > 0, PHYSICS_STEP, held, ground);
     this.world.step(PHYSICS_STEP, 8, 3);
     this.afterStep(PHYSICS_STEP);
+  }
+
+  /** Sets the start line up again, for the level and vehicle picked by then. Phaser does it at the next frame, not at once. */
+  private startOver(autostart: boolean): void {
+    this.upcoming = { autostart };
+    this.scene.restart(this.upcoming);
   }
 
   // ---------------------------------------------------------------- start lights
@@ -673,24 +695,53 @@ export class RaceScene extends Phaser.Scene {
         const ahead = `${next.name} hills ahead`;
         this.toast(t(ahead), 'info');
       }
+      // In whole meters, as the run will be counted: a run that ends on a record's own meter hasn't passed it.
+      const distance = Math.floor(run.maxX - START_X);
       const leader = this.leader;
-      if (leader && !run.leaderPassed && !isMine(leader) && run.maxX - START_X > leader.distance) {
+      if (leader && !run.leaderPassed && distance > leader.distance) {
         run.leaderPassed = true;
         this.celebrate('leader', leader);
       }
       const rival = this.rival;
-      if (rival && !run.rivalPassed && run.maxX - START_X > rival.distance) {
+      if (rival && !run.rivalPassed && distance > rival.distance) {
         run.rivalPassed = true;
         this.celebrate('challenge', rival);
       }
-      // (A run carried on after a new best put that in the save: its record is the one from before it.)
-      const record = run.bestBefore >= 0 ? run.bestBefore : this.levelBest;
-      if (!run.recordToasted && record > 20 && run.maxX - START_X > record) {
+      const record = this.ownRecord;
+      if (!run.recordToasted && record > 20 && distance > record) {
         run.recordToasted = true;
         this.toast(t('New record!'), 'bonus');
         sound.play('bonus');
       }
     }
+  }
+
+  /** The player's best on the level to go past. (A run carried on after a new best put that in the save: its record is the one from before it.) */
+  private get ownRecord(): number {
+    return this.run.bestBefore >= 0 ? this.run.bestBefore : this.levelBest;
+  }
+
+  /** The records this run goes for (records.ts); none for a test drive. */
+  private get records(): RecordMark[] {
+    const marks: RecordMark[] = [];
+    if (this.testDrive) return marks;
+    if (this.rival) marks.push({ kind: 'challenge', username: this.rival.username, distance: this.rival.distance });
+    if (this.leader) marks.push({ kind: 'leader', username: this.leader.username, distance: this.leader.distance });
+    if (this.ownRecord > 20) marks.push({ kind: 'own', username: '', distance: this.ownRecord });
+    return marks;
+  }
+
+  /**
+   * Says that the last kilometre to a record has begun, once for each record. Not for one less than a kilometre from
+   * the start: the display counts down to that one all along.
+   */
+  private announce(near: RecordAhead): void {
+    const { nearToasted } = this.run;
+    if (near.distance <= RECORD_NEAR || nearToasted.includes(near.kind)) return;
+    nearToasted.push(near.kind);
+    const n = Math.max(1, Math.round(near.left / 10) * 10);
+    this.toast(near.kind === 'own' ? t('{n} m to your best!', { n }) : t("{n} m to {name}'s record!", { n, name: near.username }), 'bonus');
+    sound.play('near');
   }
 
   private landed(): void {
@@ -769,6 +820,7 @@ export class RaceScene extends Phaser.Scene {
       welcome: run.welcome,
       challenge: this.rival ? { id: this.rival.id, rival: this.rival.username, target: this.rival.distance, endsAt: this.rival.endsAt } : null,
       beatLeader: run.leaderPassed && this.leader ? { username: this.leader.username, distance: this.leader.distance } : null,
+      ahead: recordAhead(distance, this.records),
       continues: run.continues,
       spent: run.spent,
     };
@@ -800,6 +852,7 @@ export class RaceScene extends Phaser.Scene {
       price: this.run.price,
       bank: this.save.bank,
       continues: this.run.continues,
+      ahead: result.ahead,
     });
   }
 
@@ -871,7 +924,7 @@ export class RaceScene extends Phaser.Scene {
       this.endRun('quit');
       if (this.run.result) bus.emit('game:over', this.run.result);
     }
-    this.scene.restart({ autostart: false });
+    this.startOver(false);
   }
 
   // ---------------------------------------------------------------- pickups
@@ -1099,13 +1152,19 @@ export class RaceScene extends Phaser.Scene {
   private onResize(size: Phaser.Structs.Size): void {
     const W = size.width;
     const H = size.height;
+    // (Its scale on the page changes separately, and is announced as a new size too.)
+    if (W === this.size.W && H === this.size.H) return;
+    this.size = { W, H };
     this.bgCam.setSize(W, H);
     this.cam.setSize(W, H);
     this.skyCam?.setSize(W, H);
-    this.weather?.resize(W, H);
-    this.snowfall?.resize(W, H);
+    const detail = pictureDetail();
+    this.backdrop.build(W, H, detail);
+    this.weather?.build(W, H, detail);
+    this.snowfall?.build(W, H, detail);
+    const before = this.baseZoom;
     this.baseZoom = this.fitZoom(W, H);
-    this.backdrop.build(W, H);
+    this.zoom *= this.baseZoom / before;
   }
 
   private fitZoom(W: number, H: number): number {
@@ -1122,9 +1181,13 @@ export class RaceScene extends Phaser.Scene {
   private emitHud(): void {
     const run = this.run;
     const cls = this.car.cls;
+    const distance = Math.max(0, Math.floor(run.maxX - START_X));
+    const near = recordAhead(distance, this.records, RECORD_NEAR);
+    if (near && this.mode === 'playing') this.announce(near);
     bus.emit('game:hud', {
-      distance: Math.max(0, Math.floor(run.maxX - START_X)),
+      distance,
       best: this.levelBest,
+      near,
       coins: run.coins + run.bonus,
       fuel: run.fuel / cls.fuelCapacity,
       health: run.health / cls.health,

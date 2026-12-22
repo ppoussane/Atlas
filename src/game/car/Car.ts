@@ -125,11 +125,6 @@ export class Car extends Vehicle {
     }
   }
 
-  override teleport(x: number, groundY: number): void {
-    super.teleport(x, groundY);
-    this.savePose();
-  }
-
   override placeOnRoad(x: number, ground: (x: number) => number): void {
     super.placeOnRoad(x, ground);
     this.savePose();

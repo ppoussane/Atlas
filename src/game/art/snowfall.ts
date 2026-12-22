@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { mulberry32 } from '../world/rng';
 import { snowfallAt, type SnowSpec } from '../world/snow';
-import { pixelTexture } from './textures';
+import { pixelTexture, tileDensity, type Draw } from './textures';
 
 // Falling snow for levels whose weather comes with the distance driven (Deylaman). Like the rain, it falls in
 // screen space on the weather camera above everything: three layers of flakes (far, middle, near), a white haze
@@ -45,6 +45,8 @@ interface FlakeLayer {
   from: number;
   full: number;
   alpha: number;
+  /** The texture's pixels per unit of the drawing. */
+  density: number;
 }
 
 export class Snowfall {
@@ -75,26 +77,31 @@ export class Snowfall {
     this.sky = this.kind(this.snow);
   }
 
-  /** (Re)builds the flakes and haze for a W x H screen. */
-  build(W: number, H: number): void {
+  /** (Re)builds the flakes and haze for a W x H screen, `detail` times as fine as the one they're designed for (quality.ts). */
+  build(W: number, H: number, detail: number): void {
     for (const o of this.objects) o.destroy();
     this.objects = [];
     this.layers = [];
     const { scene } = this;
-    pixelTexture(scene, 'snow-far', 256, 256, (c) => drawFlakes(c, 256, 51, 70, 1.4, 2.6));
-    pixelTexture(scene, 'snow-mid', 256, 256, (c) => drawFlakes(c, 256, 67, 26, 2.6, 4.2));
-    pixelTexture(scene, 'snow-near', 256, 256, (c) => drawFlakes(c, 256, 83, 9, 4.5, 7.5));
-    this.scale = Math.max(1, H / 700);
+    this.scale = Math.max(1, H / detail / 700);
     this.shade = scene.add.rectangle(0, 0, W, H, 0x4a5868).setOrigin(0, 0).setAlpha(0);
     this.add(this.shade);
-    for (const [key, s, fall, wind, from, full, alpha] of [
-      ['snow-far', 0.9, 55, 70, 0.02, 0.25, 0.9],
-      ['snow-mid', 1.1, 95, 130, 0.12, 0.5, 0.95],
-      ['snow-near', 1.25, 170, 260, 0.45, 0.85, 1],
-    ] as [string, number, number, number, number, number, number][]) {
-      const tile = scene.add.tileSprite(0, 0, W, H, key).setOrigin(0, 0).setTileScale(s * this.scale).setAlpha(0);
+    const flakes: [string, Draw, number, number, number, number, number, number][] = [
+      ['snow-far', (c) => drawFlakes(c, 256, 51, 70, 1.4, 2.6), 0.9, 55, 70, 0.02, 0.25, 0.9],
+      ['snow-mid', (c) => drawFlakes(c, 256, 67, 26, 2.6, 4.2), 1.1, 95, 130, 0.12, 0.5, 0.95],
+      ['snow-near', (c) => drawFlakes(c, 256, 83, 9, 4.5, 7.5), 1.25, 170, 260, 0.45, 0.85, 1],
+    ];
+    for (const [key, draw, size, fall, wind, from, full, alpha] of flakes) {
+      const s = size * this.scale * detail;
+      const density = tileDensity(s);
+      pixelTexture(scene, key, 256, 256, draw, density);
+      const tile = scene.add
+        .tileSprite(0, 0, W, H, key)
+        .setOrigin(0, 0)
+        .setTileScale(s / density)
+        .setAlpha(0);
       this.add(tile);
-      this.layers.push({ tile, fall, wind, from, full, alpha });
+      this.layers.push({ tile, fall, wind, from, full, alpha, density });
     }
     this.haze = scene.add.rectangle(0, 0, W, H, 0xe9eff5).setOrigin(0, 0).setAlpha(0);
     this.add(this.haze);
@@ -116,8 +123,9 @@ export class Snowfall {
     const sway = Math.sin(this.time * 0.9) * 0.35 + Math.sin(this.time * 0.37) * 0.25;
     for (const l of this.layers) {
       const gust = 0.25 + 0.75 * this.snow;
-      l.tile.tilePositionY -= l.fall * (0.8 + 0.5 * this.snow) * this.scale * dt;
-      l.tile.tilePositionX -= l.wind * gust * (0.55 + sway) * this.scale * dt;
+      const px = this.scale * l.density * dt;
+      l.tile.tilePositionY -= l.fall * (0.8 + 0.5 * this.snow) * px;
+      l.tile.tilePositionX -= l.wind * gust * (0.55 + sway) * px;
     }
     this.render();
   }
@@ -137,10 +145,6 @@ export class Snowfall {
       const t = Math.max(0, Math.min(1, (this.snow - l.from) / (l.full - l.from)));
       l.tile.setAlpha(t * l.alpha);
     }
-  }
-
-  resize(W: number, H: number): void {
-    this.build(W, H);
   }
 
   private add(o: Phaser.GameObjects.GameObject): void {

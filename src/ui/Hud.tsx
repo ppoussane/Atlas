@@ -1,11 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { bus, type Celebration, type HudState, type Toast } from '../bus';
 import { num, t } from '../i18n';
 import { Dashboard } from './Dashboard';
 import { CoinIcon, FlagIcon, FuelIcon, PauseIcon, TrophyIcon, WrenchIcon } from './icons';
 import { StartLights } from './StartLights';
 
-const EMPTY: HudState = { distance: 0, best: 0, coins: 0, fuel: 1, health: 1, speedKmh: 0 };
+const EMPTY: HudState = { distance: 0, best: 0, near: null, coins: 0, fuel: 1, health: 1, speedKmh: 0 };
 
 function Gauge({ value, kind, icon }: { value: number; kind: 'fuel' | 'health'; icon: ReactNode }) {
   const pct = Math.max(0, Math.min(1, value));
@@ -14,13 +14,40 @@ function Gauge({ value, kind, icon }: { value: number; kind: 'fuel' | 'health'; 
     <div className={`gauge gauge-${kind} ${low ? 'low' : ''}`}>
       <span className="gauge-icon">{icon}</span>
       <div className="gauge-track">
-        <div className="gauge-fill" style={{ transform: `scaleX(${pct})` }} />
+        {/* In steps of about a pixel: the bar is drawn anew only when it looks different. */}
+        <div className="gauge-fill" style={{ transform: `scaleX(${Math.round(pct * 200) / 200})` }} />
       </div>
     </div>
   );
 }
 
-function Toasts() {
+/** The run's coins; the number jumps as more come in. */
+function Coins({ n }: { n: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const before = useRef(n);
+  useEffect(() => {
+    if (n > before.current) {
+      ref.current?.animate(
+        [
+          { transform: 'scale(1.35)', color: '#ffcf33' },
+          { transform: 'none', color: '#fff' },
+        ],
+        { duration: 250, easing: 'ease-out' },
+      );
+    }
+    before.current = n;
+  }, [n]);
+  return (
+    <div className="coins">
+      <CoinIcon />
+      <span ref={ref} className="bump">
+        {num(n)}
+      </span>
+    </div>
+  );
+}
+
+const Toasts = memo(function Toasts() {
   const [items, setItems] = useState<Toast[]>([]);
   useEffect(
     () =>
@@ -39,12 +66,12 @@ function Toasts() {
       ))}
     </div>
   );
-}
+});
 
 const CONFETTI_COLORS = ['#ffcf33', '#ff5a36', '#2a9df4', '#3ddc5a', '#ff7ad9', '#ffffff'];
 
 /** A run passed the leaderboard's record or a challenge's distance: a banner and a shower of confetti for a few seconds. */
-function CelebrationBanner() {
+const CelebrationBanner = memo(function CelebrationBanner() {
   const [shown, setShown] = useState<(Celebration & { id: number }) | null>(null);
   useEffect(() => {
     let timer = 0;
@@ -65,13 +92,15 @@ function CelebrationBanner() {
         {Array.from({ length: 36 }, (_, i) => (
           <i
             key={i}
-            style={{
-              left: `${(i * 37) % 100}%`,
-              background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-              animationDelay: `${(i % 9) * 0.09}s`,
-              animationDuration: `${2.2 + ((i * 13) % 10) / 10}s`,
-              transform: `rotate(${(i * 47) % 360}deg)`,
-            }}
+            style={
+              {
+                left: `${(i * 37) % 100}%`,
+                background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+                animationDelay: `${(i % 9) * 0.09}s`,
+                animationDuration: `${2.2 + ((i * 13) % 10) / 10}s`,
+                '--turn': `${(i * 47) % 360}deg`,
+              } as CSSProperties
+            }
           />
         ))}
       </div>
@@ -93,7 +122,7 @@ function CelebrationBanner() {
       </div>
     </div>
   );
-}
+});
 
 export function Hud({ onPause, showPause }: { onPause: () => void; showPause: boolean }) {
   const [hud, setHud] = useState<HudState>(EMPTY);
@@ -111,20 +140,21 @@ export function Hud({ onPause, showPause }: { onPause: () => void; showPause: bo
           {num(hud.distance)}
           <span className="unit">{t('m')}</span>
         </div>
-        {hud.best > 0 && (
+        {/* The player's best; within a kilometre of a record, how far it is to that one. */}
+        {hud.near ? (
+          <div key={hud.near.kind} className="best best-near">
+            {hud.near.kind === 'own' ? <FlagIcon /> : <TrophyIcon size={16} />}
+            {hud.near.kind === 'own' ? t('{n} m to your best', { n: hud.near.left }) : t("{n} m to {name}'s record", { n: hud.near.left, name: hud.near.username })}
+          </div>
+        ) : hud.best > 0 ? (
           <div className="best">
             <FlagIcon /> {t('Best {n} m', { n: hud.best })}
           </div>
-        )}
+        ) : null}
       </div>
 
       <div className="hud-right">
-        <div className="coins">
-          <CoinIcon />
-          <span key={hud.coins} className="bump">
-            {num(hud.coins)}
-          </span>
-        </div>
+        <Coins n={hud.coins} />
         {showPause && (
           <button className="icon-btn" onClick={onPause} aria-label={t('Pause')}>
             <PauseIcon />

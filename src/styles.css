@@ -57,7 +57,39 @@ body {
 
 /* ------------------------------------------------------------------ HUD */
 
+/* Layers. Every part of the display keeps a layer of its own the whole time (will-change), whether it moves or not.
+   Without that, anything that moves for a moment (the coin count, the gear, a toast) has the browser put the parts
+   drawn after it on new layers and back again, and a phone can show the road without its dials and pedals meanwhile.
+   For the same reason nothing here blurs what's behind it or casts its shadow with a filter: that has the picture
+   drawn twice, every frame. */
+.gauge,
+.hud-center,
+.coins,
+.bump,
+.hud .icon-btn,
+.dial,
+.dial-needle,
+.shifter,
+.shifter-knob,
+.gear-readout,
+.bike-dash,
+.bike-dash .gear,
+.start-lights,
+.toasts,
+.confetti i,
+.pedal {
+  will-change: transform;
+}
+
+.hud .icon-btn {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .hud {
+  /* A little darker than on the menus, where what's behind is blurred. */
+  --hud-bg: rgba(16, 24, 40, 0.56);
+  --distance-size: clamp(34px, 6vw, 56px);
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -94,6 +126,7 @@ body {
 }
 
 .gauge {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -103,8 +136,6 @@ body {
   color: #fff;
   background: var(--hud-bg);
   border: 1px solid var(--hud-border);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
 }
 
@@ -139,7 +170,6 @@ body {
   height: 100%;
   border-radius: inherit;
   transform-origin: left center;
-  transition: transform 0.15s linear;
 }
 
 .gauge-fuel .gauge-fill {
@@ -154,7 +184,14 @@ body {
   background: linear-gradient(180deg, #ff8f7f, #e8322a);
 }
 
-.gauge.low {
+/* Nearly out: a red ring that comes and goes. */
+.gauge.low::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 3px rgba(255, 77, 61, 0.55);
+  opacity: 0;
   animation: pulse 0.8s ease-in-out infinite;
 }
 
@@ -168,7 +205,7 @@ body {
 
 .distance {
   font-weight: 700;
-  font-size: clamp(34px, 6vw, 56px);
+  font-size: var(--distance-size);
   line-height: 1;
   letter-spacing: 0.5px;
 }
@@ -192,6 +229,24 @@ body {
   background: var(--hud-bg);
 }
 
+/* Within a kilometre of a record: how far it is, in gold instead of the player's best. */
+.best-near {
+  padding: 3px 12px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #3a2a00;
+  background: linear-gradient(180deg, #ffe680, #ffb82e);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  animation: near-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+@keyframes near-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
 .hud-right {
   display: flex;
   justify-content: flex-end;
@@ -211,14 +266,11 @@ body {
   font-size: 22px;
   background: var(--hud-bg);
   border: 1px solid var(--hud-border);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
 }
 
 .bump {
   display: inline-block;
-  animation: bump 0.25s ease-out;
 }
 
 .icon-btn {
@@ -249,9 +301,10 @@ body {
   right: calc(14px + var(--sr));
 }
 
+/* Below the distance and the line under it (the best, or how far a record is). */
 .toasts {
   position: absolute;
-  top: calc(112px + var(--st));
+  top: calc(var(--distance-size) + 56px + var(--st));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -571,6 +624,26 @@ kbd {
   text-align: center;
 }
 
+/* How far the run was from the record ahead of it. */
+.record-left {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  text-wrap: balance;
+  color: #6b4300;
+  background: #fff0c2;
+}
+
+.record-left svg {
+  flex: none;
+}
+
 .reason {
   display: inline-flex;
   align-self: center;
@@ -784,7 +857,12 @@ html.typing .rotate-hint {
     height: 24px;
   }
   .toasts {
-    top: calc(80px + var(--st));
+    top: calc(var(--distance-size) + 48px + var(--st));
+    gap: 5px;
+  }
+  .toast {
+    padding: 4px 14px;
+    font-size: 17px;
   }
 }
 
@@ -792,9 +870,7 @@ html.typing .rotate-hint {
 
 @keyframes pulse {
   50% {
-    box-shadow:
-      0 0 0 3px rgba(255, 77, 61, 0.55),
-      0 4px 14px rgba(0, 0, 0, 0.15);
+    opacity: 1;
   }
 }
 
@@ -1405,12 +1481,44 @@ html.typing .rotate-hint {
   gap: clamp(4px, 1vw, 12px);
   transform: translateX(-50%);
   pointer-events: none;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
 }
 
 .dial {
+  position: relative;
   width: clamp(96px, 13vw, 156px);
   height: clamp(96px, 13vw, 156px);
+}
+
+/* The shadows of the dials and the shifter: from just inside their edges, under the drawing. */
+.dial::before,
+.shifter-box::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 2%;
+  border-radius: 50%;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+
+.shifter-box::before {
+  inset: 4%;
+  border-radius: 14%;
+}
+
+.dial > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A slim box around the needle and its cap (see Dial): turning around the dial's middle, it stays inside the dial. */
+.dial > .dial-needle {
+  position: absolute;
+  top: 44%;
+  left: 44%;
+  width: 45%;
+  height: 12%;
+  transform-origin: 13.333% 50%;
 }
 
 .tick {
@@ -1478,9 +1586,23 @@ html.typing .rotate-hint {
   margin-bottom: 6px;
 }
 
-.shifter svg {
+.shifter-box {
+  position: relative;
+  width: 100%;
+}
+
+.shifter-box > svg {
+  display: block;
   width: 100%;
   height: auto;
+}
+
+.shifter-box > .shifter-knob {
+  position: absolute;
+  top: 40%;
+  left: 40%;
+  width: 20%;
+  height: 20%;
 }
 
 .shifter-plate {
@@ -1521,6 +1643,7 @@ html.typing .rotate-hint {
   color: #ffb02e;
   background: #0b0c0f;
   border: 2px solid #9aa1ab;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
   text-shadow: 0 0 10px rgba(255, 176, 46, 0.7);
   transition: transform 0.12s;
 }
@@ -1544,6 +1667,8 @@ html.typing .rotate-hint {
   display: block;
   width: clamp(230px, 31vw, 360px);
   height: auto;
+  border-radius: 7.9% / 18.6%;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
 }
 
 .bike-dash .housing {
@@ -2794,7 +2919,10 @@ html.typing .rotate-hint {
   .free-banner {
     font-size: 15px;
   }
+}
 
+/* The end of a run: on laptops too, where what there is to say doesn't fit one above the other. */
+@media (max-height: 560px), (max-height: 960px) and (min-width: 760px) {
   .card-result {
     flex-direction: row;
     align-items: center;
@@ -2900,6 +3028,14 @@ html.typing .rotate-hint {
   .teaser {
     display: none;
   }
+  .record-left {
+    padding: 2px 12px;
+    font-size: 14px;
+  }
+  .btn.rank-cta {
+    padding: 3px 10px;
+    font-size: 13px;
+  }
   .level-name {
     font-size: 15px;
   }
@@ -2926,6 +3062,13 @@ html.typing .rotate-hint {
   .levels .btn-drive {
     padding: 7px 16px;
     font-size: 15px;
+  }
+}
+
+/* The smallest phones: the card after a guest's first run has the most to say. */
+@media (max-height: 370px) {
+  .card-result > .result-main {
+    gap: 5px;
   }
 }
 
@@ -3874,9 +4017,11 @@ html.typing .rotate-hint {
 }
 
 @keyframes confetti-fall {
+  from {
+    transform: rotate(var(--turn, 0deg));
+  }
   to {
-    top: 106%;
-    transform: translateX(40px) rotate(560deg);
+    transform: translate(40px, calc(100vh + 30px)) rotate(560deg);
   }
 }
 
@@ -4489,18 +4634,45 @@ html.typing .rotate-hint {
   color: var(--blue);
 }
 
-.btn-share {
+.btn-share,
+.btn-challenge {
   color: #fff;
   background: linear-gradient(180deg, #4fb4ff, var(--blue));
   box-shadow: 0 4px 0 var(--blue-dark);
 }
 
-.btn-share:active {
+.btn-share:active,
+.btn-challenge:active {
   box-shadow: 0 1px 0 var(--blue-dark);
 }
 
-.share-run {
-  align-self: center;
+/* After a run: dare another player, and share it. */
+.result-send {
+  display: flex;
+  gap: 10px;
+}
+
+.result-send .btn {
+  flex: auto;
+}
+
+/* (Both on one line, in Persian too. On phones all buttons are smaller already.) */
+@media (min-height: 461px) {
+  .result-send .btn {
+    padding-inline: 12px;
+    font-size: 16px;
+  }
+}
+
+.btn-challenge + .share-run {
+  flex: none;
+  color: var(--ink);
+  background: #eef2f7;
+  box-shadow: 0 4px 0 #cfd6e0;
+}
+
+.btn-challenge + .share-run:active {
+  box-shadow: 0 1px 0 #cfd6e0;
 }
 
 .level-heading-row {
@@ -5076,6 +5248,22 @@ html.typing .rotate-hint {
   grid-template-columns: 1fr 2fr;
 }
 
+/* On a phone held sideways, all of it down to the send button. */
+@media (max-height: 460px) {
+  .challenge-form {
+    gap: 7px;
+    padding: 8px 14px 10px;
+  }
+  .challenge-form h3 {
+    font-size: 16px;
+    line-height: 1.3;
+  }
+  .challenge-form .sub {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+}
+
 .challenge-levels {
   display: flex;
   flex-wrap: wrap;
@@ -5216,6 +5404,13 @@ html[dir='rtl'] .player-suggestions li {
 
 .challenge-outcome svg {
   vertical-align: -3px;
+}
+
+.challenge-outcome .record-left {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
 }
 
 .challenge-outcome .sub {
@@ -5538,7 +5733,7 @@ html[dir='rtl'] .player-suggestions li {
 }
 
 /* Short screens: the two halves side by side, as on the game over card. */
-@media (max-height: 560px) {
+@media (max-height: 560px), (max-height: 960px) and (min-width: 760px) {
   .card-continue {
     width: min(620px, 96vw);
   }

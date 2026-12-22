@@ -20,10 +20,32 @@ let settled: { distance: number; coins: number; reason: RaceEndReason } | null =
 /** The server's answer for the latest run, if it came. */
 export const lastRunRank = (): RunRank | null => last;
 
+/** The latest run's report, while it's on its way to the server. */
+let report: Promise<unknown> | null = null;
+/** How long to wait for it (ms): with a connection this bad, what the server knows already has to do. */
+const REPORT_WAIT = 6000;
+
+/**
+ * Waits until the run that just ended has reached the server, if it's still on its way: for what the server knows about
+ * it, such as the levels a challenge can be set on (the ones with a counted run).
+ */
+export async function runReported(): Promise<void> {
+  if (report) await Promise.race([report, new Promise((done) => setTimeout(done, REPORT_WAIT))]);
+}
+
 let started = false;
 
 /** Finishes a run on the server; null when it couldn't be counted (offline, or not believable). */
-async function finish(run: Promise<number | null>, levelId: string, body: { distance: number; coins: number; reason: RaceEndReason }): Promise<RaceRunResult | null> {
+function finish(run: Promise<number | null>, levelId: string, body: { distance: number; coins: number; reason: RaceEndReason }): Promise<RaceRunResult | null> {
+  const sent = send(run, levelId, body);
+  report = sent;
+  void sent.then(() => {
+    if (report === sent) report = null;
+  });
+  return sent;
+}
+
+async function send(run: Promise<number | null>, levelId: string, body: { distance: number; coins: number; reason: RaceEndReason }): Promise<RaceRunResult | null> {
   const runId = await run;
   if (runId === null || !currentAccount()) return null;
   try {
