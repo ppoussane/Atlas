@@ -390,8 +390,20 @@ body {
   transition: fill-opacity 0.08s;
 }
 
-.pedal.down .pedal-pad {
+.pedal.down .pedal-pad,
+.pedals.cue .pedal-pad {
   fill-opacity: 0.45;
+}
+
+/* Both together, now: the second start light. */
+.pedals.cue .pedal:not(.down) {
+  animation: pedal-cue 0.16s ease-in-out infinite alternate;
+}
+
+@keyframes pedal-cue {
+  to {
+    transform: scale(1.08);
+  }
 }
 
 .pedal-label {
@@ -1901,13 +1913,26 @@ html.typing .rotate-hint {
   color: #fff;
   text-shadow:
     0 2px 0 rgba(0, 0, 0, 0.3),
+    0 0 5px rgba(10, 20, 40, 0.7),
     0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+/* On a plate while it says what to do: the start gantry behind it is chequered, with a sign and lamps of its own. */
+.start-lights:not(.go) .lights-text:not(:empty) {
+  padding: 2px 14px;
+  border-radius: 12px;
+  background: rgba(21, 24, 32, 0.78);
 }
 
 .start-lights.go .lights-text {
   font-size: clamp(34px, 6vw, 60px);
   color: #b6ffbf;
   animation: pop-in 0.3s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.start-lights.take-off .lights-text {
+  font-size: clamp(28px, 4.6vw, 50px);
+  color: #ffd23f;
 }
 
 /* --------------------------------------------------------------- levels */

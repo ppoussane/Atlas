@@ -23,6 +23,7 @@ export interface GearboxInput {
   stopped: boolean;
   reverse: boolean;
   freeRev: boolean; // waiting at the start lights: engine revs, wheels don't turn
+  hold?: boolean; // taking off: in 1st until that's over, then catchUp() finds the gear
 }
 
 export const GEAR_RATIOS = [3.3, 2.15, 1.55, 1.18, 0.95];
@@ -112,7 +113,7 @@ export class Gearbox {
       // No shifting up while the wheel spins (a front-drive car starting up a steep hill, where the weight leaves its
       // front wheels) or while the car rolls backwards: the car isn't going as fast as its wheel, and a higher gear
       // would pull less, with the power cut while the clutch is open on top, so on a hill it would roll back.
-      if (!s.airborne && this.cooldown === 0 && this.shiftTimer === 0) {
+      if (!s.airborne && !s.hold && this.cooldown === 0 && this.shiftTimer === 0) {
         const k = Math.max(1, redline / 7000);
         const wheelRpm = this.rpmFor(Math.max(0, s.wheelOmega));
         const up = Math.min(redline - 150, lerp(3300 * k, redline - 250, s.throttle) + (s.uphill ? 450 * k : 0));
@@ -125,6 +126,18 @@ export class Gearbox {
     }
     const rate = s.freeRev ? 6 : 14;
     this.rpm += (Math.min(redline, target) - this.rpm) * (1 - Math.exp(-dt * rate));
+  }
+
+  /**
+   * After a take-off, straight into the gear for the speed the vehicle has by now: held in 1st with its wheels far
+   * ahead of it, it would have to go through the gears one by one, braked by the engine in each.
+   */
+  catchUp(groundOmega: number): void {
+    let gear = this.gear;
+    while (gear < this.count && this.rpmFor(groundOmega, gear) > this.redline * 0.8) gear++;
+    if (gear === this.gear) return;
+    this.gear = gear - 1;
+    this.shift(1);
   }
 
   /** What the gear display shows: R, N or the gear number. */

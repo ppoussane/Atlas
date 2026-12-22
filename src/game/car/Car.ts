@@ -22,6 +22,8 @@ export class Car extends Vehicle {
   private readonly under: Phaser.GameObjects.Image | null;
   private readonly body: Phaser.GameObjects.Image;
   private readonly wheels: [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
+  /** Over the wheels, as clear as they spin on the spot: the same ones blurred. */
+  private readonly blurs: [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
   private readonly swingarm: { img: Phaser.GameObjects.Image; len: number } | null = null;
   private readonly fork: Phaser.GameObjects.Image | null = null;
   /**
@@ -53,6 +55,7 @@ export class Car extends Vehicle {
       layer.add(this.archClip.add);
     }
     this.wheels = [img(tex.wheel), img(tex.wheel)];
+    this.blurs = [img(tex.spin), img(tex.spin)];
     if (this.archClip) layer.add(this.archClip.remove);
     if (def.kind === 'bike' && tex.swingarm && tex.fork) {
       this.swingarm = { img: img(tex.swingarm), len: swingarmGeometry(def).len };
@@ -104,6 +107,9 @@ export class Car extends Vehicle {
         this.under?.setPosition(x, y).setRotation(a);
         this.archClip?.add.setPosition(x, y).setRotation(a);
         this.archClip?.remove.setPosition(x, y).setRotation(a);
+      } else {
+        const blur = this.blurs[i - 1].setPosition(x, y).setRotation(a);
+        blur.setAlpha(Math.min(1, this.wheelspin(i === 1 ? 'rear' : 'front') * 1.5));
       }
     }
     if (this.def.kind === 'bike' && this.swingarm && this.fork) {
@@ -131,7 +137,7 @@ export class Car extends Vehicle {
   }
 
   private get sprites(): Phaser.GameObjects.Image[] {
-    const list = [this.body, ...this.wheels];
+    const list = [this.body, ...this.wheels, ...this.blurs];
     if (this.under) list.push(this.under);
     if (this.swingarm) list.push(this.swingarm.img);
     if (this.fork) list.push(this.fork);

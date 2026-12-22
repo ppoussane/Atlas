@@ -46,6 +46,7 @@ see "Coins for money").
 | Gas | → or D (also ↑ / W) | right pedal |
 | Rear (slows the car, then drives it backwards) | ← or A (also ↓ / S) | left pedal |
 | Tilt in the air | gas = lean back, rear = lean forward | same pedals |
+| Take off at the start | gas and rear together while the second light is on, then keep the gas down | same pedals |
 | Pause | Esc or P | pause button |
 
 The pause menu has **Save and quit**: the run ends where it is and keeps its coins and distance (a best still counts,
@@ -167,6 +168,10 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
   to 10,000,000 coins when the game starts (`GET /api/race/perks`), to try every vehicle, upgrade and level.
 - **Start lights**: three lights turn red one by one, then all three go green and the car can go. You can rev
   the engine while you wait.
+- **Take-off** (تیک‌آف): with the second light on, both pedals together make the driven wheels spin on the spot, squealing
+  and smoking. Still spinning when the third light comes on, they earn a take-off: on green the vehicle shoots off with
+  its wheels spinning, and is about 5 m further after two seconds than from a normal start. The lights say which pedals,
+  and the pedals light up. Rules in `src/game/takeoff.ts`, physics in `src/game/car/Vehicle.ts`.
 - **Repair toolboxes** (blue) on the track restore the car to full health, like fuel cans refill the tank.
   You get a warning when the body drops below 30%.
 - Real suspension (sprung wheel joints), air control, engine sound that follows RPM with a different voice per car.
@@ -282,6 +287,7 @@ src/
     createGame.ts        Phaser setup (WebGL, falls back to Canvas)
     quality.ts           how sharp the race is drawn: the screen's pixels, fewer on a phone that's too slow for them
     records.ts           the records a run goes for, and how far away they are
+    takeoff.ts           the trick of the start lights: which pedals, and when
     scenes/RaceScene.ts  game loop: physics, camera, pickups, damage, bonuses
     world/track.ts       terrain from a seed (hills, climbs, bridges, difficulty stages) + coin, fuel and repair layout
     world/snow.ts        snow that comes with the distance: how hard it falls, how much lies, grip
@@ -340,6 +346,9 @@ android/                 the Android app (Capacitor): app/build.gradle (store fl
   player may make, and how "top rated" weighs few votes, in `server/src/userlevels.ts`.
 - **The picture:** `MAX_DPR` and `MIN_DPR` in `src/config.ts`; how slow is too slow, in `src/game/quality.ts`.
 - **Close to a record:** `RECORD_NEAR` in `src/game/records.ts`.
+- **Take-off:** how fast the wheels spin, how long it lasts and how hard it pushes are the `SPIN_…` and `TAKEOFF_…` numbers
+  in `src/game/car/Vehicle.ts`; how exact the player has to be, in `src/game/takeoff.ts`; the tyres' squeal is
+  `makeSquealBuffer` in `src/game/audio/sound.ts`, and `SQUEAL` there is how loud it gets.
 - **Challenges:** the time to beat a distance, how long a request waits, how many wins count a day, how many
   challenges a player may have open, and the badges and the wins they take, in `src/net/challengeRules.ts`.
 

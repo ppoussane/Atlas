@@ -23,6 +23,7 @@ import { challengeDriveLevel, getLevel, starsFor, testDriveLevel, trialDriveLeve
 import { fetchLeader, isMine, type Leader } from '../../net/leader';
 import { pictureDetail, timePicture } from '../quality';
 import { RECORD_NEAR, recordAhead, type RecordAhead, type RecordKind, type RecordMark } from '../records';
+import { TakeOff } from '../takeoff';
 import { ChunkManager, type LiveCoin, type LivePickup } from '../world/chunks';
 import { snowCoverAt, snowGripAt } from '../world/snow';
 import { STAGES, Track } from '../world/track';
@@ -112,6 +113,7 @@ export class RaceScene extends Phaser.Scene {
   private fxFront!: Phaser.GameObjects.Layer;
   private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
   private smoke!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private tyreSmoke!: Phaser.GameObjects.Particles.ParticleEmitter;
   private mud!: Phaser.GameObjects.Particles.ParticleEmitter;
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
   private twinkles!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -133,12 +135,14 @@ export class RaceScene extends Phaser.Scene {
   private cls: CarClass = getCar(this.save.selected).cls;
   private run = freshRun(this.cls);
   private touch = { gas: false, brake: false };
+  /** The trick of the start lights: both pedals, spinning wheels and off. */
+  private takeOff = new TakeOff();
   /** Carried on after the run ended: the car waits on its brakes until the player drives (or brakes). */
   private hold = false;
   private impact = { body: 0, cabin: 0, wheel: 0, stop: 0, x: 0, y: 0 };
   private hitCooldown = 0;
   private landCooldown = 0;
-  private fxAcc = { rear: 0, front: 0, smoke: 0 };
+  private fxAcc = { rear: 0, front: 0, smoke: 0, tyres: 0 };
   private texScale = 1;
   private baseZoom = 1;
   /** The canvas the scene is laid out for. */
@@ -181,11 +185,12 @@ export class RaceScene extends Phaser.Scene {
     this.cls = applyUpgrades(model.cls, levelsFor(this.save, model.cls.id));
     this.run = freshRun(this.cls);
     this.touch = { gas: false, brake: false };
+    this.takeOff = new TakeOff();
     this.hold = false;
     this.impact = { body: 0, cabin: 0, wheel: 0, stop: 0, x: 0, y: 0 };
     this.hitCooldown = 0;
     this.landCooldown = 0;
-    this.fxAcc = { rear: 0, front: 0, smoke: 0 };
+    this.fxAcc = { rear: 0, front: 0, smoke: 0, tyres: 0 };
     this.acc = 0;
     this.hudTimer = 0;
     this.timeScale = 1;
@@ -336,6 +341,7 @@ export class RaceScene extends Phaser.Scene {
         this.resumeMode = this.mode;
         this.mode = 'paused';
         sound.setEngine(false, this.car.rpm, 0);
+        sound.setSqueal(0);
       }),
       bus.on('ui:resume', () => {
         if (this.mode === 'paused') this.mode = this.resumeMode;
@@ -352,6 +358,7 @@ export class RaceScene extends Phaser.Scene {
       this.offs.forEach((off) => off());
       this.scale.off('resize', this.onResize, this);
       sound.setEngine(false, 900, 0);
+      sound.setSqueal(0);
       sound.setRain(0);
       this.weather?.destroy();
       this.snowfall?.destroy();
@@ -478,6 +485,7 @@ export class RaceScene extends Phaser.Scene {
     // Motorcycles rev much higher: the engine sound works on the same scale as a car's, at a higher pitch.
     const soundRpm = car.rpm * Math.min(1, 7000 / this.cls.redline);
     sound.setEngine(engineOn, soundRpm, car.throttle, this.cls.enginePitch, gearNum, car.gearbox.shifting);
+    sound.setSqueal(engineOn ? Math.max(car.wheelspin('rear'), car.wheelspin('front')) : 0);
     telemetry.rpm = engineOn || this.mode === 'paused' ? car.rpm : 0;
     telemetry.speedKmh = Math.abs(car.forwardSpeed) * 3.6;
     telemetry.gear = car.gearLabel;
@@ -506,6 +514,9 @@ export class RaceScene extends Phaser.Scene {
     const brakeDown = this.touch.brake || k.LEFT.isDown || k.A.isDown || k.DOWN.isDown || k.S.isDown;
 
     this.car.savePose();
+    if (waiting) this.takeOff.wait(this.lightsShown, gasDown, brakeDown, PHYSICS_STEP);
+    else if (playing && this.takeOff.go(gasDown, PHYSICS_STEP)) this.shootOff();
+    this.car.burnout = waiting && this.takeOff.spinning;
     // At the lights you can rev the engine, but the car stays put until green. Carried on after the run ended, it
     // stays put until the player drives; and while the player decides whether to, it doesn't roll away either.
     if (this.hold && (gasDown || brakeDown)) this.hold = false;
@@ -545,7 +556,8 @@ export class RaceScene extends Phaser.Scene {
       this.countdown = 0;
       this.setLamps(3, true);
       sound.play('go');
-      bus.emit('game:lights', { lit: 3, green: true, show: true });
+      // Still spinning, so the next step takes off (step()): it says so right away.
+      bus.emit('game:lights', { lit: 3, green: true, show: true, takeOff: this.takeOff.spinning });
       return;
     }
     if (lit !== this.lightsShown) {
@@ -554,6 +566,13 @@ export class RaceScene extends Phaser.Scene {
       if (lit > 0) sound.play('light');
       bus.emit('game:lights', { lit, green: false, show: true });
     }
+  }
+
+  /** Off the line with the wheels spinning, a reward for both pedals at the lights. */
+  private shootOff(): void {
+    this.car.takeOff();
+    this.cam.shake(260, 0.005, true);
+    bus.emit('game:lights', { lit: 3, green: true, show: true, takeOff: true });
   }
 
   /** Keeps the green lights on for a moment after the start, then hides them. */
@@ -1051,6 +1070,17 @@ export class RaceScene extends Phaser.Scene {
       scale: { start: 0.14, end: 0.55 },
       alpha: { start: 0.32, end: 0 },
     });
+    // Smoke off spinning tyres: it stays behind, spreads as it rises, and thins out.
+    this.tyreSmoke = this.add.particles(0, 0, 'cloudpuff', {
+      emitting: false,
+      lifespan: { min: 600, max: 1500 },
+      speedX: { min: -230, max: -20 },
+      speedY: { min: -120, max: -25 },
+      scale: { start: 0.35, end: 2.2 },
+      alpha: { start: 0.3, end: 0 },
+      tint: [0xffffff, 0xf1f4f8, 0xdde3ea, 0xc9d1db],
+      gravityY: -20,
+    });
     this.sparks = this.add.particles(0, 0, 'spark', {
       emitting: false,
       lifespan: { min: 250, max: 550 },
@@ -1068,7 +1098,8 @@ export class RaceScene extends Phaser.Scene {
       scale: { start: 0.45, end: 0 },
     });
     this.fxBack.add([this.dust, this.mud, this.smoke]);
-    this.fxFront.add([this.sparks, this.twinkles]);
+    // In front of the car, or a front-driven one would hide its own smoke.
+    this.fxFront.add([this.tyreSmoke, this.sparks, this.twinkles]);
   }
 
   private emitFx(dt: number): void {
@@ -1093,7 +1124,17 @@ export class RaceScene extends Phaser.Scene {
         if (this.track.dirtAt(p.x)) this.mud.emitParticleAt(p.x * PPM, (p.y + r * 0.85) * PPM, n + 1);
         else this.dust.emitParticleAt(p.x * PPM, (p.y + r * 0.85) * PPM, n);
       }
+      // A burnout and a take-off: smoke as well.
+      this.fxAcc.tyres += car.wheelspin(tag) * 65 * dt;
+      if (this.fxAcc.tyres >= 1) {
+        const n = Math.floor(this.fxAcc.tyres);
+        this.fxAcc.tyres -= n;
+        const p = w.getPosition();
+        this.tyreSmoke.emitParticleAt((p.x - r * 0.4) * PPM, (p.y + r * 0.7) * PPM, n);
+      }
     }
+    // The whole car trembles while its wheel spins on the spot.
+    if (car.burnout && !this.cam.shakeEffect.isRunning) this.cam.shake(90, 0.0015);
     if (this.mode !== 'over' || this.run.result?.reason !== 'fuel') {
       this.fxAcc.smoke += (2.5 + car.throttle * 15) * dt;
       if (this.fxAcc.smoke >= 1) {

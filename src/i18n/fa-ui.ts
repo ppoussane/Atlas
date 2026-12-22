@@ -345,6 +345,8 @@ export const FA_UI: Record<string, string> = {
     '{left} ترمز و دنده‌عقب {dot} {right} گاز {dot} در هوا با همین کلیدها بچرخ {dot} {esc} توقف',
   'GO!': 'حرکت!',
   'Get ready…': 'آماده…',
+  'REAR + GAS!': 'گاز و ترمز با هم!',
+  'TAKE-OFF!': 'تیک‌آف!',
   'RPM ×1000': 'دور ×۱۰۰۰',
   'km/h': 'کیلومتر بر ساعت',
   'GEAR': 'دنده',

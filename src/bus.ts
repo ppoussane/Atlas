@@ -27,6 +27,8 @@ export interface Lights {
   lit: number; // how many lamps are on (0-3)
   green: boolean; // all three green: go!
   show: boolean;
+  /** Green, and the car takes off with its wheels spinning (game/takeoff.ts). */
+  takeOff?: boolean;
 }
 
 export interface RunResult {

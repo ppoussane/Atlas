@@ -32,11 +32,13 @@ function Pedal({ kind }: { kind: 'gas' | 'brake' }) {
   );
 }
 
-/** On-screen pedals for touch screens (hidden on desktop by CSS). */
+/** On-screen pedals for touch screens (hidden on desktop by CSS). At the second start light they ask to be pressed. */
 export function Pedals() {
+  const [cue, setCue] = useState(false);
   useEffect(() => () => bus.emit('ui:input', { gas: false, brake: false }), []);
+  useEffect(() => bus.on('game:lights', (l) => setCue(l.lit === 2)), []);
   return (
-    <div className="pedals">
+    <div className={`pedals ${cue ? 'cue' : ''}`}>
       <Pedal kind="brake" />
       <Pedal kind="gas" />
     </div>

@@ -43,6 +43,28 @@ const CRAWL_MAX = 1.5;
 const CRAWL_FREE = 1.5;
 const CRAWL_DONE = 0.5;
 
+/**
+ * Taking off (game/takeoff.ts has the rules). At the start lights the driven wheel can spin on the spot while the other
+ * one's brake holds the vehicle: its tread runs at SPIN_SPEED (m/s) with SPIN_GRIP of the tyre's grip, turned by
+ * SPIN_TORQUE of the engine's. On green it shoots off for up to TAKEOFF_TIME seconds with its driven wheels still
+ * spinning, down to SPIN_END by then, on TAKEOFF_TORQUE times the engine's torque; it's over early once the vehicle goes
+ * nearly as fast as its wheels.
+ */
+const SPIN_SPEED = 16;
+const SPIN_END = 11;
+const SPIN_GRIP = 0.3;
+const SPIN_TORQUE = 0.5;
+const TAKEOFF_TIME = 0.9;
+const TAKEOFF_TORQUE = 1.6;
+/**
+ * Spinning tyres alone hardly beat a normal start where only one axle drives, so there's a push on top, for each unit of
+ * tyre grip (m/s²). All of it together makes a second's worth of driving about 3 m/s faster than a normal start, for
+ * every vehicle and with any upgrades. A motorcycle gets more of its kick from the push and less from its tyre, which
+ * would lift the front wheel right over the rider.
+ */
+const TAKEOFF_PUSH = { car: 3, bike: 5 };
+const TAKEOFF_GRIP = { car: 1, bike: 0.8 };
+
 /** An angle as -180..180 degrees (in radians), whatever number of full turns it has gone through. */
 export const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -79,6 +101,10 @@ export class Vehicle {
   private stuckTime = 0;
   private crawlPush = 0;
   private crawlFree = 0;
+  /** Waiting at the start lights with the driven wheel spinning on the spot (see TAKEOFF_TIME). */
+  burnout = false;
+  /** Seconds of a take-off still to go (0: none). */
+  private takeOffLeft = 0;
 
   constructor(
     protected readonly world: World,
@@ -130,9 +156,28 @@ export class Vehicle {
     return this.gearbox.rpm;
   }
 
+  /** Shooting off the line with the wheels spinning (see TAKEOFF_TIME). */
+  get takingOff(): boolean {
+    return this.takeOffLeft > 0;
+  }
+
+  /** The wheel the gearbox follows: the one that gets most of the power. */
+  private get rearDriven(): boolean {
+    return this.cls.rearShare >= 0.5;
+  }
+
+  /** How hard a wheel spins on the road in a burnout or a take-off (0..1), for its smoke and squeal. */
+  wheelspin(wheel: 'rear' | 'front'): number {
+    if ((!this.burnout && !this.takingOff) || this.contacts[wheel] === 0) return 0;
+    const w = wheel === 'rear' ? this.wheelRear : this.wheelFront;
+    const slip = w.getAngularVelocity() * this.def.wheelRadius - this.speed;
+    return Math.max(0, Math.min(1, slip / SPIN_SPEED));
+  }
+
   /**
    * Applies driver input for one physics step.
-   * `held` = waiting at the start lights: the engine revs but the wheels stay braked.
+   * `held` = waiting at the start lights: the engine revs but the wheels stay braked (all but the driven one in a
+   * burnout).
    * `ground` = the road's angle under the rear wheel (radians, same sense as the chassis angle: uphill is negative).
    */
   drive(gas: boolean, brake: boolean, canDrive: boolean, dt: number, held = false, ground = 0): void {
@@ -144,7 +189,7 @@ export class Vehicle {
     this.forwardSpeed = forward;
     const airborne = this.airborne;
     const stopped = Math.abs(forward) < 0.4;
-    const reversing = !held && brake && canDrive && forward <= 1.2;
+    const reversing = !held && brake && !gas && canDrive && forward <= 1.2; // with both pedals down, the gas wins
 
     let throttleIn = 0;
     if (held) throttleIn = gas ? 1 : 0;
@@ -152,8 +197,11 @@ export class Vehicle {
     else if (reversing) throttleIn = 0.6;
     this.throttle += (throttleIn - this.throttle) * (1 - Math.exp(-dt * 8));
 
-    const driven = cls.rearShare >= 0.5 ? this.wheelRear : this.wheelFront;
+    const driven = this.rearDriven ? this.wheelRear : this.wheelFront;
     const dv = driven.getLinearVelocity();
+    const burnout = held && this.burnout;
+    if (this.takeOffLeft > 0) this.takeOffStep(gas && canDrive && !held, forward, dt);
+    this.setGrip(driven, burnout ? SPIN_GRIP : this.takingOff ? TAKEOFF_GRIP[this.def.kind] : 1);
     gearbox.update(dt, {
       wheelOmega: driven.getAngularVelocity(),
       groundOmega: (dv.x * Math.cos(ground) + dv.y * Math.sin(ground)) / r,
@@ -163,8 +211,9 @@ export class Vehicle {
       stopped,
       reverse: reversing,
       freeRev: held,
+      hold: this.takingOff,
     });
-    this.gearLabel = held ? 'N' : gearbox.label(stopped, throttleIn);
+    this.gearLabel = burnout ? '1' : held ? 'N' : gearbox.label(stopped, throttleIn);
 
     let speed = 0;
     let torque = cls.rollResist * 2;
@@ -175,6 +224,11 @@ export class Vehicle {
       speed = gearbox.maxWheelSpeed();
       torque = cls.torque * gearbox.torqueFactor() * this.wheelieControl(wrapAngle(a - ground), airborne);
       split = cls.rearShare;
+      if (this.takingOff) {
+        speed = Math.max(speed, this.treadSpeed / r);
+        torque *= TAKEOFF_TORQUE;
+        if (!airborne) this.push(cls.grip * TAKEOFF_PUSH[this.def.kind]);
+      }
     } else if (brake) {
       // A motorcycle brakes and backs up with its rear wheel only: the front wheel would lock on landing (the same
       // pedal leans the bike forward in the air) and throw the rider over the bars.
@@ -192,6 +246,11 @@ export class Vehicle {
     this.jointFront.setMotorSpeed(speed);
     this.jointRear.setMaxMotorTorque(torque * split);
     this.jointFront.setMaxMotorTorque(torque * (1 - split));
+    if (burnout) {
+      const spinning = this.rearDriven ? this.jointRear : this.jointFront;
+      spinning.setMotorSpeed(SPIN_SPEED / r);
+      spinning.setMaxMotorTorque(cls.torque * SPIN_TORQUE);
+    }
 
     this.crawlOut(gas && canDrive && !held, forward, airborne, Math.cos(a - ground) > 0.5, dt);
 
@@ -206,6 +265,40 @@ export class Vehicle {
         this.chassis.applyTorque(dir * cls.airTorque, true);
       }
     }
+  }
+
+  /** Green, after a burnout: off the line with the wheels still spinning. */
+  takeOff(): void {
+    this.takeOffLeft = TAKEOFF_TIME;
+  }
+
+  /** How fast the driven wheels' tread runs at this point of a take-off (m/s). */
+  private get treadSpeed(): number {
+    return SPIN_END + (SPIN_SPEED - SPIN_END) * (this.takeOffLeft / TAKEOFF_TIME);
+  }
+
+  private takeOffStep(gas: boolean, forward: number, dt: number): void {
+    this.takeOffLeft -= dt;
+    if (gas && this.takeOffLeft > 0 && forward < this.treadSpeed * 0.92) return;
+    this.takeOffLeft = 0;
+    this.gearbox.catchUp(forward / this.def.wheelRadius);
+  }
+
+  /** A tyre with this share of its grip, on what it touches already as well. */
+  private setGrip(wheel: Body, share: number): void {
+    const tyre = wheel.getFixtureList();
+    // The friction between two surfaces is the square root of both of theirs multiplied.
+    const friction = this.cls.grip * share * share;
+    if (!tyre || tyre.getFriction() === friction) return;
+    tyre.setFriction(friction);
+    for (let c = wheel.getContactList(); c; c = c.next) c.contact.resetFriction();
+  }
+
+  /** Pushes the vehicle forward (m/s²), at its centre so that it doesn't tip. */
+  private push(accel: number): void {
+    const mass = this.chassis.getMass() + this.wheelRear.getMass() + this.wheelFront.getMass();
+    const a = this.chassis.getAngle();
+    this.chassis.applyForceToCenter(new Vec2(Math.cos(a) * mass * accel, Math.sin(a) * mass * accel), true);
   }
 
   /** Pushes a vehicle that's stuck on with the gas down (see STUCK_TIME). */
@@ -227,10 +320,7 @@ export class Vehicle {
       this.crawling = false;
       return;
     }
-    if (airborne) return;
-    const mass = this.chassis.getMass() + this.wheelRear.getMass() + this.wheelFront.getMass();
-    const a = this.chassis.getAngle();
-    this.chassis.applyForceToCenter(new Vec2(Math.cos(a) * mass * accel, Math.sin(a) * mass * accel), true);
+    if (!airborne) this.push(accel);
   }
 
   /**
@@ -274,7 +364,7 @@ export class Vehicle {
     this.stop();
   }
 
-  /** Stops the vehicle where it is: no speed or spin left, and no push out of a stuck place going. */
+  /** Stops the vehicle where it is: no speed or spin left, and no push or take-off going. */
   stop(): void {
     for (const b of [this.chassis, this.wheelRear, this.wheelFront]) {
       b.setLinearVelocity(new Vec2(0, 0));
@@ -285,6 +375,7 @@ export class Vehicle {
     this.stuckTime = 0;
     this.crawlPush = 0;
     this.crawlFree = 0;
+    this.takeOffLeft = 0;
   }
 
   /** World position (meters) of a point given in chassis coordinates. */
