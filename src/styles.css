@@ -5830,10 +5830,13 @@ html[dir='rtl'] .player-suggestions li {
   grid-column: 1 / -1;
 }
 
-/* The arrow is drawn here: the system's own sits right at the edge of a round corner. */
+/* The arrow is drawn here: the system's own sits right at the edge of a round corner. A menu cuts off what falls outside
+   its line, and Persian letters hang lower than the English font's line: a taller line, with less padding around it. */
 .report-form select {
   width: 100%;
+  padding-block: 7px;
   padding-inline-end: 38px;
+  line-height: 28px;
   text-overflow: ellipsis;
   appearance: none;
   background: #fff
@@ -5864,6 +5867,9 @@ html[dir='rtl'] .player-suggestions li {
   }
   .report-form {
     gap: 8px 12px;
+  }
+  .report-form select {
+    padding-block: 4px;
   }
   .report-body .board-note {
     margin: 14px 0;
