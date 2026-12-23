@@ -2133,10 +2133,16 @@ html.typing .rotate-hint {
   align-items: flex-end;
 }
 
-.title-corner-row {
+.title-corner-row,
+.title-corner-more {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* The sound switch at the edge in Persian too, the bug reports after it. */
+[dir='rtl'] .title-corner-more {
+  flex-direction: row-reverse;
 }
 
 .pill-btn {
@@ -2394,7 +2400,9 @@ html.typing .rotate-hint {
   color: var(--ink-soft);
 }
 
-.field input {
+.field input,
+.field select,
+.field textarea {
   padding: 11px 14px;
   border: 2px solid #d6dde7;
   border-radius: 12px;
@@ -2407,12 +2415,15 @@ html.typing .rotate-hint {
   transition: border-color 0.15s;
 }
 
-.field input:focus {
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
   border-color: var(--blue);
 }
 
 /* An example, light enough not to pass for something already typed in. */
-.field input::placeholder {
+.field input::placeholder,
+.field textarea::placeholder {
   font-weight: 400;
   color: #a9b4c4;
   opacity: 1;
@@ -2694,7 +2705,9 @@ html.typing .rotate-hint {
     width: 26px;
     height: 26px;
   }
-  .field input {
+  .field input,
+  .field select,
+  .field textarea {
     padding: 8px 12px;
   }
   .board-levels {
@@ -5602,6 +5615,36 @@ html[dir='rtl'] .player-suggestions li {
   color: var(--ink-soft);
 }
 
+/* An answered bug report: the whole answer, then the start of what the player had written. */
+.note-tall {
+  align-items: start;
+}
+
+.note-answer,
+.note-asked {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-answer {
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.note-asked {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-block: 4px 2px;
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid #d6dde7;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 .note-actions {
   display: flex;
   align-items: center;
@@ -5748,6 +5791,7 @@ html[dir='rtl'] .player-suggestions li {
     top: calc(60px + var(--st));
   }
   .note-text,
+  .note-answer,
   .note-toast {
     font-size: 14px;
   }
@@ -5757,6 +5801,72 @@ html[dir='rtl'] .player-suggestions li {
   }
   .notes-alerts-text span {
     font-size: 12px;
+  }
+}
+
+/* ------------------------------------------------------------------ reporting a bug (ui/Report.tsx) */
+
+.garage.report {
+  width: min(680px, 100%);
+  height: auto;
+  max-height: min(700px, 100%);
+}
+
+.report-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px 18px;
+  scrollbar-width: thin;
+}
+
+.report-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px 14px;
+}
+
+.report-wide {
+  grid-column: 1 / -1;
+}
+
+/* The arrow is drawn here: the system's own sits right at the edge of a round corner. */
+.report-form select {
+  width: 100%;
+  padding-inline-end: 38px;
+  text-overflow: ellipsis;
+  appearance: none;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 9l7 7 7-7' fill='none' stroke='%23566079' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    right 13px center / 15px no-repeat;
+}
+
+[dir='rtl'] .report-form select {
+  background-position-x: 13px;
+}
+
+.report-form textarea {
+  min-height: 74px;
+  line-height: 1.45;
+  resize: none;
+}
+
+.report-next {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+@media (max-height: 460px) {
+  .report-body {
+    padding: 8px 14px 12px;
+  }
+  .report-form {
+    gap: 8px 12px;
+  }
+  .report-body .board-note {
+    margin: 14px 0;
   }
 }
 

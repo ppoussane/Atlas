@@ -328,7 +328,9 @@ export class RaceScene extends Phaser.Scene {
 
     this.makeEmitters();
 
-    this.keys = this.input.keyboard!.addKeys('RIGHT,LEFT,UP,DOWN,W,A,S,D') as Record<string, Phaser.Input.Keyboard.Key>;
+    // (`false`: the page gets these keys too. Phaser would keep them for the game, and W, A, S, D, the Persian letters
+    // on the same keys and the arrows would do nothing in a text box over it.)
+    this.keys = this.input.keyboard!.addKeys('RIGHT,LEFT,UP,DOWN,W,A,S,D', false) as Record<string, Phaser.Input.Keyboard.Key>;
 
     this.offs.push(
       bus.on('ui:start', () => {

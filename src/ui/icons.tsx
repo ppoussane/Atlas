@@ -353,6 +353,24 @@ export function GearIcon({ size = 20 }: P) {
   );
 }
 
+/** A beetle: bug reports. */
+export function BugIcon({ size = 20 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M8.2 7.4a3.8 3.8 0 0 1 7.6 0z" fill="currentColor" />
+      <path d="M6.8 8.8h10.4v6a5.2 5.2 0 0 1-10.4 0z" fill="currentColor" />
+      <path
+        d="M9.2 4.4L7.6 2.6M14.8 4.4l1.6-1.8M6.4 10.8L3.4 8.9M17.6 10.8l3-1.9M6.4 14H2.8M17.6 14h3.6M7.2 17.2l-2.8 2.4M16.8 17.2l2.8 2.4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <path d="M12 10v9" stroke="rgba(0,0,0,0.3)" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
 export function BellIcon({ size = 20 }: P) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">

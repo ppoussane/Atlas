@@ -24,6 +24,7 @@ import { Leaderboard } from './ui/Leaderboard';
 import { Levels } from './ui/Levels';
 import { NotificationsScreen, NotificationToasts } from './ui/Notifications';
 import { KeyHint, Pedals } from './ui/Pedals';
+import { ReportScreen } from './ui/Report';
 import { ContinueCard, GameOver, PauseMenu, RotateHint, TitleScreen } from './ui/Screens';
 import { Landing, SharedLevel } from './ui/SharedLink';
 
@@ -42,7 +43,8 @@ type Screen =
   | 'link'
   | 'creator'
   | 'challenges'
-  | 'notifications';
+  | 'notifications'
+  | 'report';
 
 /** Menus shown over the game's start line (the scene waits behind them, ready to go). */
 const AT_START: readonly Screen[] = ['title', 'account', 'leaderboard', 'landing', 'link', 'challenges', 'notifications'];
@@ -76,6 +78,8 @@ export function App() {
   // The level the leaderboard opens on (null: the one being played).
   const [boardLevel, setBoardLevel] = useState<string | null>(null);
   const [notesBack, setNotesBack] = useState<Screen>('title');
+  // Reporting a bug: from the title, or a paused run, which waits.
+  const [reportBack, setReportBack] = useState<'title' | 'paused'>('title');
   const [coinsBack, setCoinsBack] = useState<Screen>('title');
   const [creatorBack, setCreatorBack] = useState<Screen>('title');
   const [creatorId, setCreatorId] = useState(0);
@@ -335,6 +339,13 @@ export function App() {
     setScreen('notifications');
   }, []);
 
+  const openReport = useCallback((from: 'title' | 'paused') => {
+    // (A paused run's sound stays off.)
+    if (from === 'title') sound.unlock();
+    setReportBack(from);
+    setScreen('report');
+  }, []);
+
   /** A notification that popped up, tapped: the challenges for news of one, otherwise the list. */
   const openNote = useCallback(
     (n: RaceNotification | null) => {
@@ -404,10 +415,13 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', onHide);
   }, [screen, pause]);
 
+  /** A bug is being reported from a paused run: it stays as it is behind the form. */
+  const reportInRun = screen === 'report' && reportBack === 'paused';
+
   return (
     <div className="app">
       <PhaserView />
-      {(screen === 'playing' || screen === 'paused') && <Hud onPause={pause} showPause={screen === 'playing'} />}
+      {(screen === 'playing' || screen === 'paused' || reportInRun) && <Hud onPause={pause} showPause={screen === 'playing'} />}
       {screen === 'playing' && (
         <>
           <Pedals />
@@ -428,10 +442,20 @@ export function App() {
           onAccount={() => openAccount('title')}
           onCoins={() => openCoins('title')}
           onMute={toggleMute}
+          onReport={() => openReport('title')}
         />
       )}
       {screen === 'paused' && (
-        <PauseMenu muted={muted} canSave={testDriveLevel() === null} onResume={resume} onRestart={restart} onSaveQuit={saveAndQuit} onTitle={toTitle} onMute={toggleMute} />
+        <PauseMenu
+          muted={muted}
+          canSave={testDriveLevel() === null}
+          onResume={resume}
+          onRestart={restart}
+          onSaveQuit={saveAndQuit}
+          onTitle={toTitle}
+          onMute={toggleMute}
+          onReport={() => openReport('paused')}
+        />
       )}
       {screen === 'continue' && offer && <ContinueCard offer={offer} onContinue={carryOn} onGiveUp={giveUp} />}
       {screen === 'over' && result && (
@@ -517,6 +541,7 @@ export function App() {
           onLeaderboard={(levelId) => openLeaderboard('notifications', levelId)}
         />
       )}
+      {screen === 'report' && <ReportScreen inRun={reportInRun} onBack={() => back(reportBack)} onAccount={() => openAccount('report')} />}
       <NotificationToasts hold={!NOTES_POP_UP.includes(screen)} onOpen={openNote} />
       {notice && (
         <div key={notice.id} className="menu-toast" role="status">

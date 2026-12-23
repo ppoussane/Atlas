@@ -1,8 +1,10 @@
 // Notifications (net/notifications.ts): the bell on the title screen with the unread count, the list it opens, and
 // the new ones popping up over the menus. Each says what happened in a sentence, with a way to act on it: the
-// challenges, or driving the level whose record was broken (or its leaderboard).
+// challenges, or driving the level whose record was broken (or its leaderboard). The answer to a bug report shows in
+// full in the list, under what the player had written.
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { findCar } from '../game/car/carData';
 import { LEVELS } from '../game/levels';
 import { isUserLevelId } from '../game/userLevels';
 import { num, t } from '../i18n';
@@ -12,11 +14,11 @@ import { drivable } from '../net/levels';
 import { noteWords } from '../net/noteWords';
 import { knownNotifications, loadNotifications, markNotificationsRead, onNotifications, takeFresh, unreadNotifications } from '../net/notifications';
 import { pushState, turnPushOff, turnPushOn, type PushState } from '../net/push';
-import type { RaceNotification } from '../net/types';
+import type { RaceNotification, RaceReportAnswer } from '../net/types';
 import { loadSave } from '../storage';
 import { useAccount } from './Account';
 import { challengeLevelName } from './Challenges';
-import { BellIcon, ChevronIcon, PlayIcon, SwordsIcon, TrophyIcon, UserIcon } from './icons';
+import { BellIcon, BugIcon, ChevronIcon, PlayIcon, SwordsIcon, TrophyIcon, UserIcon } from './icons';
 import { errorText } from './Levels';
 
 /** Between the details on a line (a middle dot; Persian has its comma). */
@@ -64,7 +66,38 @@ function tone(n: RaceNotification): 'good' | 'bad' | 'quiet' | 'plain' {
 }
 
 function NoteIcon({ n }: { n: RaceNotification }) {
-  return <span className={`note-icon note-${tone(n)}`}>{n.kind === 'record_beaten' ? <TrophyIcon size={18} /> : <SwordsIcon size={18} />}</span>;
+  const challenge = n.kind.startsWith('challenge_');
+  return (
+    <span className={`note-icon note-${tone(n)}`}>
+      {challenge ? <SwordsIcon size={18} /> : n.kind === 'record_beaten' ? <TrophyIcon size={18} /> : n.kind === 'report_answered' ? <BugIcon size={20} /> : <BellIcon size={18} />}
+    </span>
+  );
+}
+
+/** An answered bug report in the list: the whole answer, and what it's about. */
+function AnsweredReport({ report }: { report: RaceReportAnswer }) {
+  return (
+    <>
+      <p className="note-text">
+        <strong>{t('Your bug report was answered')}</strong>
+      </p>
+      <p className="note-answer" dir="auto">
+        {report.answer}
+      </p>
+      <p className="note-asked" dir="auto">
+        {report.message}
+      </p>
+    </>
+  );
+}
+
+/** The level and the vehicle a report was about, after the time. */
+function reportAbout(n: RaceNotification): string {
+  const car = n.report?.carId ? findCar(n.report.carId) : null;
+  return [n.levelId ? challengeLevelName({ levelId: n.levelId, level: n.level }) : '', car ? t(car.body.name) : '']
+    .filter(Boolean)
+    .map((s) => SEP + s)
+    .join('');
 }
 
 /** Top-left on the title screen, for signed-in players: the bell, with how many notifications are unread. */
@@ -239,12 +272,13 @@ export function NotificationsScreen({
           {account && notes && notes.length > 0 && (
             <ul className="notes-list">
               {notes.map((n) => (
-                <li key={n.id} className={`note ${fresh.has(n.id) ? 'note-new' : ''}`}>
+                <li key={n.id} className={`note ${fresh.has(n.id) ? 'note-new' : ''}${n.report ? ' note-tall' : ''}`}>
                   <NoteIcon n={n} />
                   <div className="note-body">
-                    <p className="note-text">{noteText(n)}</p>
+                    {n.report ? <AnsweredReport report={n.report} /> : <p className="note-text">{noteText(n)}</p>}
                     <span className="note-time">
                       {timeAgo(n.createdAt, now)}
+                      {n.report && reportAbout(n)}
                       {n.kind === 'challenge_held' && !n.flag && (
                         <>
                           {SEP}
@@ -268,9 +302,11 @@ export function NotificationsScreen({
                         )}
                       </>
                     ) : (
-                      <button className="btn btn-small" onClick={onChallenges}>
-                        <SwordsIcon size={16} /> {t('Challenges')}
-                      </button>
+                      n.kind.startsWith('challenge_') && (
+                        <button className="btn btn-small" onClick={onChallenges}>
+                          <SwordsIcon size={16} /> {t('Challenges')}
+                        </button>
+                      )
                     )}
                   </div>
                 </li>

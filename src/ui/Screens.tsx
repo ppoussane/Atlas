@@ -24,6 +24,7 @@ import { runShareText, ShareButton } from './Share';
 import { StoreButtons } from './SharedLink';
 import {
   BikeIcon,
+  BugIcon,
   CarIcon,
   CoinIcon,
   FlagIcon,
@@ -70,6 +71,7 @@ export function TitleScreen({
   onAccount,
   onCoins,
   onMute,
+  onReport,
 }: {
   save: SaveData;
   muted: boolean;
@@ -82,6 +84,7 @@ export function TitleScreen({
   onAccount: () => void;
   onCoins: () => void;
   onMute: () => void;
+  onReport: () => void;
 }) {
   const [first, ...rest] = t(GAME_TITLE).split(' ');
   const car = getCar(save.selected);
@@ -142,7 +145,7 @@ export function TitleScreen({
         </p>
         <p className="hint hint-touch">{t('Right pedal: gas · Left pedal: rear')}</p>
       </div>
-      {/* Top left, clear of the title card: account, notifications, leaderboard, challenges, language; sound below them. */}
+      {/* Top left, clear of the title card: account, notifications, leaderboard, challenges, language; sound and bug reports below them. */}
       <div className="title-corner">
         <div className="title-corner-row">
           <AccountButton onClick={onAccount} />
@@ -154,7 +157,13 @@ export function TitleScreen({
           <ChallengesButton onClick={onChallenges} />
           <LanguageButton />
         </div>
-        <SoundSwitch muted={muted} onMute={onMute} />
+        <div className="title-corner-more">
+          <SoundSwitch muted={muted} onMute={onMute} />
+          <button className="pill-btn" onClick={onReport}>
+            <BugIcon size={20} />
+            <span>{t('Report a bug')}</span>
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -271,6 +280,7 @@ export function PauseMenu({
   onSaveQuit,
   onTitle,
   onMute,
+  onReport,
 }: {
   muted: boolean;
   canSave: boolean;
@@ -279,6 +289,7 @@ export function PauseMenu({
   onSaveQuit: () => void;
   onTitle: () => void;
   onMute: () => void;
+  onReport: () => void;
 }) {
   return (
     <div className="overlay overlay-dim">
@@ -292,6 +303,9 @@ export function PauseMenu({
         </button>
         <button className="btn" onClick={onMute}>
           <SoundIcon muted={muted} /> {muted ? t('Sound off') : t('Sound on')}
+        </button>
+        <button className="btn" onClick={onReport}>
+          <BugIcon size={22} /> {t('Report a bug')}
         </button>
         {canSave ? (
           <button className="btn btn-ghost" onClick={onSaveQuit}>

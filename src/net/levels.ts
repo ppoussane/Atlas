@@ -45,6 +45,11 @@ export function myLevels(): RaceLevelInfo[] {
   return account ? read(account.user.id) : [];
 }
 
+let stopped = false;
+
+/** Whether an admin has stopped the signed-in player from making levels, as the server last said. */
+export const levelsStopped = (): boolean => stopped;
+
 const listeners = new Set<() => void>();
 
 /** Calls `fn` when the player's own or bought levels change. */
@@ -86,14 +91,17 @@ export async function refreshMyLevels(): Promise<void> {
   const account = currentAccount();
   if (!account) return apply([]);
   const all: RaceLevelInfo[] = [];
+  let mayNotMake = false;
   for (const sort of ['mine', 'bought'] as const) {
     for (let offset = 0; all.length < KEEP; offset += 50) {
       const page = await api.levels(sort, offset, 50);
       all.push(...page.levels);
+      if (sort === 'mine') mayNotMake = !!page.stopped;
       if (page.levels.length < 50) break;
     }
   }
   if (currentAccount()?.user.id !== account.user.id) return; // signed out or in as someone else meanwhile
+  stopped = mayNotMake;
   write(account.user.id, all);
   apply(all);
 }
@@ -106,6 +114,7 @@ export function startLevels(): void {
   started = true;
   apply(myLevels());
   onAccountChange(() => {
+    stopped = false;
     apply(myLevels());
     void refreshMyLevels().catch(() => undefined);
   });

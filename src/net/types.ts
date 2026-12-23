@@ -28,11 +28,15 @@
 // POST /api/race/challenges/:id/cancel           -> RaceChallenge       (the challenger, until it's accepted)
 //
 // Notifications (signed in; the game's side in net/notifications.ts):
-// GET  /api/race/notifications                   -> RaceNotificationList (ends what time has ended in challenges first)
+// GET  /api/race/notifications?reports=1         -> RaceNotificationList (ends what time has ended in challenges first;
+//                                                   without reports=1, as games from before bug reports ask, no report_answered)
 // POST /api/race/notifications/read RaceNotificationsRead -> RaceNotificationsUnread
 // GET  /api/race/push -> RacePushKey (the key browsers sign up for alerts with; null: this server sends none)
 // POST /api/race/push RacePushSubscription -> 204 (alerts on in this browser, for the signed-in player)
 // POST /api/race/push/remove RacePushRemove -> 204 (alerts off in this browser; works signed out too)
+//
+// Bug reports (signed in; an admin answers in the admin panel, and the answer comes back as a notification):
+// POST /api/race/reports          RaceReportCreate -> RaceReportSent    (201; 429 past REPORTS_PER_HOUR)
 //
 // Coins for money (Cafe Bazaar and Myket in-app purchases; see net/store.ts):
 // GET  /api/race/store                           -> RaceStoreInfo
@@ -172,6 +176,8 @@ export interface RaceLevelInfo {
   myRating: number | null;
   /** Coins its creator got from it (shown to the creator only, else 0). */
   earned: number;
+  /** Only on the viewer's own hidden levels: an admin unpublished it, so they can't list it again. */
+  unpublished?: true;
 }
 
 /** top: best rated first; new: newest first; mine: the viewer's own; bought: the ones the viewer bought. */
@@ -181,6 +187,8 @@ export interface RaceLevelList {
   levels: RaceLevelInfo[];
   /** How many levels the list has in all (for paging). */
   total: number;
+  /** Only with `sort=mine`: an admin has stopped the viewer from making levels. */
+  stopped?: true;
 }
 
 /** A player who makes levels, as anyone sees them: GET /api/race/creators/:id (404 creator_not_found). */
@@ -262,9 +270,18 @@ export interface RaceChallengeWin {
  *   sent; `flag`: the win counts towards their badges.
  * - challenge_missed: their time to beat `actor`'s `theirs` ran out (their best try `mine`, null for none).
  * - record_beaten: `actor` went past their best on the level, `mine`, with `theirs`; `flag`: that was the level's record.
+ * - report_answered: an admin answered the bug they reported (`report`; there is no `actor`).
  */
 export type RaceNotificationKind =
-  'challenge_received' | 'challenge_accepted' | 'challenge_declined' | 'challenge_expired' | 'challenge_beaten' | 'challenge_held' | 'challenge_missed' | 'record_beaten';
+  | 'challenge_received'
+  | 'challenge_accepted'
+  | 'challenge_declined'
+  | 'challenge_expired'
+  | 'challenge_beaten'
+  | 'challenge_held'
+  | 'challenge_missed'
+  | 'record_beaten'
+  | 'report_answered';
 
 export interface RaceNotification {
   /** Newer ones have higher ids. */
@@ -278,6 +295,8 @@ export interface RaceNotification {
   mine: number | null;
   theirs: number | null;
   flag: boolean;
+  /** report_answered: the player's report (about `levelId`, if it was about a level) and the answer. */
+  report: RaceReportAnswer | null;
   createdAt: string;
   read: boolean;
 }
@@ -292,6 +311,8 @@ export interface RaceNotificationList {
 export interface RaceNotificationsRead {
   /** Marks the player's notifications up to this id read. */
   upTo: number;
+  /** The game shows answers to bug reports too: they're read as well. (Games from before them don't send this.) */
+  reports?: true;
 }
 
 export interface RaceNotificationsUnread {
@@ -312,6 +333,31 @@ export interface RacePushSubscription {
 /** A browser where alerts go off. */
 export interface RacePushRemove {
   endpoint: string;
+}
+
+// ---------------------------------------------------------------- bug reports
+
+/** A bug a player reports: what went wrong, and where. */
+export interface RaceReportCreate {
+  /** One of the game's levels or a player's ("u12"); null: not about a level. */
+  levelId: string | null;
+  /** The vehicle; null: not about one. */
+  carId: string | null;
+  /** REPORT_MIN to REPORT_MAX characters (see reportRules.ts). */
+  message: string;
+}
+
+export interface RaceReportSent {
+  id: number;
+}
+
+/** A player's report and the admin's answer, in the notification that tells them about it. */
+export interface RaceReportAnswer {
+  id: number;
+  carId: string | null;
+  /** What the player wrote. */
+  message: string;
+  answer: string;
 }
 
 export interface RaceCreatorProfile {

@@ -32,6 +32,8 @@ import type {
   RacePushSubscription,
   RacePurchase,
   RacePurchaseResult,
+  RaceReportCreate,
+  RaceReportSent,
   RaceRunFinish,
   RaceRunResult,
   RaceRunStart,
@@ -156,11 +158,16 @@ export const api = {
    */
   sendChallenge: (body: RaceChallengeCreate): Promise<RaceChallenge> => call<RaceChallenge>('POST', '/race/challenges', body, { timeoutMs: 20000 }),
   answerChallenge: (id: number, action: 'accept' | 'decline' | 'cancel'): Promise<RaceChallenge> => call<RaceChallenge>('POST', `/race/challenges/${id}/${action}`),
-  /** The player's latest notifications (the server first ends what time has ended in their challenges). */
-  notifications: (): Promise<RaceNotificationList> => call<RaceNotificationList>('GET', '/race/notifications'),
+  /**
+   * The player's latest notifications (the server first ends what time has ended in their challenges). `reports=1`: this
+   * game knows about answers to bug reports, which the server keeps from older ones.
+   */
+  notifications: (): Promise<RaceNotificationList> => call<RaceNotificationList>('GET', '/race/notifications?reports=1'),
   /** The player has seen their notifications up to `upTo`. */
   readNotifications: (upTo: number): Promise<RaceNotificationsUnread> =>
-    call<RaceNotificationsUnread>('POST', '/race/notifications/read', { upTo } satisfies RaceNotificationsRead),
+    call<RaceNotificationsUnread>('POST', '/race/notifications/read', { upTo, reports: true } satisfies RaceNotificationsRead),
+  /** Reports a bug: an admin's answer comes back as a notification. */
+  reportBug: (report: RaceReportCreate): Promise<RaceReportSent> => call<RaceReportSent>('POST', '/race/reports', report, { timeoutMs: 15000 }),
   pushKey: (): Promise<RacePushKey> => call<RacePushKey>('GET', '/race/push', undefined, { token: null }),
   pushOn: (subscription: RacePushSubscription): Promise<unknown> => call('POST', '/race/push', subscription),
   pushOff: (endpoint: string): Promise<unknown> => call('POST', '/race/push/remove', { endpoint } satisfies RacePushRemove, { token: null }),

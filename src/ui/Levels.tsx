@@ -7,7 +7,7 @@ import { isUserLevelId } from '../game/userLevels';
 import { isFa, num, t } from '../i18n';
 import { levelLink, share } from '../links';
 import { api, ApiFailure } from '../net/api';
-import { buyLevel, drivable, levelDef, myLevels, onMyLevels, refreshMyLevels, rememberLevel } from '../net/levels';
+import { buyLevel, drivable, levelDef, levelsStopped, myLevels, onMyLevels, refreshMyLevels, rememberLevel } from '../net/levels';
 import type { RaceLevelInfo, RaceLevelSort } from '../net/types';
 import { selectLevel, unlockLevel } from '../progress';
 import { loadSave, type SaveData } from '../storage';
@@ -637,11 +637,19 @@ function MyList({
   setNotice: (n: Notice | null) => void;
 }) {
   const [levels, setLevels] = useState<RaceLevelInfo[]>(myLevels);
+  const [stopped, setStopped] = useState(levelsStopped);
   const [loading, setLoading] = useState(signedIn);
   const [busy, setBusy] = useState<string | null>(null);
   const box = useScrollToSelected(levels.length > 0);
 
-  useEffect(() => onMyLevels(() => setLevels(myLevels())), []);
+  useEffect(
+    () =>
+      onMyLevels(() => {
+        setLevels(myLevels());
+        setStopped(levelsStopped());
+      }),
+    [],
+  );
   useEffect(() => {
     if (!signedIn) return;
     setLoading(true);
@@ -688,13 +696,17 @@ function MyList({
   const bought = levels.filter((l) => !l.mine);
   return (
     <div className="level-list" ref={box}>
-      <button className="level-new" onClick={onNew}>
-        <span className="level-new-plus">+</span>
-        <span className="level-new-text">
-          <strong>{t('Make a new level')}</strong>
-          <span className="muted">{t('Choose the place, hills, mud, gravity and price')}</span>
-        </span>
-      </button>
+      {stopped ? (
+        <p className="reset-note">{t('An admin has stopped you from making levels.')}</p>
+      ) : (
+        <button className="level-new" onClick={onNew}>
+          <span className="level-new-plus">+</span>
+          <span className="level-new-text">
+            <strong>{t('Make a new level')}</strong>
+            <span className="muted">{t('Choose the place, hills, mud, gravity and price')}</span>
+          </span>
+        </button>
+      )}
       {made.length > 0 && (
         <h3 className="level-heading level-heading-row">
           <span>{t('Made by you')}</span>
@@ -711,7 +723,9 @@ function MyList({
           onPick={onPick}
           extra={
             <div className="level-earned">
-              <span className={`pill ${info.status === 'published' ? 'pill-on' : 'pill-off'}`}>{info.status === 'published' ? t('Listed') : t('Hidden')}</span>
+              <span className={`pill ${info.status === 'published' ? 'pill-on' : 'pill-off'}`}>
+                {info.status === 'published' ? t('Listed') : info.unpublished ? t('Unpublished by an admin') : t('Hidden')}
+              </span>
               <span>
                 <CoinIcon size={14} /> {t('{n} earned', { n: info.earned })}
               </span>
@@ -733,9 +747,11 @@ function MyList({
                   url={() => levelLink(info.id)}
                 />
               )}
-              <button className="btn btn-ghost btn-small" disabled={busy !== null} onClick={() => void toggleListed(info)}>
-                {busy === info.id ? '…' : info.status === 'published' ? t('Hide') : t('List')}
-              </button>
+              {!info.unpublished && (
+                <button className="btn btn-ghost btn-small" disabled={busy !== null} onClick={() => void toggleListed(info)}>
+                  {busy === info.id ? '…' : info.status === 'published' ? t('Hide') : t('List')}
+                </button>
+              )}
             </>
           }
         />

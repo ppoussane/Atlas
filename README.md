@@ -236,8 +236,9 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
   towards 3 until a level has a few votes) or newest; opening one costs its price, and **its maker gets half**. Players
   rate a level (1 to 5 stars) after driving it. The server does the buying: it takes the coins from the account's saved
   progress, and only at the price the player was shown (if the maker changed it meanwhile, the player sees the new
-  price first). A player may have 30 levels and make 5 a day; they can hide their own levels, and admins can
-  remove any (admin panel, Jaddeh page). Bought and own levels are kept on the device, so they play offline too.
+  price first). A player may have 30 levels and make 5 a day; they can hide their own levels. Admins
+  can rename, unpublish or remove any, and stop a player from making more (admin panel, Jaddeh's pages): Mine says so.
+  Bought and own levels are kept on the device, so they play offline too.
 - **Makers' profiles**: a maker's name on a players' level (in the lists and on a shared level) opens their profile:
   when they joined, their listed levels best rated first, how often those were opened and played, and their average
   rating (`GET /api/race/creators/:id`). Mine has "Your profile", to see yours as others do.
@@ -258,6 +259,10 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
 - **Coins for money** (the coin store: the + on the coins, anywhere): packs of 3,000 to 120,000 coins, bought in the
   Android app through **Cafe Bazaar** or **Myket**. The server checks each purchase with the store before adding the
   coins (see "Coins for money" below). The web game shows the packs but has no store.
+- **Bug reports** ("Report a bug" on the title screen and in the pause menu, for signed-in players): what went wrong,
+  with the level and the vehicle (the ones being played, unless the player picks others). An admin answers in the admin
+  panel, and the answer comes back as a **notification**. At most 10 an hour; the lengths are in
+  `src/net/reportRules.ts`.
 - React menus and HUD over the Phaser canvas: title, garage, pause, game over, toasts, touch pedals, "rotate your phone" hint.
   On short screens (a phone held sideways) the menus switch to compact layouts: the level lists and the garage's
   catalog scroll up and down in smaller rows, the game over card has two columns, the sign-in form goes side by side. Screens under about 350 px tall zoom the menus out
@@ -292,7 +297,8 @@ src/
   telemetry.ts           live rpm, speed and gear for the dashboard
   App.tsx, ui/           menus, HUD, pedals, garage, levels (Levels.tsx) and the level editor (LevelEditor.tsx), coin
                          store (Coins.tsx), shared links (SharedLink.tsx, Share.tsx), players' profiles (Creator.tsx),
-                         challenges (Challenges.tsx) and their badges (Badges.tsx),
+                         challenges (Challenges.tsx) and their badges (Badges.tsx), notifications
+                         (Notifications.tsx), bug reports (Report.tsx),
                          dashboard, start lights, account, leaderboard
   game/
     createGame.ts        Phaser setup (WebGL, falls back to Canvas)
@@ -404,7 +410,7 @@ A purchase the store says is fake is refused for good; when the store can't be a
 or its answer has no payload to check the account by, the server answers 503 and the app keeps the purchase to try
 again later. Each check uses some of the store's daily API quota, so a player whose purchases the store turns down
 10 times in a day has to wait until the next day. Purchases are listed in the admin panel
-(Jaddeh page, "Coins bought"). For development, `RACE_TEST_PURCHASES=1` adds a test store that takes made-up
+(Jaddeh's "Coins" page). For development, `RACE_TEST_PURCHASES=1` adds a test store that takes made-up
 purchases, so the packs can be tried in the browser.
 
 ### The Android app
@@ -509,7 +515,7 @@ and open the coin store: it shows the store's own prices when the store answers,
 otherwise. Bazaar needs its app installed and signed in; Myket also takes payments on its website, without its app. A
 purchase counts only when the app and its products are in that store's panel and the server has that store's settings; a
 local server can have them too (`BAZAAR_PACKAGE=... BAZAAR_API_SECRET=... PORT=3555 ...`). The payment is real, so try
-the smallest pack. It shows up in the admin panel under "Coins bought". Sync again without `VITE_API_URL` before a
+the smallest pack. It shows up in the admin panel on Jaddeh's "Coins" page. Sync again without `VITE_API_URL` before a
 release build: the app keeps the server address it was last synced with.
 
 ## Roadmap

@@ -1,7 +1,7 @@
 // Notifications from the server (server/src/notifications.ts): challenges sent to the signed-in player and news of
-// theirs, and players who went past their best on a level. The game asks for them once a minute while it's in view,
-// and again when it comes back into view. The bell on the title screen counts the unread ones, and new ones pop up
-// over the menus (ui/Notifications.tsx).
+// theirs, players who went past their best on a level, and answers to the bugs they reported. The game asks for them
+// once a minute while it's in view, and again when it comes back into view. The bell on the title screen counts the
+// unread ones, and new ones pop up over the menus (ui/Notifications.tsx).
 
 import { api } from './api';
 import { forgetChallenges } from './challenges';
