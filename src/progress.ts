@@ -1,6 +1,7 @@
 // Garage actions: buying cars, choosing one, buying upgrades.
-// Each returns the new save, or null if it isn't allowed (e.g. not enough coins).
-// When accounts arrive, these become server calls so coins can't be faked.
+// Each returns the new save, or null if it isn't allowed (e.g. not enough coins). What is bought shows at once;
+// the coins go down with it in the device's preview, and the server charges it when the save reaches it
+// (net/wallet.ts), taking back what its balance can't pay for.
 
 import { getCar } from './game/car/carData';
 import { COLOR_IDS, getFinish, isFactory, type FinishId, type PaintChoice } from './game/car/paints';
@@ -22,7 +23,7 @@ export function unlockLevel(levelId: string, free = false): SaveData | null {
     return writeSave({ levels: [...save.levels, level.id], level: level.id, freeLevel: level.id });
   }
   if (save.bank < level.price) return null;
-  return writeSave({ bank: save.bank - level.price, levels: [...save.levels, level.id], level: level.id });
+  return writeSave({ levels: [...save.levels, level.id], level: level.id });
 }
 
 /** Makes a level the one being played: an unlocked one of the game's, or a player's level this player may drive. */
@@ -38,7 +39,7 @@ export function buyCar(carId: string): SaveData | null {
   const save = loadSave();
   const { cls } = getCar(carId);
   if (save.owned.includes(cls.id) || save.bank < cls.price) return null;
-  return writeSave({ bank: save.bank - cls.price, owned: [...save.owned, cls.id], selected: cls.id });
+  return writeSave({ owned: [...save.owned, cls.id], selected: cls.id });
 }
 
 export function selectCar(carId: string): SaveData | null {
@@ -55,10 +56,7 @@ export function buyUpgrade(carId: string, id: UpgradeId): SaveData | null {
   if (levels[id] >= MAX_LEVEL) return null;
   const cost = upgradeCost(cls, levels[id]);
   if (save.bank < cost) return null;
-  return writeSave({
-    bank: save.bank - cost,
-    upgrades: { ...save.upgrades, [cls.id]: { ...levels, [id]: levels[id] + 1 } },
-  });
+  return writeSave({ upgrades: { ...save.upgrades, [cls.id]: { ...levels, [id]: levels[id] + 1 } } });
 }
 
 /** The finishes a vehicle can be painted in: gloss, and the ones bought for it. */
@@ -72,7 +70,7 @@ export function buyFinish(carId: string, finish: FinishId): SaveData | null {
   const { cls } = getCar(carId);
   const f = getFinish(finish);
   if (!save.owned.includes(cls.id) || f.id !== finish || finishesFor(save, cls.id).includes(finish) || save.bank < f.price) return null;
-  return writeSave({ bank: save.bank - f.price, finishes: { ...save.finishes, [cls.id]: [...(save.finishes[cls.id] ?? []), finish] } });
+  return writeSave({ finishes: { ...save.finishes, [cls.id]: [...(save.finishes[cls.id] ?? []), finish] } });
 }
 
 /** Paints an owned vehicle in a palette colour and a finish it has. */

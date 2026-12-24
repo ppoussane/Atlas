@@ -1,7 +1,7 @@
 // A tiny typed event bus: the bridge between the React UI and the Phaser game.
 
 import type { RecordAhead } from './game/records';
-import type { RaceChallengeWin } from './net/types';
+import type { RaceChallengeWin, RaceItem } from './net/types';
 
 /** quit: Save and quit, from the pause menu (the run keeps its coins and distance). */
 export type EndReason = 'fuel' | 'wreck' | 'flip' | 'quit';
@@ -119,11 +119,14 @@ type Events = {
   'game:hud': HudState;
   'game:toast': Toast;
   'game:lights': Lights;
-  'game:runstart': { levelId: string; carId: string; test: boolean };
+  /** `key`: the run's claim key (RaceRunClaim). */
+  'game:runstart': { key: string; levelId: string; carId: string; test: boolean };
   'game:celebrate': Celebration;
   'game:offer': ContinueOffer;
   'game:over': RunResult;
   'net:runresult': RunRank;
+  /** Bought on this device, but the account's coins on the server couldn't pay for it: taken back (net/sync.ts). */
+  'net:refused': RaceItem[];
 };
 
 type Handler<T> = (payload: T) => void;

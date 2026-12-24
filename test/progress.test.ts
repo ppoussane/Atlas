@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addGuest, cleanProgress, freshProgress, isFresh, MAX_BANK, rebase, sameProgress } from '../src/net/progress';
+import { addGuest, afterSave, cleanProgress, freshProgress, isFresh, MAX_BANK, mergeSave, sameProgress, takeSave } from '../src/net/progress';
 import type { RaceProgress } from '../src/net/types';
 
 const progress = (patch: Partial<RaceProgress>): RaceProgress => ({ ...freshProgress(), ...patch });
@@ -101,11 +101,11 @@ describe('cleanProgress', () => {
 });
 
 describe('merging', () => {
-  it('adds a guest save to an account: wallets add up and every purchase stays', () => {
+  it('adds a guest save to an account: every purchase stays, with the account coins (the guest runs count on the server)', () => {
     const account = progress({ bank: 500, owned: [STARTER, PRADO], upgrades: { [STARTER]: { engine: 2, body: 1 } }, levels: ['alps', 'rio'], levelBest: { alps: 800, rio: 300 } });
     const guest = progress({ bank: 300, selected: COROLLA, owned: [STARTER, COROLLA], upgrades: { [STARTER]: { engine: 4 } }, level: 'tokyo', levels: ['alps', 'tokyo'], levelBest: { alps: 1200 } });
     const merged = addGuest(account, guest);
-    expect(merged.bank).toBe(800);
+    expect(merged.bank).toBe(500);
     expect(merged.owned.sort()).toEqual([PRADO, COROLLA, STARTER].sort());
     expect(merged.levels.sort()).toEqual(['alps', 'rio', 'tokyo']);
     expect(merged.upgrades).toEqual({ [STARTER]: { engine: 4, body: 1 } });
@@ -128,39 +128,80 @@ describe('merging', () => {
     expect(merged.paints).toEqual({ [PRADO]: { color: 'black', finish: 'matte' }, [STARTER]: { color: 'silver', finish: 'chrome' } });
   });
 
-  it('rebases on another device: keeps both purchases and adds this device coin change', () => {
-    const base = progress({ bank: 1000 });
-    // This device earned 400 and bought nothing.
+  it('merges this device changes into a copy another device saved: both purchases stay, with the server coins', () => {
     const local = progress({ bank: 1400, levelBest: { alps: 900 } });
     // The other device spent 800 on the Corolla.
     const server = progress({ bank: 200, owned: [STARTER, COROLLA], selected: COROLLA, levelBest: { alps: 700 } });
-    const merged = rebase(server, local, base);
-    expect(merged.bank).toBe(600);
+    const merged = mergeSave(server, local);
+    expect(merged.bank).toBe(200);
     expect(merged.owned.sort()).toEqual([STARTER, COROLLA].sort());
     expect(merged.levelBest).toEqual({ alps: 900 });
+    // This device's choices win: it is the one being played.
+    expect(merged.selected).toBe(STARTER);
   });
 
   it('merges a copy from an older game version, with the first cars ids', () => {
     const server = progress({ bank: 100, owned: [STARTER, PRADO] });
     const old = { ...freshProgress(), bank: 300, owned: ['crossover', 'sedan'], selected: 'sedan', upgrades: { sedan: { engine: 2 } } };
-    const merged = rebase(server, old as RaceProgress, progress({ bank: 100 }));
+    const merged = mergeSave(server, old as RaceProgress);
     expect(merged.owned.sort()).toEqual([COROLLA, STARTER, PRADO].sort());
     expect(merged.selected).toBe(COROLLA);
     expect(merged.upgrades).toEqual({ [COROLLA]: { engine: 2 } });
   });
 
-  it('keeps a free level picked on either device', () => {
+  it('keeps a free level picked on either device, and the server pick when both picked one', () => {
     const picked = progress({ levels: ['alps', 'shiraz'], freeLevel: 'shiraz' });
     expect(addGuest(progress({}), picked).freeLevel).toBe('shiraz');
-    expect(rebase(picked, progress({ bank: 50 }), progress({})).freeLevel).toBe('shiraz');
-    expect(rebase(progress({}), picked, progress({})).freeLevel).toBe('shiraz');
+    expect(mergeSave(picked, progress({ bank: 50 })).freeLevel).toBe('shiraz');
+    expect(mergeSave(progress({}), picked).freeLevel).toBe('shiraz');
+    // Two picks made apart: the one the server had stays, and the other level is locked again (nobody chose to pay for it).
+    const both = mergeSave(progress({ levels: ['alps', 'rasht'], freeLevel: 'rasht' }), { ...picked, level: 'shiraz' });
+    expect(both.freeLevel).toBe('rasht');
+    expect(both.levels.sort()).toEqual(['alps', 'rasht']);
+    expect(both.level).toBe('alps');
+    // Unless the server has that level already: bought on another device.
+    expect(mergeSave(progress({ levels: ['alps', 'rasht', 'shiraz'], freeLevel: 'rasht' }), picked).levels.sort()).toEqual(['alps', 'rasht', 'shiraz']);
   });
 
-  it('never goes below zero coins', () => {
-    const base = progress({ bank: 1000 });
-    const local = progress({ bank: 0, levels: ['alps', 'tokyo'] });
-    const server = progress({ bank: 100 });
-    expect(rebase(server, local, base).bank).toBe(0);
+  it('takes a save in on the server: nothing can be sold back, and a paint job taken off is gone', () => {
+    const stored = progress({
+      bank: 700,
+      owned: [STARTER, PRADO],
+      upgrades: { [PRADO]: { engine: 3 } },
+      paints: { [PRADO]: { color: 'black', finish: 'gloss' }, [STARTER]: { color: 'silver', finish: 'gloss' } },
+    });
+    const taken = takeSave(stored, progress({ bank: 1_000_000, paints: { [STARTER]: { color: 'black', finish: 'gloss' } } }));
+    expect(taken.bank).toBe(700);
+    expect(taken.owned.sort()).toEqual([STARTER, PRADO].sort());
+    expect(taken.upgrades).toEqual({ [PRADO]: { engine: 3 } });
+    expect(taken.paints).toEqual({ [STARTER]: { color: 'black', finish: 'gloss' } });
+  });
+
+  it('takes the server answer to a save when nothing changed meanwhile', () => {
+    const sent = progress({ bank: 300, owned: [STARTER, COROLLA, PRADO], selected: PRADO });
+    // The server could pay for the Corolla, not the Prado.
+    const saved = progress({ bank: 700, owned: [STARTER, COROLLA], selected: STARTER });
+    expect(afterSave(saved, sent, sent)).toEqual(cleanProgress(saved));
+  });
+
+  it('keeps what changed while a save was on its way, on top of the server answer', () => {
+    const sent = progress({ bank: 1000, owned: [STARTER, COROLLA, PRADO] });
+    // The server counted fewer coins than the device showed, and refused the Prado.
+    const saved = progress({ bank: 900, owned: [STARTER, COROLLA] });
+    // Meanwhile: an engine upgrade (400 coins) and a new best on the Alps.
+    const now = progress({ bank: 600, owned: [STARTER, COROLLA, PRADO], upgrades: { [COROLLA]: { engine: 1 } }, levelBest: { alps: 500 } });
+    const next = afterSave(saved, sent, now);
+    expect(next.bank).toBe(500);
+    expect(next.owned.sort()).toEqual([STARTER, COROLLA].sort());
+    expect(next.upgrades).toEqual({ [COROLLA]: { engine: 1 } });
+    expect(next.levelBest).toEqual({ alps: 500 });
+  });
+
+  it('goes back to the car and level the server kept when the one chosen was refused', () => {
+    const sent = progress({ owned: [STARTER, PRADO], selected: PRADO, levels: ['alps', 'tokyo'], level: 'tokyo' });
+    const saved = progress({ bank: 50, owned: [STARTER], selected: STARTER });
+    const next = afterSave(saved, sent, { ...sent, levelBest: { alps: 900 } });
+    expect(next).toMatchObject({ owned: [STARTER], selected: STARTER, levels: ['alps'], level: 'alps', levelBest: { alps: 900 } });
   });
 
   it('compares saves without caring about list order', () => {

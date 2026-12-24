@@ -169,6 +169,10 @@ export const FA_UI: Record<string, string> = {
   'Challenge a player': 'چالش با یک بازیکن',
   'Turn your phone sideways to play': 'برای بازی، گوشی را افقی بگیر',
 
+  // Bought, but the account on the server didn't have the coins (ui/refused.ts)
+  "Your account didn't have the coins for {item}: taken back": 'سکه‌های حسابت برای {item} کافی نبود؛ پس گرفته شد',
+  '{item} and {n} more': '{item} و {n} مورد دیگر',
+
   // Garage (ui/Garage.tsx)
   'All': 'همه',
   'Cars': 'ماشین‌ها',

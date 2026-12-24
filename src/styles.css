@@ -5102,6 +5102,16 @@ html.typing .rotate-hint {
     menu-toast-out 0.4s ease-in 2.7s forwards;
 }
 
+/* A sentence to read: it stays longer, and may take two lines on a small phone. */
+.menu-toast-long {
+  max-width: min(640px, 82vw);
+  width: max-content;
+  border-radius: 20px;
+  text-align: center;
+  white-space: normal;
+  animation-delay: 0s, 5.9s;
+}
+
 @keyframes menu-toast-in {
   from {
     opacity: 0;

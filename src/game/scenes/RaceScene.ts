@@ -3,7 +3,7 @@ import { Box, Vec2, World, type Contact, type ContactImpulse } from 'planck';
 import { bus, type Celebration, type EndReason, type RunResult, type Toast } from '../../bus';
 import { PHYSICS_STEP, PPM, VIEW_MIN_H, VIEW_MIN_W } from '../../config';
 import { num, t } from '../../i18n';
-import { levelsFor, loadSave, writeSave, type SaveData } from '../../storage';
+import { bankRun, carryRunOn, closeRun, levelsFor, loadSave, randomKey, type SaveData } from '../../storage';
 import { telemetry } from '../../telemetry';
 import { takeWelcomeBonus } from '../../welcome';
 import { sound } from '../audio/sound';
@@ -21,6 +21,7 @@ import { applyUpgrades } from '../car/upgrades';
 import { groundPart, wrapAngle } from '../car/Vehicle';
 import { challengeDriveLevel, getLevel, starsFor, testDriveLevel, trialDriveLevel, type LevelDef } from '../levels';
 import { fetchLeader, isMine, type Leader } from '../../net/leader';
+import { runOnServer } from '../../net/runs';
 import { pictureDetail, timePicture } from '../quality';
 import { RECORD_NEAR, recordAhead, type RecordAhead, type RecordKind, type RecordMark } from '../records';
 import { TakeOff } from '../takeoff';
@@ -130,6 +131,9 @@ export class RaceScene extends Phaser.Scene {
   private leader: Leader | null = null;
   /** Bumped on every (re)start, so a late answer about the leader doesn't reach the next run. */
   private runToken = 0;
+  /** This run's claim key (RaceRunClaim), and when its start lights began (performance.now()). */
+  private runKey = '';
+  private runStartedAt = 0;
   private fireworks: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   private body: VehicleBody = getCar(this.save.selected).body;
   private cls: CarClass = getCar(this.save.selected).cls;
@@ -531,6 +535,8 @@ export class RaceScene extends Phaser.Scene {
 
   /** Sets the start line up again, for the level and vehicle picked by then. Phaser does it at the next frame, not at once. */
   private startOver(autostart: boolean): void {
+    // (A run carried on after it ended, and left part-way: it's over now, as it stood then.)
+    closeRun(this.runKey);
     this.upcoming = { autostart };
     this.scene.restart(this.upcoming);
   }
@@ -543,7 +549,9 @@ export class RaceScene extends Phaser.Scene {
     this.lightsShown = 0;
     this.setLamps(0, false);
     bus.emit('game:lights', { lit: 0, green: false, show: true });
-    bus.emit('game:runstart', { levelId: this.level.id, carId: this.cls.id, test: this.testDrive });
+    this.runKey = randomKey();
+    this.runStartedAt = performance.now();
+    bus.emit('game:runstart', { key: this.runKey, levelId: this.level.id, carId: this.cls.id, test: this.testDrive });
     if (this.testDrive) this.toast(t('Test drive: no coins or records'), 'info');
     else if (this.trial) this.toast(t('Free run from a shared link'), 'info');
     else if (this.rival) this.toast(t("Beat {name}'s {n} m!", { name: this.rival.username, n: this.rival.distance }), 'info');
@@ -807,17 +815,29 @@ export class RaceScene extends Phaser.Scene {
     if (run.bestBefore < 0) run.bestBefore = prevBest;
     const newBest = !this.testDrive && distance > run.bestBefore;
     const earned = run.coins + run.bonus;
-    // The coins are banked as soon as the run ends, even when it's then carried on: only the ones since go in now.
     const fresh = earned - run.banked;
     // A test drive from the level editor keeps nothing. A guest's first run in a browser earns half as much again,
     // shown on the game over card (so not on a run they quit).
     const welcome = this.testDrive || reason === 'quit' ? 0 : takeWelcomeBonus(fresh);
     run.welcome += welcome;
     if (!this.testDrive) {
-      this.save = writeSave({
-        bank: saved.bank + fresh + welcome,
-        levelBest: { ...saved.levelBest, [this.level.id]: Math.max(prevBest, distance) },
-      });
+      // The coins are banked as soon as the run ends, even when it's then carried on (all of them again, when it ends
+      // again). The server counts them once the run is over (storage.ts, net/sync.ts).
+      this.save = bankRun(
+        {
+          key: this.runKey,
+          ...runOnServer(this.runKey),
+          levelId: this.level.id,
+          carId: this.cls.id,
+          distance,
+          coins: run.coins,
+          bonus: run.bonus,
+          reason,
+          seconds: (performance.now() - this.runStartedAt) / 1000,
+        },
+        { levelBest: { ...saved.levelBest, [this.level.id]: Math.max(prevBest, distance) } },
+        welcome,
+      );
       run.banked = earned;
     }
     run.result = {
@@ -864,7 +884,7 @@ export class RaceScene extends Phaser.Scene {
   /** The end of a run has been seen: the offer to carry on when it can (ui:continue or ui:giveup answer it), else game over. */
   private offerOrOver(result: RunResult): void {
     const { reason } = result;
-    if (this.run.price <= 0 || reason === 'quit') return bus.emit('game:over', result);
+    if (this.run.price <= 0 || reason === 'quit') return this.runOver(result);
     bus.emit('game:offer', {
       reason,
       bike: result.bike,
@@ -884,10 +904,10 @@ export class RaceScene extends Phaser.Scene {
    */
   private carryOn(): void {
     const run = this.run;
-    if (this.mode !== 'over' || run.price <= 0 || run.overTimer > 0) return;
-    const saved = loadSave();
-    if (saved.bank < run.price) return this.giveUp();
-    this.save = writeSave({ bank: saved.bank - run.price });
+    if (this.mode !== 'over' || run.price <= 0 || run.overTimer > 0 || !run.result) return;
+    const saved = loadSave().bank < run.price ? null : carryRunOn(this.runKey, run.result.distance);
+    if (!saved) return this.giveUp();
+    this.save = saved;
     run.continues++;
     run.spent += run.price;
     run.price = 0;
@@ -932,7 +952,13 @@ export class RaceScene extends Phaser.Scene {
     const run = this.run;
     if (this.mode !== 'over' || run.price <= 0 || run.overTimer > 0 || !run.result) return;
     run.price = 0;
-    bus.emit('game:over', run.result);
+    this.runOver(run.result);
+  }
+
+  /** The run is over for good: its coins can go to the server. */
+  private runOver(result: RunResult): void {
+    closeRun(this.runKey);
+    bus.emit('game:over', result);
   }
 
   /**
@@ -943,7 +969,7 @@ export class RaceScene extends Phaser.Scene {
     if (this.mode === 'paused' && this.resumeMode === 'playing') {
       this.mode = 'playing';
       this.endRun('quit');
-      if (this.run.result) bus.emit('game:over', this.run.result);
+      if (this.run.result) this.runOver(this.run.result);
     }
     this.startOver(false);
   }

@@ -174,8 +174,9 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
 - **Handlebar screen** (motorcycles): an LCD on the trail bikes, a colour TFT on the race bikes. A rev bar (rising
   towards the redline on the race bikes), the gear in a big box and in the sequential order 1 N 2 3 4 5 6, the speed,
   and a shift light: the gear flashes just before the next upshift.
-- **Testing coins**: while the games are admin-only, an admin signed in to the admin panel finds their wallet topped up
-  to 10,000,000 coins when the game starts (`GET /api/race/perks`), to try every vehicle, upgrade and level.
+- **Testing coins**: an admin signed in to the admin panel finds the coins topped up to 10,000,000 when the game starts
+  (`GET /api/race/perks`), to try every vehicle, upgrade and level: on the server for the account they're signed in to
+  the game with, or only on the device as a guest (those never go into an account).
 - **Start lights**: three lights turn red one by one, then all three go green and the car can go. You can rev
   the engine while you wait.
 - **Take-off** (تیک‌آف): with the second light on, both pedals together make the driven wheels spin on the spot, squealing
@@ -204,9 +205,10 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
   use up its five tries; a number gets at most 5 codes an hour and 10 a day. Google's popup hands the game a one-time
   code, which the server exchanges with Google.
 - **Saved progress**: coins, cars, upgrades, unlocked levels and best distances are saved in the browser. When signed
-  in, they also go to the server a moment later (or when the connection is back) and come back on any device. Two
-  devices never lose each other's purchases; each one's coins earned and spent are added up. On signing in, a guest's
-  progress joins the account; on signing out, the device starts a new guest game.
+  in, they also go to the server a moment later (or when the connection is back) and come back on any device. The
+  coins are the server's: it counts each run and charges each purchase (see "How coins work" below). Two devices never
+  lose each other's purchases. On signing in, a guest's progress joins the account; on signing out, the device starts a
+  new guest game.
 - **Leaderboards** per level (the trophy on the title screen): the furthest distance of each signed-in player. The
   server times each run from the start lights and refuses distances the car couldn't drive in that time. A new best
   shows its place on the game-over screen.
@@ -282,15 +284,17 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
 src/
   config.ts              title, scale (pixels per meter), camera framing
   bus.ts                 events between the React UI and the game
-  storage.ts             saves on the device: the guest's, each signed-in account's copy, and the sound setting
+  storage.ts             saves on the device: the guest's, each signed-in account's copy (with the runs whose coins
+                         the server hasn't counted yet), and the sound setting
   progress.ts            garage and level actions: buy/select car, buy upgrade, buy a finish, paint, unlock/select level
   links.ts               shared links: making and reading them, the stores' addresses, free runs from a link, sharing
   welcome.ts             a browser guest's welcome bonus
   opening/               takes the opening (in index.html) away once the game is ready; its pictures and its letters
   net/                   accounts: types.ts (the API, shared with the server), progress.ts (cleaning and merging
-                         saves, shared with the server), session.ts (sign-in shared with Tarkib), sync.ts (cloud
-                         saves), runs.ts (leaderboard runs), perks.ts (an admin's testing coins), levels.ts (players'
-                         levels kept on the device), leader.ts (each level's record holder), challenges.ts and
+                         saves, shared with the server), wallet.ts (how coins are counted and charged, shared with
+                         the server), session.ts (sign-in shared with Tarkib), sync.ts (cloud saves), runs.ts
+                         (opening and finishing runs on the server), perks.ts (an admin's testing coins), levels.ts
+                         (players' levels kept on the device), leader.ts (each level's record holder), challenges.ts and
                          challengeRules.ts (challenges between players, and their rules, shared with the server),
                          store.ts (coin packs, shared with the server), coins.ts (buying coins through the app's
                          store), google.ts ("Continue with Google"), api.ts
@@ -381,6 +385,50 @@ Add a model to its brand's file in `src/game/car/models/` (a new brand also goes
 (physics and price) and a body (wheel positions, collision outline and drawing data; a motorcycle uses the trail or
 race frame and picks its colours). It shows up in the garage automatically. The admin panel will later create these
 entries from an uploaded picture instead.
+
+## How coins work
+
+The server decides every account's coins, and the game shows a preview. The coin number in a save is never counted
+(`PUT /api/race/save`, in `server/src/race-coins.ts`; the rules shared with the game are in `src/net/wallet.ts`).
+
+- **Runs earn coins.** The game keeps each run it banks as a *claim* (a key made on the device, the level, vehicle,
+  distance, coins picked up, stunt bonuses and how long the run took) until the server has counted it, and sends it with
+  the next save. Each claim counts once.
+  - A run the server opened at the start lights (`POST /api/race/runs`, signed in or as a guest) counts at most the
+    coins on that level's road up to where it ended (the server lays the coins out from the level's seed with the
+    game's own code, `coinPlaces` in `track.ts`), plus stunt bonuses of at most 60 coins a second and 3 a meter, on the
+    server's clock. Its distance must be possible in that time, as for the leaderboards. If its finish never arrived,
+    the save finishes it.
+  - A run the server didn't see (driven offline) gets the same caps on the device's clock, and counts only within the
+    **offline allowance: 70,000 coins in any 7 days** (`OFFLINE_ALLOWANCE`), about what a player who plays a lot earns.
+    What doesn't fit waits on the device and counts later.
+  - **Carrying a run on** for coins is part of its claim: where it had ended each time, which is what the price follows
+    (`src/game/continues.ts`). The claim goes to the server once the run is over for good.
+- **Buying** vehicles, upgrades, paint finishes and the game's levels happens on the device, offline too. The server
+  charges whatever a save brings that it didn't have, at the game's prices; a save can't remove anything, so nothing is
+  charged twice or refunded. When the account's coins can't pay for all of it, the server keeps what it can (vehicles
+  first, then levels, upgrades and finishes, the cheapest first) and refuses the rest: the device takes those back and
+  says so. Players' levels and coin packs are bought on the server directly.
+- **Two devices:** a device that saved from an older copy is told to merge first; the answer also says which of its
+  claims were counted already (an earlier save's answer may have been lost). Purchases from both devices are kept, by
+  the rules in `src/net/progress.ts` (`mergeSave`); the coins are the server's. There is one free level pick: a second
+  one, made on another device or as a guest, is locked again.
+- **A guest joining an account:** a guest's runs are opened with a random id kept on the device, so on signing in they
+  count like the account's own (offline ones within the allowance), and what the guest bought is charged then. The
+  guest's own coin number is never added. Guests' runs the server saw are kept for 90 days.
+- **Coins without a run:** what a device had from before the server kept the coins (December 2026), and the welcome
+  bonus, come along as *carried* coins: up to 300,000 for an account in all, until 1 April 2027 (`CARRIED_ALLOWANCE`,
+  `CARRIED_UNTIL`), and with the offline allowance after that.
+- **Older versions of the game** (the app until 24 December 2026, a page left open) send only their own coin number. What
+  it went up by counts from the runs they finished on the server, then within the two allowances (`countOldSave`).
+- **On the device**, coins show at once: the server's balance, plus the runs it hasn't counted yet, minus what was bought
+  since. Each save's answer brings the server's balance.
+- Coins also come from coin packs, makers' shares, admins' gifts and testing coins, all added by the server. Every change
+  is logged in `race_wallet_log`, and shown on the player's page in the admin panel.
+
+What is left: someone who takes the game apart can still send made-up runs that pass these checks: 70,000 coins a week
+without driving, or more with a program that opens runs on the server and waits as long as they'd take. Proving a run
+would need a replay of its physics on the server.
 
 ## Coins for money
 
@@ -522,11 +570,9 @@ release build: the app keeps the server address it was last synced with.
 
 1. ~~Driving prototype~~
 2. ~~Garage: car classes, buying cars, upgrades; themes (city, seaside, desert, jungle, sky) and level select~~
-3. ~~Accounts, cloud saves and leaderboards, on the games server shared with Tarkib~~. Still to do: continuing a run
-   later from where it was left, and moving every coin change to the server. Buying levels and coin packs happens
-   there already, but the coin balance is still written by the device (runs earn coins there; cars, upgrades and paint
-   are bought there), so a tampered save can still give itself coins. **Do this before coin packs go on sale to
-   everyone**: otherwise paid coins and makers' earnings can be had for free.
+3. ~~Accounts, cloud saves and leaderboards, on the games server shared with Tarkib; the server decides the coins~~
+   (see "How coins work"). Still to do: continuing a run later from where it was left, and checking runs by replaying
+   their physics on the server.
 4. ~~Players' levels: editor, ratings, prices and the maker's share; coin packs through Cafe Bazaar and Myket~~.
    Still to do: the SMS vendor for sign-in codes, and the first uploads to the two stores.
 5. Admin panel: car body editor (upload picture, place wheels, set outline).

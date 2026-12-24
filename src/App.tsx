@@ -24,6 +24,7 @@ import { Leaderboard } from './ui/Leaderboard';
 import { Levels } from './ui/Levels';
 import { NotificationsScreen, NotificationToasts } from './ui/Notifications';
 import { KeyHint, Pedals } from './ui/Pedals';
+import { refusedText } from './ui/refused';
 import { ReportScreen } from './ui/Report';
 import { ContinueCard, GameOver, PauseMenu, RotateHint, TitleScreen } from './ui/Screens';
 import { Landing, SharedLevel } from './ui/SharedLink';
@@ -92,8 +93,8 @@ export function App() {
   const [progressKey, setProgressKey] = useState(0);
   const screenRef = useRef(screen);
   screenRef.current = screen;
-  // A short message over the menus (coins kept by Save and quit).
-  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
+  // A short message over the menus (coins kept by Save and quit), or a longer one that stays twice as long.
+  const [notice, setNotice] = useState<{ id: number; text: string; long?: boolean } | null>(null);
   // The run Save and quit just ended, if it had started (game:over, reason quit).
   const quitRun = useRef<RunResult | null>(null);
 
@@ -142,9 +143,12 @@ export function App() {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 3200);
+    const timer = window.setTimeout(() => setNotice(null), notice.long ? 6400 : 3200);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  // Bought on this device, but taken back by the server.
+  useEffect(() => bus.on('net:refused', (items) => setNotice({ id: Date.now(), text: refusedText(items), long: true })), []);
 
   useEffect(
     () =>
@@ -544,7 +548,7 @@ export function App() {
       {screen === 'report' && <ReportScreen inRun={reportInRun} onBack={() => back(reportBack)} onAccount={() => openAccount('report')} />}
       <NotificationToasts hold={!NOTES_POP_UP.includes(screen)} onOpen={openNote} />
       {notice && (
-        <div key={notice.id} className="menu-toast" role="status">
+        <div key={notice.id} className={notice.long ? 'menu-toast menu-toast-long' : 'menu-toast'} role="status">
           {notice.text}
         </div>
       )}

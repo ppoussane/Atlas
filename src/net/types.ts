@@ -4,11 +4,14 @@
 // settings at /api/account (see games/match3/src/content/types.ts), so one account works in every game.
 //
 // GET  /api/race/save                           -> RaceSaveResponse
-// PUT  /api/race/save            RaceSavePut     -> RaceSaveResponse   (409 save_conflict: RaceSaveConflict)
-// POST /api/race/runs            RaceRunStart    -> RaceRunStarted
+// PUT  /api/race/save            RaceSavePut     -> RaceSaveResult     (409 save_conflict: RaceSaveConflict)
+// POST /api/race/runs            RaceRunStart    -> RaceRunStarted     (guests too, with their guest id)
 // POST /api/race/runs/:id/finish RaceRunFinish   -> RaceRunResult      (422 implausible_run)
 // GET  /api/race/leaderboard/:levelId?limit=50   -> RaceBoard
 // GET  /api/race/perks                          -> RacePerks
+//
+// Coins are the server's: it doesn't take a save's own coin number. It counts the coins of the runs a save brings
+// (RaceRunClaim) and charges whatever the save brings that costs coins (RaceItem): see net/wallet.ts.
 //
 // Players' levels (ids "u12"; see game/userLevels.ts):
 // GET  /api/race/levels?sort=top|new|mine&offset=0&limit=30 -> RaceLevelList   (anyone; mine: signed in)
@@ -81,9 +84,77 @@ export interface RaceSaveResponse {
 }
 
 export interface RaceSavePut {
+  /** Its `bank` is only the device's preview: the server keeps its own. */
   progress: RaceProgress;
   /** The revision this progress was based on (0: none). If the server has another one, a different device saved first. */
   revision: number;
+  /**
+   * Runs whose coins the server hasn't counted yet, oldest first (at most MAX_CLAIMS in net/wallet.ts). Always there, if
+   * only empty: games from before the server kept the coins (until 2026-12-24) don't send it, and their `bank` then says
+   * what they earned (countOldSave in server/src/race-coins.ts).
+   */
+  runs: RaceRunClaim[];
+  /** Coins without a run to show for them (at most MAX_CARRIED): counted like those of runs the server didn't see. */
+  carried: RaceCarryClaim[];
+}
+
+/**
+ * A run whose coins the device has banked and the server hasn't counted yet. A run the server opened (runId) counts at
+ * most what its level's road holds up to where it ended; one it never saw (played offline) also only within the offline
+ * allowance (OFFLINE_ALLOWANCE in net/wallet.ts).
+ */
+export interface RaceRunClaim {
+  /** Made by the device for this run: the server counts each key once. */
+  key: string;
+  /** The server's id for the run, when it was opened there (POST /runs). */
+  runId?: number;
+  /** A run played as a guest: the guest id it was opened with, which makes it the guest's to bring into an account. */
+  guestKey?: string;
+  levelId: string;
+  carId: string;
+  /** Meters from the start line. */
+  distance: number;
+  /** Coins picked up on the road, and stunt bonuses (flips, air time). */
+  coins: number;
+  bonus: number;
+  reason: RaceEndReason;
+  /** From the start lights to the end of the run, on the device's clock. */
+  seconds: number;
+  /** Where the run had ended each time it was carried on for coins, in meters: what that cost follows (game/continues.ts). */
+  continues?: number[];
+}
+
+/**
+ * Coins the device has banked without a run: a browser guest's welcome bonus (welcome.ts), and what it had from before the
+ * server kept the coins.
+ */
+export interface RaceCarryClaim {
+  key: string;
+  coins: number;
+}
+
+/** A claim that waits for the offline allowance to have room again: `left` coins of it are still to be counted. */
+export interface RaceWaiting {
+  key: string;
+  left: number;
+}
+
+/** Something bought with coins on the device. A save brings it; the server charges it then, at the game's price. */
+export type RaceItem =
+  | { kind: 'car'; car: string; price: number }
+  | { kind: 'level'; level: string; price: number }
+  /** `level` is the upgrade level this step reaches (1 to 8). */
+  | { kind: 'upgrade'; car: string; upgrade: UpgradeId; level: number; price: number }
+  | { kind: 'finish'; car: string; finish: FinishId; price: number };
+
+/** The answer to a save: the server's copy, with its coins, and what became of the claims and purchases it brought. */
+export interface RaceSaveResult extends RaceSaveResponse {
+  /** Keys of the claims the server is done with: counted now or before, or never countable. */
+  settled: string[];
+  /** The others, not counted in full yet. */
+  waiting: RaceWaiting[];
+  /** What the save brought that the coins couldn't pay for: not kept. */
+  refused: RaceItem[];
 }
 
 /** The 409 save_conflict body: the server's copy, to merge with and send again. */
@@ -92,6 +163,9 @@ export interface RaceSaveConflict {
   message: string;
   progress: RaceProgress | null;
   revision: number;
+  /** As in RaceSaveResult: what the server had counted already of this save's claims (an earlier save's answer got lost). */
+  settled: string[];
+  waiting: RaceWaiting[];
 }
 
 /** quit: the player chose Save and quit in the pause menu. */
@@ -100,6 +174,8 @@ export type RaceEndReason = 'fuel' | 'wreck' | 'flip' | 'quit';
 export interface RaceRunStart {
   levelId: string;
   carId: string;
+  /** A guest (not signed in): a random id the device keeps (32 hex digits), so the run's coins can join an account later. */
+  guestKey?: string;
 }
 
 export interface RaceRunStarted {
@@ -109,15 +185,20 @@ export interface RaceRunStarted {
 export interface RaceRunFinish {
   /** Meters from the start line. */
   distance: number;
+  /** Coins picked up. */
   coins: number;
+  /** Stunt bonuses. (Games from before the server kept the coins leave it out, and send them with `coins`.) */
+  bonus: number;
   reason: RaceEndReason;
+  /** A guest's run: the guest id it was opened with. */
+  guestKey?: string;
 }
 
 export interface RaceRunResult {
-  /** The player's best on this level after this run, in meters. */
+  /** The player's best on this level after this run, in meters (for a guest, this run's distance). */
   best: number;
   newBest: boolean;
-  /** Place on the level's leaderboard (players with the same distance share it); null without a distance yet. */
+  /** Place on the level's leaderboard (players with the same distance share it); null without a distance yet, and for guests. */
   rank: number | null;
   /** Challenges this run won (only when it won some). */
   challenges?: RaceChallengeWin[];
@@ -146,6 +227,8 @@ export interface RaceBoard {
 export interface RacePerks {
   /** Coins the wallet is topped up to when the game starts; 0 for everyone else. */
   testCoins: number;
+  /** Signed in to the game too: the account's save, topped up by the server. */
+  save?: RaceSaveResponse;
 }
 
 // ---------------------------------------------------------------- players' levels

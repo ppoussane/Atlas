@@ -1,18 +1,27 @@
 // Keeps a signed-in player's progress in step with the server (GET/PUT /api/race/save), and handles signing
 // in and out. Every change is saved on the device first and reaches the server a moment later, or once the
-// connection is back. When two devices both changed something, nothing bought or won is lost (see rebase()).
+// connection is back. The coins are the server's: a save brings the runs it hasn't counted yet (claims) and
+// what was bought, and the answer brings the server's balance and what it could pay for (net/wallet.ts).
+// When two devices both changed something, nothing bought or won is lost (see mergeSave()).
 
-import { accountCopy, guestProgress, hasAccountCopy, onProgressChange, setAccountCopy, setGuestProgress, type AccountCopy } from '../storage';
+import { bus } from '../bus';
+import { accountCopy, hasAccountCopy, isOpen, onProgressChange, setAccountCopy, takeGuest, testCoins, type AccountCopy, type Claims } from '../storage';
 import { api, ApiFailure, isOffline } from './api';
-import { addGuest, cleanProgress, freshProgress, isFresh, rebase, sameProgress } from './progress';
+import { addGuest, afterSave, cleanProgress, freshProgress, isFresh, mergeSave, sameProgress } from './progress';
+import { runReported } from './runs';
 import { currentAccount, onAccountChangeElsewhere, setAccount, type Account } from './session';
-import type { GoogleSignIn, RaceProgress, RaceSaveResponse, RegisterRequest, VerifyRequest } from './types';
+import type { GoogleSignIn, RaceProgress, RaceSaveConflict, RaceSaveResponse, RaceWaiting, RegisterRequest, VerifyRequest } from './types';
+import { MAX_CARRIED, MAX_CLAIMS } from './wallet';
 
 /** guest: not signed in. saved: the server has everything. syncing: sending. offline/error: will try again. */
 export type SyncState = 'guest' | 'syncing' | 'saved' | 'offline' | 'error';
 
 const SAVE_DELAY_MS = 1500;
 const RETRY_MS = 20_000;
+/** Claims sent with a save made as the page closes: its request has to stay small (keepalive). */
+const KEEPALIVE_CLAIMS = 20;
+/** How long a claim that has to wait (RaceWaiting) isn't sent again, unless the game is started anew. */
+const WAIT_MS = 30 * 60_000;
 /** Look for changes from other devices at most this often when the game comes back to the front. */
 const REFRESH_EVERY_MS = 30_000;
 
@@ -52,7 +61,8 @@ function schedule(ms: number): void {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    void syncNow();
+    // The run that just ended goes first: its own request (net/runs.ts) brings its place on the leaderboard.
+    void runReported().then(() => syncNow());
   }, ms);
 }
 
@@ -70,48 +80,70 @@ export function lostSignIn(e: unknown): boolean {
   return true;
 }
 
+/** Progress that differs from the server's copy in more than the coins (which are only a preview here). */
+const changedFrom = (progress: RaceProgress, base: RaceProgress | null): boolean => !sameProgress({ ...progress, bank: 0 }, { ...(base ?? freshProgress()), bank: 0 });
+
+/** Claims the server is holding back (its offline allowance is used up for now), and when to send them again. */
+const held = new Map<string, number>();
+const isDue = (claim: { key: string }): boolean => (held.get(claim.key) ?? 0) <= Date.now() && !isOpen(claim.key);
+
+/** Something for the server: changes, or coins it hasn't counted yet. */
+const hasNews = (copy: AccountCopy): boolean => copy.dirty || copy.claims.some(isDue) || copy.carried.some(isDue);
+
+/** The claims left after an answer: those the server is done with go, and those that wait keep what is still to come. */
+function claimsLeft(copy: Claims, settled: string[] = [], waiting: RaceWaiting[] = []): Claims {
+  const done = new Set(settled);
+  const left = new Map(waiting.map((w) => [w.key, w.left]));
+  const keep = <T extends { key: string; left?: number }>(list: T[]): T[] =>
+    list.filter((c) => !done.has(c.key)).map((c) => (left.has(c.key) ? { ...c, left: left.get(c.key) } : c));
+  return { claims: keep(copy.claims), carried: keep(copy.carried) };
+}
+
 /**
- * The server holds `theirs` at `revision`, which this device hasn't seen. Brings the copy up to date: our own
- * last save that got there (its answer lost), the server's copy when nothing changed here, or both merged.
+ * The server holds `theirs` at `revision`, which this device hasn't seen (another device saved, the server changed the
+ * coins itself, or the answer to a save of ours got lost). Takes it, with this device's unsent changes merged on top.
  */
-function reconcile(userId: number, theirs: RaceProgress | null, revision: number): AccountCopy {
+function reconcile(userId: number, theirs: RaceProgress | null, revision: number, settled?: string[], waiting?: RaceWaiting[]): AccountCopy {
   const copy = accountCopy(userId);
   const server = theirs ?? freshProgress();
-  let next: AccountCopy;
-  if (copy.pending && theirs && sameProgress(theirs, copy.pending)) {
-    next = { progress: copy.progress, base: theirs, revision, dirty: !sameProgress(copy.progress, theirs), pending: null };
-  } else if (copy.dirty) {
-    const merged = rebase(server, copy.progress, copy.base ?? freshProgress());
-    next = { progress: merged, base: theirs, revision, dirty: !sameProgress(merged, server), pending: null };
-  } else {
-    next = { progress: server, base: theirs, revision, dirty: false, pending: null };
-  }
-  setAccountCopy(userId, next);
+  const progress = copy.dirty ? mergeSave(server, copy.progress) : server;
+  setAccountCopy(userId, { progress, base: theirs, revision, dirty: copy.dirty && changedFrom(progress, theirs), ...claimsLeft(copy, settled, waiting) });
+  const next = accountCopy(userId);
   if (!sameProgress(next.progress, copy.progress)) reloaded();
   return next;
 }
 
-/** Sends this device's changes, merging first if another device saved in the meantime. */
+/** Sends this device's changes and uncounted runs, merging first if another device saved in the meantime. */
 async function push(keepalive: boolean): Promise<void> {
   const account = currentAccount();
   if (!account) return setState('guest');
   const id = account.user.id;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  let conflicts = 0;
+  for (let round = 0; round < 50 && conflicts < 4; round++) {
     const copy = accountCopy(id);
-    if (!copy.dirty) return setState('saved');
+    if (!hasNews(copy)) return setState('saved');
+    const runs = copy.claims.filter(isDue).slice(0, keepalive ? KEEPALIVE_CLAIMS : MAX_CLAIMS);
+    const carried = copy.carried.filter(isDue).slice(0, MAX_CARRIED);
     setState('syncing');
     const sent = copy.progress;
-    setAccountCopy(id, { ...copy, pending: sent });
     try {
-      const res = await api.putSave(sent, copy.revision, keepalive);
-      // Changes made while the request was out go with the next one.
+      const res = await api.putSave({ progress: sent, revision: copy.revision, runs, carried }, keepalive);
+      const keys = [...runs, ...carried].map((c) => c.key);
+      // (A server from before it kept the coins takes them as the save has them, and says nothing about the claims.)
+      const settled = res.settled ?? keys;
+      for (const key of keys) if (!settled.includes(key)) held.set(key, Date.now() + WAIT_MS);
+      // The server's answer, with the changes made while the request was out on top (they go with the next one).
       const now = accountCopy(id);
-      const changed = !sameProgress(now.progress, sent);
-      setAccountCopy(id, { progress: now.progress, base: res.progress ?? sent, revision: res.revision, dirty: changed, pending: null });
-      if (!changed) return setState('saved');
+      const saved = res.progress ?? freshProgress();
+      const progress = afterSave(saved, sent, now.progress);
+      setAccountCopy(id, { progress, base: saved, revision: res.revision, dirty: changedFrom(progress, saved), ...claimsLeft(now, settled, res.waiting) });
+      if (!sameProgress(accountCopy(id).progress, now.progress)) reloaded();
+      if (res.refused?.length) bus.emit('net:refused', res.refused);
     } catch (e) {
       if (e instanceof ApiFailure && e.code === 'save_conflict') {
-        reconcile(id, e.body.progress ? cleanProgress(e.body.progress) : null, Number(e.body.revision) || 0);
+        conflicts++;
+        const { progress, revision, settled, waiting } = e.body as unknown as RaceSaveConflict;
+        reconcile(id, progress ? cleanProgress(progress) : null, Number(revision) || 0, settled, waiting);
         continue;
       }
       if (e instanceof ApiFailure && e.status === 401) return lostSession();
@@ -144,13 +176,14 @@ export function syncNow(keepalive = false): Promise<void> {
 }
 
 /**
- * Makes this device's copy of the account's progress: the server's, plus anything a guest earned on this
- * device (the guest save then starts again from zero, so nothing is counted twice).
+ * Makes this device's copy of the account's progress: the server's, plus what a guest played and bought on this
+ * device. The guest's runs go to the server as claims, and what the guest bought is charged then; the guest save
+ * starts again from zero, so nothing is counted twice.
  */
 let joining: { userId: number; done: Promise<void> } | null = null;
 
 function join(userId: number): Promise<void> {
-  // One at a time: two at once would both add the guest's coins.
+  // One at a time: two at once would both take the guest's runs.
   if (joining?.userId === userId) return joining.done;
   const done = joinNow(userId).finally(() => {
     if (joining?.done === done) joining = null;
@@ -162,42 +195,48 @@ function join(userId: number): Promise<void> {
 async function joinNow(userId: number): Promise<void> {
   let reached = false;
   try {
-    const server = await api.getSave();
+    // (An admin's test coins aren't a guest's to bring along: the server gives the account its own.)
+    const server = (testCoins() > 0 && (await api.perks()).save) || (await api.getSave());
     reached = true;
     if (server.revision !== accountCopy(userId).revision || !hasAccountCopy(userId)) reconcile(userId, server.progress, server.revision);
   } catch (e) {
     if (e instanceof ApiFailure && e.status === 401) return lostSession();
     // Offline: carry on with this device's copy and send it later.
   }
-  const guest = guestProgress();
+  const guest = takeGuest();
   const copy = accountCopy(userId);
-  if (!isFresh(guest)) {
-    setAccountCopy(userId, { ...copy, progress: addGuest(copy.progress, guest), dirty: true });
-    setGuestProgress(freshProgress());
+  if (!isFresh(guest.progress) || guest.claims.length > 0 || guest.carried.length > 0) {
+    setAccountCopy(userId, {
+      ...copy,
+      progress: addGuest(copy.progress, guest.progress),
+      dirty: true,
+      claims: [...copy.claims, ...guest.claims],
+      carried: [...copy.carried, ...guest.carried],
+    });
   } else if (!hasAccountCopy(userId)) {
     setAccountCopy(userId, copy);
   }
   reloaded();
-  if (accountCopy(userId).dirty) await syncNow();
+  if (hasNews(accountCopy(userId))) await syncNow();
   else setState(reached ? 'saved' : 'offline');
 }
 
-/** Picks up changes from other devices, then sends this device's own. */
+/** Sends this device's changes, picking up the ones from other devices on the way; without any, looks for theirs. */
 export async function refresh(): Promise<void> {
   lastRefresh = Date.now();
   const account = currentAccount();
   if (!account) return setState('guest');
   const id = account.user.id;
   if (!hasAccountCopy(id)) return join(id); // signed in from another game on this site
+  // (Sent first: if another device saved, the answer says so, and which of our claims an earlier save brought already.)
+  if (hasNews(accountCopy(id))) return syncNow();
   try {
     const server = await api.getSave();
     if (server.revision !== accountCopy(id).revision) reconcile(id, server.progress, server.revision);
-    if (accountCopy(id).dirty) await syncNow();
-    else setState('saved');
+    setState('saved');
   } catch (e) {
     if (e instanceof ApiFailure && e.status === 401) return lostSession();
     setState(isOffline(e) ? 'offline' : 'error');
-    if (accountCopy(id).dirty) schedule(RETRY_MS);
   }
 }
 
@@ -211,7 +250,7 @@ export function takeServerSave(save: RaceSaveResponse): void {
   const id = account.user.id;
   if (save.revision === accountCopy(id).revision) return;
   const next = reconcile(id, save.progress, save.revision);
-  if (next.dirty) schedule(SAVE_DELAY_MS);
+  if (hasNews(next)) schedule(SAVE_DELAY_MS);
   else setState('saved');
 }
 
@@ -223,7 +262,7 @@ export async function flushSave(): Promise<boolean> {
   const account = currentAccount();
   if (!account) return false;
   await syncNow();
-  return !accountCopy(account.user.id).dirty;
+  return !hasNews(accountCopy(account.user.id));
 }
 
 /** Signs in, or signs up with a username, with a texted code; then brings this device's progress into the account. */
@@ -289,7 +328,7 @@ export function startSync(): void {
     if (!currentAccount()) return;
     if (document.hidden) {
       // The page may be closed next: send now, in a request that outlives the page.
-      if (accountCopy(currentAccount()!.user.id).dirty) void syncNow(true);
+      if (hasNews(accountCopy(currentAccount()!.user.id))) void syncNow(true);
     } else if (Date.now() - lastRefresh > REFRESH_EVERY_MS) {
       void refresh();
     }

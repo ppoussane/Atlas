@@ -64,6 +64,37 @@ export interface CoinSpot {
   value: number;
 }
 
+/** Where a coin lies along the road (meters), how high above the road, and what it's worth. */
+export interface CoinPlace {
+  x: number;
+  lift: number;
+  value: number;
+}
+
+/**
+ * The coins on a track with this seed, up to `length` meters: groups in straight lines that follow the ground,
+ * or arcs, with a 25-coin gem in the middle of every fourth group. They need nothing but the seed, so the
+ * server counts them too, to know how many coins a run can have picked up (coinCap in net/wallet.ts).
+ */
+export function coinPlaces(seed: number, length: number): CoinPlace[] {
+  const rand = mulberry32(seed ^ 0x5bd1e995);
+  const out: CoinPlace[] = [];
+  let group = 0;
+  let x = 36;
+  while (x < length) {
+    const n = 5 + Math.floor(rand() * 6);
+    const gap = 1.15;
+    const arc = rand() < 0.35;
+    for (let i = 0; i < n; i++) {
+      const big = group % 4 === 3 && i === Math.floor(n / 2);
+      out.push({ x: x + i * gap, lift: 1.05 + (arc ? Math.sin((i / (n - 1)) * Math.PI) * 1.3 : 0), value: big ? 25 : 5 });
+    }
+    group++;
+    x += n * gap + 30 + rand() * 50;
+  }
+  return out;
+}
+
 export type PickupKind = 'fuel' | 'repair';
 
 export interface PickupSpot {
@@ -454,25 +485,9 @@ export class Track {
 
   private layout(): void {
     const { length, seed } = this.spec;
-    const rand = mulberry32(seed ^ 0x5bd1e995);
 
-    // Coins come in groups: straight lines that follow the ground, or arcs.
     let id = 0;
-    let group = 0;
-    let x = 36;
-    while (x < length) {
-      const n = 5 + Math.floor(rand() * 6);
-      const gap = 1.15;
-      const arc = rand() < 0.35;
-      for (let i = 0; i < n; i++) {
-        const cx = x + i * gap;
-        const lift = 1.05 + (arc ? Math.sin((i / (n - 1)) * Math.PI) * 1.3 : 0);
-        const big = group % 4 === 3 && i === Math.floor(n / 2);
-        this.coins.push({ id: id++, x: cx, y: -(this.height(cx) + lift), value: big ? 25 : 5 });
-      }
-      group++;
-      x += n * gap + 30 + rand() * 50;
-    }
+    for (const c of coinPlaces(seed, length)) this.coins.push({ id: id++, x: c.x, y: -(this.height(c.x) + c.lift), value: c.value });
 
     // Fuel cans get further apart the further you drive.
     let pid = 0;
