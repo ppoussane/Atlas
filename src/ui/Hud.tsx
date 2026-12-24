@@ -3,10 +3,10 @@ import { bus, type Celebration, type HudState, type Toast } from '../bus';
 import type { RecordAhead } from '../game/records';
 import { num, t } from '../i18n';
 import { Dashboard } from './Dashboard';
-import { CoinIcon, FuelIcon, PauseIcon, SwordsIcon, TrophyIcon, WrenchIcon } from './icons';
+import { CoinIcon, FlagIcon, FuelIcon, PauseIcon, SwordsIcon, TrophyIcon, WrenchIcon } from './icons';
 import { StartLights } from './StartLights';
 
-const EMPTY: HudState = { distance: 0, near: null, coins: 0, fuel: 1, health: 1, speedKmh: 0 };
+const EMPTY: HudState = { distance: 0, best: 0, near: null, coins: 0, fuel: 1, health: 1, speedKmh: 0 };
 
 function Gauge({ value, kind, icon }: { value: number; kind: 'fuel' | 'health'; icon: ReactNode }) {
   const pct = Math.max(0, Math.min(1, value));
@@ -125,11 +125,11 @@ const CelebrationBanner = memo(function CelebrationBanner() {
   );
 });
 
-/** In the last kilometre to the record the run goes for (game/records.ts): how far it still is. No other record shows. */
+/** In the last kilometre to the record the run goes for (game/records.ts): how far it still is, in place of the best. */
 function RecordNear({ near }: { near: RecordAhead }) {
   const { kind, left: n, username: name } = near;
   return (
-    <div className="record-near">
+    <div className="best record-near">
       {kind === 'challenge' ? <SwordsIcon size={16} /> : <TrophyIcon size={16} />}
       {kind === 'challenge' ? t("{n} m to {name}'s distance", { n, name }) : kind === 'own' ? t('{n} m to the record (yours)', { n }) : t("{n} m to {name}'s record", { n, name })}
     </div>
@@ -152,7 +152,14 @@ export function Hud({ onPause, showPause }: { onPause: () => void; showPause: bo
           {num(hud.distance)}
           <span className="unit">{t('m')}</span>
         </div>
-        {hud.near && <RecordNear near={hud.near} />}
+        {/* The player's best; in the last kilometre to the record, how far that one is. */}
+        {hud.near ? (
+          <RecordNear near={hud.near} />
+        ) : hud.best > 0 ? (
+          <div className="best">
+            <FlagIcon /> {t('Best {n} m', { n: hud.best })}
+          </div>
+        ) : null}
       </div>
 
       <div className="hud-right">

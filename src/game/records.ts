@@ -1,7 +1,7 @@
 // The one record a run goes for. In a challenge that's the distance its sender got; otherwise it's the road's record, the
-// top of the level's leaderboard. The race shows it only in the last kilometre to it, and shows no other: not the
-// player's own best, unless that is the road's record. The cards at the end of a run say how far away it was.
-// RaceScene works it out; ui/Hud.tsx and ui/Screens.tsx show it.
+// top of the level's leaderboard. The race counts down only the last kilometre to it; until then the player's own best
+// stands there. The cards at the end of a run say how far away it was. RaceScene works it out; ui/Hud.tsx and
+// ui/Screens.tsx show it.
 
 /** own: the road's record when the player holds it. */
 export type RecordKind = 'challenge' | 'leader' | 'own';
@@ -21,8 +21,8 @@ export interface RecordAhead extends RecordMark {
 /** From this many meters away, the race shows that the record is coming up. */
 export const RECORD_NEAR = 1000;
 
-/** With nobody further than this (meters), a road has no record yet. */
-const RECORD_MIN = 20;
+/** A distance up to this (meters) is no record yet. */
+export const RECORD_MIN = 20;
 
 /**
  * The road's record, from the first on the level's leaderboard. When that's the player (`mine`), their own best may be

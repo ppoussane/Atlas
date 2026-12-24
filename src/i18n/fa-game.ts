@@ -191,8 +191,9 @@ const CONTENT: Record<string, string> = {
   'Bronze': 'برنزی',
   'Gold': 'طلایی',
 
-  // Drawn on the road: the start banner (art/textures.ts)
+  // Drawn on the road: the start banner and the player's best (art/textures.ts)
   'START': 'شروع',
+  'BEST': 'رکورد',
 
   // Over a pickup as it's taken (scenes/RaceScene.ts)
   'FUEL': 'بنزین',

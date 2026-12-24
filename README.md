@@ -188,7 +188,7 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
 - Real suspension (sprung wheel joints), air control, engine sound that follows RPM with a different voice per car.
 - Endless track generated from a seed: same seed, same hills for every player. Hills grow with the distance driven
   (`STAGES` in `track.ts`).
-- Coins (lines and arcs, bigger 25-coin gems), fuel cans that get further apart, distance signs.
+- Coins (lines and arcs, bigger 25-coin gems), fuel cans that get further apart, distance signs, your best-distance flag.
 - Damage: roof hits hurt most; the run ends when the car is wrecked, flipped over, or out of fuel.
 - Bonuses for flips and big air.
 - **Accounts** (top left of the title screen): sign in or sign up with a username and a password, and a mobile number
@@ -215,11 +215,10 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
 - **Beating the leader**: the level's record stands on the road as a crowned flag with the leader's name. Driving past
   it sets off a fanfare, fireworks over the road and a "New leader!" banner with confetti, and the game-over screen
   says you are No. 1 (a guest who beats it is asked to sign in to keep the record).
-- **Close to the record**: while driving, the only record shown is the level's, and only in the last kilometre to it:
-  the meters left count down in gold under the distance, and a message and a sound say when it begins. Your own best
-  doesn't show in the race, unless it is the level's record. In a challenge only the distance to beat shows, in the
-  same way, and no record. When the run ends, the card says how far it still was ("1,420 m to ali's record of
-  2,630 m"). Rules in `src/game/records.ts`.
+- **Close to the record**: your own best stands under the distance. In the last kilometre to the level's record, the
+  meters left to that one count down in gold in its place, and a message and a sound say when it begins. In a challenge
+  it's the distance to beat that counts down, in the same way, and the level's record doesn't show. When the run ends,
+  the card says how far it still was ("1,420 m to ali's record of 2,630 m"). Rules in `src/game/records.ts`.
 - **Challenges** (the crossed swords on the title screen; a badge counts requests and news since you last looked).
   Dare a player to beat **your best on a level**: from the game over card (it picks the level just driven), from their
   name on the leaderboard (the swords next to it), from their profile, or by typing their username. They have 3 days to accept or decline; once they accept they get **24

@@ -8,6 +8,8 @@ export type EndReason = 'fuel' | 'wreck' | 'flip' | 'quit';
 
 export interface HudState {
   distance: number;
+  /** The player's best on the level (0: none yet). */
+  best: number;
   /** The record the run goes for, when it's coming up within the next kilometre (game/records.ts). */
   near: RecordAhead | null;
   coins: number;

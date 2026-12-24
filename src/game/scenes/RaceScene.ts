@@ -23,7 +23,7 @@ import { challengeDriveLevel, getLevel, starsFor, testDriveLevel, trialDriveLeve
 import { fetchLeader, isMine } from '../../net/leader';
 import { runOnServer } from '../../net/runs';
 import { pictureDetail, timePicture } from '../quality';
-import { RECORD_NEAR, recordAhead, roadRecord, type RecordAhead, type RecordMark } from '../records';
+import { RECORD_MIN, RECORD_NEAR, recordAhead, roadRecord, type RecordAhead, type RecordMark } from '../records';
 import { TakeOff } from '../takeoff';
 import { ChunkManager, type LiveCoin, type LivePickup } from '../world/chunks';
 import { snowCoverAt, snowGripAt } from '../world/snow';
@@ -71,6 +71,8 @@ function freshRun(cls: CarClass) {
     nearToasted: false,
     /** Passed the record (or the challenge's distance) this run goes for. */
     recordPassed: false,
+    /** Passed the player's own best on the level. */
+    bestPassed: false,
     /** The road's stage of difficulty reached so far (index into STAGES). */
     stage: 0,
     overTimer: -1,
@@ -277,19 +279,20 @@ export class RaceScene extends Phaser.Scene {
     if (this.theme.weather || this.theme.snow || this.level.track.dirt) this.world.on('pre-solve', (c) => this.roadGrip(c));
 
     this.track = new Track(this.level.track);
-    this.chunks = new ChunkManager(this, this.world, this.track, this.theme, { props, ground, items, front }, this.texScale, new Set(), new Set());
+    const best = this.levelBest;
+    this.chunks = new ChunkManager(this, this.world, this.track, this.theme, { props, ground, items, front }, this.texScale, new Set(), new Set(), best > 0 ? START_X + best : 0);
 
-    // One flag on the road: where a challenge's sender got to, or the road's record.
+    // Besides the player's BEST flag, one more on the road: where a challenge's sender got to, or the road's record
+    // (when that's the player's own, their BEST flag stands there).
     if (this.rival) {
       this.record = { kind: 'challenge', username: this.rival.username, distance: this.rival.distance };
       this.chunks.setLeader(START_X + this.rival.distance, `⚔ ${this.rival.username}`);
     } else if (!this.testDrive) {
-      const best = this.levelBest;
       void fetchLeader(this.level.id).then((leader) => {
         const record = leader ? roadRecord(leader, isMine(leader), best) : null;
         if (token !== this.runToken || !record) return;
         this.record = record;
-        this.chunks.setLeader(START_X + record.distance, `★ ${record.username}`);
+        if (record.kind !== 'own' || record.distance > best) this.chunks.setLeader(START_X + record.distance, `★ ${record.username}`);
       });
     }
 
@@ -717,12 +720,21 @@ export class RaceScene extends Phaser.Scene {
       const record = this.record;
       if (record && !run.recordPassed && distance > record.distance) {
         run.recordPassed = true;
-        if (record.kind === 'own') {
-          this.toast(t('New record!'), 'bonus');
-          sound.play('bonus');
-        } else this.celebrate(record.kind, record);
+        // (Their own: they hear about it as their best, next.)
+        if (record.kind !== 'own') this.celebrate(record.kind, record);
+      }
+      const best = this.bestToPass;
+      if (!run.bestPassed && best > RECORD_MIN && distance > best) {
+        run.bestPassed = true;
+        this.toast(t('New record!'), 'bonus');
+        sound.play('bonus');
       }
     }
+  }
+
+  /** The player's best on the level before this run. (A run carried on after a new best has put that in the save already.) */
+  private get bestToPass(): number {
+    return this.run.bestBefore >= 0 ? this.run.bestBefore : this.levelBest;
   }
 
   /**
@@ -1226,6 +1238,7 @@ export class RaceScene extends Phaser.Scene {
     if (near && this.mode === 'playing') this.announce(near);
     bus.emit('game:hud', {
       distance,
+      best: this.levelBest,
       near,
       coins: run.coins + run.bonus,
       fuel: run.fuel / cls.fuelCapacity,
