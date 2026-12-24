@@ -390,29 +390,7 @@ function drawBumpSign(ctx: CanvasRenderingContext2D): void {
   ctx.fill();
 }
 
-function drawFlag(ctx: CanvasRenderingContext2D, color: string, edge: string, text: string): void {
-  ctx.fillStyle = '#eceff3';
-  ctx.fillRect(-0.035, -2.6, 0.07, 2.65);
-  circle(ctx, 0, -2.62, 0.06, '#ffcf3a');
-  ctx.beginPath();
-  ctx.moveTo(0.035, -2.55);
-  ctx.quadraticCurveTo(0.6, -2.7, 1.2, -2.45);
-  ctx.lineTo(1.2, -1.95);
-  ctx.quadraticCurveTo(0.6, -2.2, 0.035, -2.0);
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.lineWidth = 0.04;
-  ctx.strokeStyle = edge;
-  ctx.stroke();
-  ctx.fillStyle = '#3a2a00';
-  ctx.font = '700 0.24px Fredoka, Vazirmatn, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, 0.62, -2.26);
-}
-
-/** The leaderboard's record: a taller pole with a gold crown and a chequered flag. */
+/** The record a run goes for: a tall pole with a gold crown and a chequered flag. */
 function drawLeaderFlag(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = '#eceff3';
   ctx.fillRect(-0.035, -2.98, 0.07, 3.03);
@@ -601,7 +579,6 @@ export function makeWorldTextures(scene: Phaser.Scene, s: number): void {
   meterTexture(scene, 'rock', 1.5, 0.8, 0.75, 0.72, s, drawRock);
   meterTexture(scene, 'sign', 1.6, 2.0, 0.8, 1.95, s, drawSign);
   meterTexture(scene, 'bumpsign', 1.1, 2.3, 0.55, 2.22, s, drawBumpSign);
-  meterTexture(scene, 'flag-best', 1.4, 2.8, 0.1, 2.74, s, (c) => drawFlag(c, '#ffcc29', '#a77a00', t('BEST')));
   meterTexture(scene, 'flag-leader', 1.5, 3.3, 0.2, 3.24, s, drawLeaderFlag);
   meterTexture(scene, 'gate', 5.2, 3.6, 2.6, 3.42, s, drawGate);
   meterTexture(scene, 'fence', 3.4, 1.4, 1.7, 1.32, s, drawFence);

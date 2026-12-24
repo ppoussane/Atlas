@@ -218,13 +218,17 @@ function useRunRank(levelId: string): RunRank | null {
   return rank;
 }
 
-/** What the run fell short of (game/records.ts): how far it was to the challenge's distance, the level's record or the player's best. */
+/** What the run fell short of (game/records.ts): how far it was to the challenge's distance or the road's record. */
 function RecordLeft({ ahead }: { ahead: RecordAhead }) {
-  const { kind, left, username, distance } = ahead;
+  const { kind, left, username: name, distance: n } = ahead;
   return (
     <div className="record-left">
-      {kind === 'challenge' ? <SwordsIcon size={16} /> : kind === 'leader' ? <TrophyIcon size={16} /> : <FlagIcon size={16} />}
-      {kind === 'own' ? t('{left} m to your best of {n} m', { left, n: distance }) : t("{left} m to {name}'s record of {n} m", { left, name: username, n: distance })}
+      {kind === 'challenge' ? <SwordsIcon size={16} /> : <TrophyIcon size={16} />}
+      {kind === 'challenge'
+        ? t("{left} m to {name}'s distance of {n} m", { left, name, n })
+        : kind === 'own'
+          ? t('{left} m to the record of {n} m (yours)', { left, n })
+          : t("{left} m to {name}'s record of {n} m", { left, name, n })}
     </div>
   );
 }

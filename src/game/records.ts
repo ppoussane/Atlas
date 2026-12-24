@@ -1,12 +1,14 @@
-// The records a run goes for: the distance of the challenge it's for, the top of the level's leaderboard (somebody
-// else's) and the player's own best. The race counts down the last kilometre to one, and the cards at the end of a run
-// say how far away it was. RaceScene works them out; ui/Hud.tsx and ui/Screens.tsx show them.
+// The one record a run goes for. In a challenge that's the distance its sender got; otherwise it's the road's record, the
+// top of the level's leaderboard. The race shows it only in the last kilometre to it, and shows no other: not the
+// player's own best, unless that is the road's record. The cards at the end of a run say how far away it was.
+// RaceScene works it out; ui/Hud.tsx and ui/Screens.tsx show it.
 
+/** own: the road's record when the player holds it. */
 export type RecordKind = 'challenge' | 'leader' | 'own';
 
 export interface RecordMark {
   kind: RecordKind;
-  /** Whose it is (empty for the player's own best). */
+  /** Whose it is. */
   username: string;
   distance: number;
 }
@@ -16,24 +18,25 @@ export interface RecordAhead extends RecordMark {
   left: number;
 }
 
-/** From this many meters away, the race shows that a record is coming up. */
+/** From this many meters away, the race shows that the record is coming up. */
 export const RECORD_NEAR = 1000;
 
-/** The one that matters most first. */
-const ORDER: readonly RecordKind[] = ['challenge', 'leader', 'own'];
+/** With nobody further than this (meters), a road has no record yet. */
+const RECORD_MIN = 20;
 
 /**
- * The record ahead of a run that has got `distance` whole meters, no more than `reach` meters away. With several, the
- * one that matters most: the challenge's distance, then the level's record, then the player's own best.
+ * The road's record, from the first on the level's leaderboard. When that's the player (`mine`), their own best may be
+ * further than the server has heard of so far.
  */
-export function recordAhead(distance: number, marks: readonly RecordMark[], reach = Infinity): RecordAhead | null {
-  let found: RecordAhead | null = null;
-  for (const mark of marks) {
-    // A run has to get further than a record to pass it: level with it, there's a meter to go.
-    if (distance > mark.distance) continue;
-    const left = Math.max(1, mark.distance - distance);
-    if (left > reach) continue;
-    if (!found || ORDER.indexOf(mark.kind) < ORDER.indexOf(found.kind)) found = { ...mark, left };
-  }
-  return found;
+export function roadRecord(first: { username: string; distance: number }, mine: boolean, best: number): RecordMark | null {
+  if (first.distance < RECORD_MIN) return null;
+  return { kind: mine ? 'own' : 'leader', username: first.username, distance: mine ? Math.max(first.distance, best) : first.distance };
+}
+
+/** The record ahead of a run that has got `distance` whole meters, if it's no more than `reach` meters away. */
+export function recordAhead(distance: number, record: RecordMark | null, reach = Infinity): RecordAhead | null {
+  // A run has to get further than the record to pass it: level with it, there's a meter to go.
+  if (!record || distance > record.distance) return null;
+  const left = Math.max(1, record.distance - distance);
+  return left > reach ? null : { ...record, left };
 }

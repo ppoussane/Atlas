@@ -20,10 +20,10 @@ import { paintedBody } from '../car/paints';
 import { applyUpgrades } from '../car/upgrades';
 import { groundPart, wrapAngle } from '../car/Vehicle';
 import { challengeDriveLevel, getLevel, starsFor, testDriveLevel, trialDriveLevel, type LevelDef } from '../levels';
-import { fetchLeader, isMine, type Leader } from '../../net/leader';
+import { fetchLeader, isMine } from '../../net/leader';
 import { runOnServer } from '../../net/runs';
 import { pictureDetail, timePicture } from '../quality';
-import { RECORD_NEAR, recordAhead, type RecordAhead, type RecordKind, type RecordMark } from '../records';
+import { RECORD_NEAR, recordAhead, roadRecord, type RecordAhead, type RecordMark } from '../records';
 import { TakeOff } from '../takeoff';
 import { ChunkManager, type LiveCoin, type LivePickup } from '../world/chunks';
 import { snowCoverAt, snowGripAt } from '../world/snow';
@@ -67,13 +67,10 @@ function freshRun(cls: CarClass) {
     noProgress: 0,
     lowFuelWarned: false,
     beepTimer: 0,
-    recordToasted: false,
-    /** The records whose last kilometre the player has been told about. */
-    nearToasted: [] as RecordKind[],
-    /** Passed the leaderboard's record (someone else's) in this run. */
-    leaderPassed: false,
-    /** Passed the distance of the challenge this run is for. */
-    rivalPassed: false,
+    /** The player has been told that the last kilometre to the record began. */
+    nearToasted: false,
+    /** Passed the record (or the challenge's distance) this run goes for. */
+    recordPassed: false,
     /** The road's stage of difficulty reached so far (index into STAGES). */
     stage: 0,
     overTimer: -1,
@@ -127,8 +124,8 @@ export class RaceScene extends Phaser.Scene {
   private trial = false;
   /** A run for a challenge: its id, and whose distance is the one to beat. */
   private rival: { id: number; username: string; distance: number; endsAt: number } | null = null;
-  /** The level's leaderboard record, once the server has said (see net/leader.ts), when it's somebody else's. */
-  private leader: Leader | null = null;
+  /** The one record this run goes for (records.ts): the challenge's distance, or the road's, once the server has said (net/leader.ts). */
+  private record: RecordMark | null = null;
   /** Bumped on every (re)start, so a late answer about the leader doesn't reach the next run. */
   private runToken = 0;
   /** This run's claim key (RaceRunClaim), and when its start lights began (performance.now()). */
@@ -179,7 +176,7 @@ export class RaceScene extends Phaser.Scene {
     this.trial = trial !== null;
     this.rival = challenge ? { id: challenge.challengeId, username: challenge.rival, distance: challenge.target, endsAt: challenge.endsAt } : null;
     this.level = test ?? trial ?? challenge?.def ?? getLevel(this.save.level);
-    this.leader = null;
+    this.record = null;
     const token = ++this.runToken;
     this.theme = this.level.theme;
     this.countdown = 0;
@@ -280,28 +277,19 @@ export class RaceScene extends Phaser.Scene {
     if (this.theme.weather || this.theme.snow || this.level.track.dirt) this.world.on('pre-solve', (c) => this.roadGrip(c));
 
     this.track = new Track(this.level.track);
-    const best = this.levelBest;
-    this.chunks = new ChunkManager(
-      this,
-      this.world,
-      this.track,
-      this.theme,
-      { props, ground, items, front },
-      this.texScale,
-      new Set(),
-      new Set(),
-      best > 0 ? START_X + best : 0,
-    );
+    this.chunks = new ChunkManager(this, this.world, this.track, this.theme, { props, ground, items, front }, this.texScale, new Set(), new Set());
 
-    // A challenge's distance gets a flag on the road; otherwise the leaderboard's record does (unless it's this
-    // player's own: their BEST flag shows it).
+    // One flag on the road: where a challenge's sender got to, or the road's record.
     if (this.rival) {
+      this.record = { kind: 'challenge', username: this.rival.username, distance: this.rival.distance };
       this.chunks.setLeader(START_X + this.rival.distance, `⚔ ${this.rival.username}`);
     } else if (!this.testDrive) {
+      const best = this.levelBest;
       void fetchLeader(this.level.id).then((leader) => {
-        if (token !== this.runToken || !leader || leader.distance < 20 || isMine(leader)) return;
-        this.leader = leader;
-        this.chunks.setLeader(START_X + leader.distance, `★ ${leader.username}`);
+        const record = leader ? roadRecord(leader, isMine(leader), best) : null;
+        if (token !== this.runToken || !record) return;
+        this.record = record;
+        this.chunks.setLeader(START_X + record.distance, `★ ${record.username}`);
       });
     }
 
@@ -554,7 +542,7 @@ export class RaceScene extends Phaser.Scene {
     bus.emit('game:runstart', { key: this.runKey, levelId: this.level.id, carId: this.cls.id, test: this.testDrive });
     if (this.testDrive) this.toast(t('Test drive: no coins or records'), 'info');
     else if (this.trial) this.toast(t('Free run from a shared link'), 'info');
-    else if (this.rival) this.toast(t("Beat {name}'s {n} m!", { name: this.rival.username, n: this.rival.distance }), 'info');
+    else if (this.rival) this.toast(t('Challenge: beat {name}!', { name: this.rival.username }), 'info');
   }
 
   private updateCountdown(dt: number): void {
@@ -724,52 +712,35 @@ export class RaceScene extends Phaser.Scene {
         const ahead = `${next.name} hills ahead`;
         this.toast(t(ahead), 'info');
       }
-      // In whole meters, as the run will be counted: a run that ends on a record's own meter hasn't passed it.
+      // In whole meters, as the run will be counted: a run that ends on the record's own meter hasn't passed it.
       const distance = Math.floor(run.maxX - START_X);
-      const leader = this.leader;
-      if (leader && !run.leaderPassed && distance > leader.distance) {
-        run.leaderPassed = true;
-        this.celebrate('leader', leader);
-      }
-      const rival = this.rival;
-      if (rival && !run.rivalPassed && distance > rival.distance) {
-        run.rivalPassed = true;
-        this.celebrate('challenge', rival);
-      }
-      const record = this.ownRecord;
-      if (!run.recordToasted && record > 20 && distance > record) {
-        run.recordToasted = true;
-        this.toast(t('New record!'), 'bonus');
-        sound.play('bonus');
+      const record = this.record;
+      if (record && !run.recordPassed && distance > record.distance) {
+        run.recordPassed = true;
+        if (record.kind === 'own') {
+          this.toast(t('New record!'), 'bonus');
+          sound.play('bonus');
+        } else this.celebrate(record.kind, record);
       }
     }
   }
 
-  /** The player's best on the level to go past. (A run carried on after a new best put that in the save: its record is the one from before it.) */
-  private get ownRecord(): number {
-    return this.run.bestBefore >= 0 ? this.run.bestBefore : this.levelBest;
-  }
-
-  /** The records this run goes for (records.ts); none for a test drive. */
-  private get records(): RecordMark[] {
-    const marks: RecordMark[] = [];
-    if (this.testDrive) return marks;
-    if (this.rival) marks.push({ kind: 'challenge', username: this.rival.username, distance: this.rival.distance });
-    if (this.leader) marks.push({ kind: 'leader', username: this.leader.username, distance: this.leader.distance });
-    if (this.ownRecord > 20) marks.push({ kind: 'own', username: '', distance: this.ownRecord });
-    return marks;
-  }
-
   /**
-   * Says that the last kilometre to a record has begun, once for each record. Not for one less than a kilometre from
-   * the start: the display counts down to that one all along.
+   * Says once that the last kilometre to the record has begun. Not for one less than a kilometre from the start: the
+   * display counts down to that one all along.
    */
   private announce(near: RecordAhead): void {
-    const { nearToasted } = this.run;
-    if (near.distance <= RECORD_NEAR || nearToasted.includes(near.kind)) return;
-    nearToasted.push(near.kind);
+    if (near.distance <= RECORD_NEAR || this.run.nearToasted) return;
+    this.run.nearToasted = true;
     const n = Math.max(1, Math.round(near.left / 10) * 10);
-    this.toast(near.kind === 'own' ? t('{n} m to your best!', { n }) : t("{n} m to {name}'s record!", { n, name: near.username }), 'bonus');
+    const name = near.username;
+    const text =
+      near.kind === 'challenge'
+        ? t("{n} m to {name}'s distance!", { n, name })
+        : near.kind === 'own'
+          ? t('{n} m to the record (yours)!', { n })
+          : t("{n} m to {name}'s record!", { n, name });
+    this.toast(text, 'bonus');
     sound.play('near');
   }
 
@@ -860,8 +831,8 @@ export class RaceScene extends Phaser.Scene {
       trial: this.trial,
       welcome: run.welcome,
       challenge: this.rival ? { id: this.rival.id, rival: this.rival.username, target: this.rival.distance, endsAt: this.rival.endsAt } : null,
-      beatLeader: run.leaderPassed && this.leader ? { username: this.leader.username, distance: this.leader.distance } : null,
-      ahead: recordAhead(distance, this.records),
+      beatLeader: run.recordPassed && this.record?.kind === 'leader' ? { username: this.record.username, distance: this.record.distance } : null,
+      ahead: recordAhead(distance, this.record),
       continues: run.continues,
       spent: run.spent,
     };
@@ -1251,11 +1222,10 @@ export class RaceScene extends Phaser.Scene {
     const run = this.run;
     const cls = this.car.cls;
     const distance = Math.max(0, Math.floor(run.maxX - START_X));
-    const near = recordAhead(distance, this.records, RECORD_NEAR);
+    const near = recordAhead(distance, this.record, RECORD_NEAR);
     if (near && this.mode === 'playing') this.announce(near);
     bus.emit('game:hud', {
       distance,
-      best: this.levelBest,
       near,
       coins: run.coins + run.bonus,
       fuel: run.fuel / cls.fuelCapacity,

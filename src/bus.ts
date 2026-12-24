@@ -8,8 +8,7 @@ export type EndReason = 'fuel' | 'wreck' | 'flip' | 'quit';
 
 export interface HudState {
   distance: number;
-  best: number;
-  /** A record coming up within the next kilometre (game/records.ts). */
+  /** The record the run goes for, when it's coming up within the next kilometre (game/records.ts). */
   near: RecordAhead | null;
   coins: number;
   fuel: number; // 0..1
@@ -57,7 +56,7 @@ export interface RunResult {
   challenge: { id: number; rival: string; target: number; endsAt: number } | null;
   /** The leaderboard's record this run passed (someone else's), if it did. */
   beatLeader: { username: string; distance: number } | null;
-  /** The record the run fell short of: the challenge's distance, else the level's record, else the player's best. */
+  /** What the run fell short of: the challenge's distance, or the road's record. */
   ahead: RecordAhead | null;
   /** Times the run was carried on after it ended (game:offer), and the coins that cost; `bank` is after them. */
   continues: number;
@@ -78,7 +77,7 @@ export interface ContinueOffer {
   bank: number;
   /** Times the run has been carried on already: each one doubled the price. */
   continues: number;
-  /** The record the run is short of (as in RunResult). */
+  /** What the run is short of (as in RunResult). */
   ahead: RecordAhead | null;
 }
 

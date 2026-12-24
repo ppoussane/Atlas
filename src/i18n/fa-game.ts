@@ -191,9 +191,8 @@ const CONTENT: Record<string, string> = {
   'Bronze': 'برنزی',
   'Gold': 'طلایی',
 
-  // Drawn on the road: the start banner, the player's best and the distance signs (art/textures.ts, world/chunks.ts)
+  // Drawn on the road: the start banner (art/textures.ts)
   'START': 'شروع',
-  'BEST': 'رکورد',
 
   // Over a pickup as it's taken (scenes/RaceScene.ts)
   'FUEL': 'بنزین',
@@ -211,9 +210,11 @@ const CONTENT: Record<string, string> = {
   'Car repaired!': 'تعمیر شد!',
   'Back on the road!': 'دوباره در جاده!',
   'Low fuel!': 'بنزین کم است!',
+  'Challenge: beat {name}!': 'چالش: از {name} جلو بزن!',
   'New record!': 'رکورد جدید!',
   "{n} m to {name}'s record!": '{n} متر تا رکورد {name}!',
-  '{n} m to your best!': '{n} متر تا بهترین رکوردت!',
+  '{n} m to the record (yours)!': '{n} متر تا رکورد جاده (مال خودت)!',
+  "{n} m to {name}'s distance!": '{n} متر تا رسیدن به {name}!',
   'Backflip +{bonus}': 'پشتک +{bonus}',
   'Frontflip +{bonus}': 'وارو +{bonus}',
   'Backflip x{flips} +{bonus}': 'پشتک ×{flips} +{bonus}',

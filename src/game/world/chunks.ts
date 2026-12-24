@@ -101,10 +101,9 @@ export class ChunkManager {
     private readonly texScale: number,
     private readonly takenCoins: Set<number>,
     private readonly takenPickups: Set<number>,
-    private readonly bestX: number,
   ) {}
 
-  /** The leaderboard's record, marked on the road with a flag and the holder's name. */
+  /** The record the run goes for, marked on the road with a flag and its holder's name. */
   private leader: { x: number; label: string } | null = null;
 
   /** Puts up the record's flag at `x` (meters), labelled `label`. */
@@ -683,9 +682,6 @@ export class ChunkManager {
       if (sx >= x0 && sx < x1) this.image(this.layers.props, 'bumpsign', sx, track.groundY(sx) + 0.1, objects);
     }
 
-    if (this.bestX > 20 && this.bestX >= x0 && this.bestX < x1) {
-      this.image(this.layers.props, 'flag-best', this.bestX, track.groundY(this.bestX) + 0.1, objects);
-    }
     if (this.leader && this.leader.x >= x0 && this.leader.x < x1) this.placeLeader(objects);
 
     if (x0 <= 6 && 6 < x1) this.image(this.layers.props, 'gate', 6, 0.05, objects);

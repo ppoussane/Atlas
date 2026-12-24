@@ -216,24 +216,17 @@ body {
   opacity: 0.9;
 }
 
-.best {
+/* In the last kilometre to the record (or to a challenge's distance): how far it still is. */
+.record-near {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   margin-top: 6px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 600;
-  text-shadow: none;
-  background: var(--hud-bg);
-}
-
-/* Within a kilometre of a record: how far it is, in gold instead of the player's best. */
-.best-near {
   padding: 3px 12px;
+  border-radius: 999px;
   font-size: 16px;
   font-weight: 700;
+  text-shadow: none;
   color: #3a2a00;
   background: linear-gradient(180deg, #ffe680, #ffb82e);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
@@ -301,7 +294,7 @@ body {
   right: calc(14px + var(--sr));
 }
 
-/* Below the distance and the line under it (the best, or how far a record is). */
+/* Below the distance and the line under it (how far the record is). */
 .toasts {
   position: absolute;
   top: calc(var(--distance-size) + 56px + var(--st));
