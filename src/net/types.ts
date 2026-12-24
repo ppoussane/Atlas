@@ -337,7 +337,7 @@ export interface RacePushRemove {
 
 // ---------------------------------------------------------------- bug reports
 
-/** A bug a player reports: what went wrong, and where. */
+/** A bug a player reports: what went wrong, and where (a general topic has neither a level nor a vehicle). */
 export interface RaceReportCreate {
   /** One of the game's levels or a player's ("u12"); null: not about a level. */
   levelId: string | null;

@@ -5819,11 +5819,19 @@ html[dir='rtl'] .player-suggestions li {
   scrollbar-width: thin;
 }
 
+/* The topic, the level and the vehicle, what went wrong (it takes the room that's left), then the button. As tall without
+   the level and the vehicle as with them: picking a topic doesn't move the switch away from the finger. */
 .report-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto 1fr;
   align-items: center;
   gap: 12px 14px;
+  min-height: 364px;
+}
+
+.report-form.report-general {
+  grid-template-rows: auto 1fr;
 }
 
 .report-wide {
@@ -5848,7 +5856,12 @@ html[dir='rtl'] .player-suggestions li {
   background-position-x: 13px;
 }
 
+.report-message {
+  align-self: stretch;
+}
+
 .report-form textarea {
+  flex: 1 0 auto;
   min-height: 74px;
   line-height: 1.45;
   resize: none;
@@ -5865,8 +5878,23 @@ html[dir='rtl'] .player-suggestions li {
   .report-body {
     padding: 8px 14px 12px;
   }
+  /* A phone held sideways: all of its height, so the button is on the screen with the switch and the menus above. */
+  .garage.report-writing {
+    height: 100%;
+  }
+  .report-writing .report-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
   .report-form {
+    flex: 1 0 auto;
     gap: 8px 12px;
+    min-height: 0;
+  }
+  .report-form textarea {
+    height: 52px;
+    min-height: 52px;
   }
   .report-form select {
     padding-block: 4px;

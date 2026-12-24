@@ -260,9 +260,9 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
   Android app through **Cafe Bazaar** or **Myket**. The server checks each purchase with the store before adding the
   coins (see "Coins for money" below). The web game shows the packs but has no store.
 - **Bug reports** ("Report a bug" on the title screen and in the pause menu, for signed-in players): what went wrong,
-  with the level and the vehicle (the ones being played, unless the player picks others). An admin answers in the admin
-  panel, and the answer comes back as a **notification**. At most 10 an hour; the lengths are in
-  `src/net/reportRules.ts`.
+  with the level and the vehicle (the ones being played, unless the player picks others), or a general topic without
+  either. An admin answers in the admin panel, and the answer comes back as a **notification**. At most 10 an hour; the
+  lengths are in `src/net/reportRules.ts`.
 - React menus and HUD over the Phaser canvas: title, garage, pause, game over, toasts, touch pedals, "rotate your phone" hint.
   On short screens (a phone held sideways) the menus switch to compact layouts: the level lists and the garage's
   catalog scroll up and down in smaller rows, the game over card has two columns, the sign-in form goes side by side. Screens under about 350 px tall zoom the menus out

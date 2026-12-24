@@ -1,5 +1,6 @@
-// Reporting a bug, from the title screen or the pause menu: what went wrong, on which level and with which vehicle. An
-// admin answers it (server/src/reports.ts), and the answer comes back as a notification, so it takes an account.
+// Reporting a bug, from the title screen or the pause menu: what went wrong, on which level and with which vehicle, or a
+// general topic. An admin answers it (server/src/reports.ts), and the answer comes back as a notification, so it takes an
+// account.
 
 import { useEffect, useRef, useState } from 'react';
 import { GAME_TITLE } from '../config';
@@ -15,7 +16,7 @@ import { BugIcon, ChevronIcon, UserIcon } from './icons';
 import { errorText, levelName } from './Levels';
 
 /** What a player wrote and hasn't sent yet: kept while the game is open, as leaving the form is one key or tap away. */
-let unsent: { userId: number; message: string } | null = null;
+let unsent: { userId: number; message: string; general: boolean } | null = null;
 
 /** The level being played and the vehicle picked: what a report is about unless the player says otherwise. */
 function playedNow(): { level: LevelDef | null; carId: string } {
@@ -46,7 +47,7 @@ export function ReportScreen({
 
   return (
     <div className="overlay overlay-garage">
-      <div className="garage report">
+      <div className={`garage report${account && !sent ? ' report-writing' : ''}`}>
         <header className="garage-head">
           <button className="btn btn-ghost btn-back" onClick={onBack}>
             <ChevronIcon dir="left" /> {t('Back')}
@@ -95,9 +96,12 @@ export function ReportScreen({
 
 function ReportForm({ userId, onSent }: { userId: number; onSent: () => void }) {
   const [played] = useState(playedNow);
+  const kept = unsent?.userId === userId && unsent.message ? unsent : null;
+  /** Not about a level or a vehicle: the menus for them go. */
+  const [general, setGeneral] = useState(kept?.general ?? false);
   const [levelId, setLevelId] = useState(played.level?.id ?? '');
   const [carId, setCarId] = useState(played.carId);
-  const [message, setMessage] = useState(unsent?.userId === userId ? unsent.message : '');
+  const [message, setMessage] = useState(kept?.message ?? '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -105,6 +109,11 @@ function ReportForm({ userId, onSent }: { userId: number; onSent: () => void }) 
   const mine = myLevels();
   // A level driven from a link or for a challenge may not be one of the player's own.
   const listed = !played.level || [...LEVELS, ...mine].some((l) => l.id === played.level!.id);
+
+  const pickTopic = (isGeneral: boolean) => {
+    setGeneral(isGeneral);
+    unsent = { userId, message, general: isGeneral };
+  };
 
   const send = async () => {
     const text = message.trim();
@@ -116,7 +125,7 @@ function ReportForm({ userId, onSent }: { userId: number; onSent: () => void }) 
     setBusy(true);
     setError(null);
     try {
-      await api.reportBug({ levelId: levelId || null, carId: carId || null, message: text });
+      await api.reportBug({ levelId: general ? null : levelId || null, carId: general ? null : carId || null, message: text });
       unsent = null;
       onSent();
     } catch (e) {
@@ -127,51 +136,63 @@ function ReportForm({ userId, onSent }: { userId: number; onSent: () => void }) 
 
   return (
     <form
-      className="report-form"
+      className={`report-form${general ? ' report-general' : ''}`}
       onSubmit={(e) => {
         e.preventDefault();
         void send();
       }}
     >
-      <label className="field">
-        <span>{t('Level')}</span>
-        <select value={levelId} onChange={(e) => setLevelId(e.target.value)}>
-          <option value="">{t('Not about a level')}</option>
-          {!listed && <option value={played.level!.id}>{levelName(played.level!)}</option>}
-          <optgroup label={t(GAME_TITLE)}>
-            {LEVELS.map((l) => (
-              <option key={l.id} value={l.id}>
-                {levelName(l)}
-              </option>
-            ))}
-          </optgroup>
-          {mine.length > 0 && (
-            <optgroup label={t("Players'")}>
-              {mine.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
+      <div className="segmented report-wide" role="radiogroup" aria-label={t('What is it about?')}>
+        <button type="button" role="radio" aria-checked={!general} className={general ? '' : 'on'} onClick={() => pickTopic(false)}>
+          {t('A level, car or bike')}
+        </button>
+        <button type="button" role="radio" aria-checked={general} className={general ? 'on' : ''} onClick={() => pickTopic(true)}>
+          {t('General topic')}
+        </button>
+      </div>
+      {!general && (
+        <>
+          <label className="field">
+            <span>{t('Level')}</span>
+            <select value={levelId} onChange={(e) => setLevelId(e.target.value)}>
+              <option value="">{t('Not about a level')}</option>
+              {!listed && <option value={played.level!.id}>{levelName(played.level!)}</option>}
+              <optgroup label={t(GAME_TITLE)}>
+                {LEVELS.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {levelName(l)}
+                  </option>
+                ))}
+              </optgroup>
+              {mine.length > 0 && (
+                <optgroup label={t("Players'")}>
+                  {mine.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t('Car or bike')}</span>
+            <select value={carId} onChange={(e) => setCarId(e.target.value)}>
+              <option value="">{t('Not about a car or bike')}</option>
+              {BRANDS.map((b) => (
+                <optgroup key={b.id} label={t(b.name)}>
+                  {brandModels(b.id).map((c) => (
+                    <option key={c.cls.id} value={c.cls.id}>
+                      {t(c.body.name)}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
-            </optgroup>
-          )}
-        </select>
-      </label>
-      <label className="field">
-        <span>{t('Car or bike')}</span>
-        <select value={carId} onChange={(e) => setCarId(e.target.value)}>
-          <option value="">{t('Not about a car or bike')}</option>
-          {BRANDS.map((b) => (
-            <optgroup key={b.id} label={t(b.name)}>
-              {brandModels(b.id).map((c) => (
-                <option key={c.cls.id} value={c.cls.id}>
-                  {t(c.body.name)}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
-      <label className="field report-wide">
+            </select>
+          </label>
+        </>
+      )}
+      <label className="field report-wide report-message">
         <span>{t('What went wrong?')}</span>
         <textarea
           ref={box}
@@ -179,7 +200,7 @@ function ReportForm({ userId, onSent }: { userId: number; onSent: () => void }) 
           onChange={(e) => {
             setMessage(e.target.value);
             setError(null);
-            unsent = { userId, message: e.target.value };
+            unsent = { userId, message: e.target.value, general };
           }}
           placeholder={t('What happened, and what were you doing just before it?')}
           rows={4}
