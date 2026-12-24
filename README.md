@@ -235,18 +235,24 @@ to the menu it came from. A test drive from the level editor has "Main menu" the
 - **Players' levels** (the Levels screen has three tabs: Jaddeh, Players' and Mine). Signed-in players make levels
   in the editor: a place (any of the game's themes), hill height and length, bumps, a steady climb, gravity, speed
   bumps, mud and bridges, a road shape (seed), a name and a price to open (100 to 2,000 coins). A test drive tries the
-  level first (no coins, bests or runs count). Players' levels are listed **top rated first** (average stars, pulled
+  level first (no coins, bests or runs count). A new level **waits for an admin's approval** ("Waiting for approval" in
+  Mine): until then only its maker sees and drives it, and a notification tells them what the admin decided. An approved
+  level's name stays as it was approved. Players' levels are listed **top rated first** (average stars, pulled
   towards 3 until a level has a few votes) or newest; opening one costs its price, and **its maker gets half**. Players
   rate a level (1 to 5 stars) after driving it. The server does the buying: it takes the coins from the account's saved
   progress, and only at the price the player was shown (if the maker changed it meanwhile, the player sees the new
   price first). A player may have 30 levels and make 5 a day; they can hide their own levels. Admins
   can rename, unpublish or remove any, and stop a player from making more (admin panel, Jaddeh's pages): Mine says so.
   Bought and own levels are kept on the device, so they play offline too.
+- **Reporting a level**: the flag on another player's level (in the lists; "Report" on a shared one) tells the admins
+  that its name, its maker's name or something else about it is inappropriate. Guests can too; at most 10 an hour. The
+  level stays as it is until an admin has looked at it (`server/src/level-checks.ts`). Cafe Bazaar and Myket ask games
+  with content by players for both, the approval and the reports.
 - **Makers' profiles**: a maker's name on a players' level (in the lists and on a shared level) opens their profile:
   when they joined, their listed levels best rated first, how often those were opened and played, and their average
   rating (`GET /api/race/creators/:id`). Mine has "Your profile", to see yours as others do.
-- **Sharing**: makers share their listed levels (from Mine, their profile, and the notice after publishing), and every
-  player can share a run from the game over card, with the distance reached and its stars. Phones open their share
+- **Sharing**: makers share their listed levels (from Mine, their profile, and the notification that one was approved),
+  and every player can share a run from the game over card, with the distance reached and its stars. Phones open their share
   sheet; elsewhere the link is copied. A link names the level and the distance to beat:
   `https://charehco.ir/jaddeh/l/u12?d=1500` (`src/links.ts`).
 - **Opening a shared link**: an installed copy opens on the level's card (Android sends links under `/jaddeh/` to the
@@ -303,7 +309,7 @@ src/
   App.tsx, ui/           menus, HUD, pedals, garage, levels (Levels.tsx) and the level editor (LevelEditor.tsx), coin
                          store (Coins.tsx), shared links (SharedLink.tsx, Share.tsx), players' profiles (Creator.tsx),
                          challenges (Challenges.tsx) and their badges (Badges.tsx), notifications
-                         (Notifications.tsx), bug reports (Report.tsx),
+                         (Notifications.tsx), bug reports (Report.tsx), reporting a player's level (ReportLevel.tsx),
                          dashboard, start lights, account, leaderboard
   game/
     createGame.ts        Phaser setup (WebGL, falls back to Canvas)

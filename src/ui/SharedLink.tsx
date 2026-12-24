@@ -19,6 +19,7 @@ import { useAccount } from './Account';
 import { CoinIcon, GiftIcon, HomeIcon, PhoneIcon, PlayIcon, StarIcon, UserIcon } from './icons';
 import { LevelPreview } from './LevelPreview';
 import { errorText, levelName, openPlayerLevel, type Notice } from './Levels';
+import { ReportLevel } from './ReportLevel';
 
 /** Between the details on a line (a middle dot; Persian has its comma). */
 const SEP = t(' · ');
@@ -103,6 +104,7 @@ function LevelSummary({ linked, link, onCreator }: { linked: Linked; link: Opene
               <StarIcon filled size={14} /> {num(info.rating, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} <span className="muted">({num(info.ratings)})</span>
             </span>
           )}
+          {onCreator && <ReportLevel info={info} text />}
         </p>
       )}
       {link.distance !== null && <p className="shared-challenge">{t('Your friend drove {n} m here. Can you go further?', { n: link.distance })}</p>}

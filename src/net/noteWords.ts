@@ -50,6 +50,10 @@ export function noteWords(n: Pick<RaceNotification, 'kind' | 'mine' | 'theirs' |
         : { text: '{name} broke your record in {level}: {m} m against your {n} m.', vars: { m: theirs, n: mine } };
     case 'report_answered':
       return { text: 'Your bug report was answered: {answer}', vars: { answer: start(n.report?.answer ?? '') } };
+    case 'level_approved':
+      return { text: 'Your level {level} was approved: other players can find it now.', vars: {} };
+    case 'level_refused':
+      return { text: "Your level {level} wasn't approved, so only you can drive it.", vars: {} };
     default:
       // A kind from a newer server than this game, which stays on phones as it was installed.
       return { text: 'Update Jaddeh to see this notification.', vars: {} };
@@ -57,7 +61,8 @@ export function noteWords(n: Pick<RaceNotification, 'kind' | 'mine' | 'theirs' |
 }
 
 /**
- * Whether a notification also goes to the player's phone: challenges, answers, and a level's record taken from them.
+ * Whether a notification also goes to the player's phone: challenges, what admins answered or decided, and a level's
+ * record taken from them.
  * Someone going past their best without taking the record only shows in the game, so players near the top of a
  * busy level don't get one alert after another.
  */

@@ -1,10 +1,11 @@
 // Notifications from the server (server/src/notifications.ts): challenges sent to the signed-in player and news of
-// theirs, players who went past their best on a level, and answers to the bugs they reported. The game asks for them
-// once a minute while it's in view, and again when it comes back into view. The bell on the title screen counts the
-// unread ones, and new ones pop up over the menus (ui/Notifications.tsx).
+// theirs, players who went past their best on a level, answers to the bugs they reported, and whether a level they made
+// was approved. The game asks for them once a minute while it's in view, and again when it comes back into view. The bell
+// on the title screen counts the unread ones, and new ones pop up over the menus (ui/Notifications.tsx).
 
 import { api } from './api';
 import { forgetChallenges } from './challenges';
+import { refreshMyLevels } from './levels';
 import { currentAccount, onAccountChange } from './session';
 import type { RaceNotification } from './types';
 
@@ -70,8 +71,11 @@ export function loadNotifications(maxAgeMs = 0): Promise<void> {
       unread = res.unread;
       listFor = userId;
       loadedAt = Date.now();
+      const news = (kinds: string): boolean => before !== null && res.notifications.some((x) => x.id > before && x.kind.startsWith(kinds));
       // News of a challenge: the challenges' list (and the badge on its button) is out of date.
-      if (before !== null && res.notifications.some((x) => x.id > before && x.kind.startsWith('challenge_'))) forgetChallenges();
+      if (news('challenge_')) forgetChallenges();
+      // Of a level they made: so is this device's copy of it.
+      if (news('level_')) void refreshMyLevels().catch(() => undefined);
       notify();
     })
     .finally(() => {

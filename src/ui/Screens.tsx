@@ -335,6 +335,9 @@ const REASONS: Record<RunResult['reason'], { title: string; icon: ReactNode }> =
 /** Whether a challenge can be set on a level: the game's own ones, and players' levels while they're published. */
 const canSetChallenge = (levelId: string): boolean => !isUserLevelId(levelId) || myLevels().some((l) => l.id === levelId && l.status === 'published');
 
+/** Whether a link to a level opens it for others: not one of the player's levels that isn't listed (or approved yet). */
+const canShare = (levelId: string): boolean => !myLevels().some((l) => l.id === levelId && l.status !== 'published');
+
 /** Stars for a player's level, after a run on it (the server takes them once it has counted a finished run). */
 function RateLevel({ levelId }: { levelId: string }) {
   const known = myLevels().find((l) => l.id === levelId);
@@ -464,6 +467,7 @@ export function GameOver({
   // (A challenge's run says how far it was from the challenge's distance in its outcome.)
   const ahead = result.challenge ? null : result.ahead;
   const dare = !result.challenge && !result.trial && canSetChallenge(result.levelId);
+  const shared = canShare(result.levelId);
   return (
     <div className="overlay overlay-dim">
       <div className="card card-result">
@@ -587,19 +591,21 @@ export function GameOver({
               <RestartIcon /> {t('Drive again')}
             </button>
           )}
-          {result.distance > 0 && (
+          {result.distance > 0 && (dare || shared) && (
             <div className="result-send">
               {dare && (
                 <button className="btn btn-challenge" onClick={onChallenge}>
                   <SwordsIcon /> {t('Challenge a player')}
                 </button>
               )}
-              <ShareButton
-                className="share-run"
-                label={dare ? t('Share') : t('Share your run')}
-                text={() => runShareText(level, result.distance, result.stars)}
-                url={() => levelLink(result.levelId, result.distance)}
-              />
+              {shared && (
+                <ShareButton
+                  className="share-run"
+                  label={dare ? t('Share') : t('Share your run')}
+                  text={() => runShareText(level, result.distance, result.stars)}
+                  url={() => levelLink(result.levelId, result.distance)}
+                />
+              )}
             </div>
           )}
           <div className="btn-row btn-row-even">

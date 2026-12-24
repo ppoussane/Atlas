@@ -221,7 +221,8 @@ export const FA_UI: Record<string, string> = {
   // Levels: the game's, players', and the player's own (ui/Levels.tsx)
   '{n} play': '{n} بار بازی',
   '{n} plays': '{n} بار بازی',
-  "“{name}” is out! Other players can find it in Players' levels.": '«{name}» منتشر شد! بقیه‌ی بازیکن‌ها آن را در بخش «بازیکن‌ها» پیدا می‌کنند.',
+  "“{name}” was sent for approval. You'll hear in your notifications when other players can find it.":
+    '«{name}» برای تأیید فرستاده شد. وقتی بقیه‌ی بازیکن‌ها بتوانند پیدایش کنند، در اعلان‌هایت خبردار می‌شوی.',
   "Players'": 'بازیکن‌ها',
   "Earn stars by reaching each level's goal distances.": 'با رسیدن به مسافت‌های هدف هر مرحله، ستاره بگیر.',
   'Levels made by players. Open one with coins: its maker gets half.': 'مرحله‌هایی که بازیکن‌ها ساخته‌اند. با سکه بازشان کن؛ نصف سکه‌ها به سازنده می‌رسد.',
@@ -258,6 +259,8 @@ export const FA_UI: Record<string, string> = {
   'Choose the place, hills, mud, gravity and price': 'مکان، تپه‌ها، گل‌ولای، جاذبه و قیمت را انتخاب کن',
   'Made by you': 'ساخته‌ی تو',
   'Listed': 'در فهرست',
+  'Waiting for approval': 'در انتظار تأیید',
+  'Not approved': 'تأیید نشده',
   'Hidden': 'پنهان',
   'Unpublished by an admin': 'مدیر آن را از فهرست برداشته',
   'An admin has stopped you from making levels.': 'مدیر بازی اجازه‌ی ساختن مرحله را از تو گرفته است.',
@@ -268,6 +271,16 @@ export const FA_UI: Record<string, string> = {
   'Opened by you': 'مرحله‌هایی که باز کرده‌ای',
   'Loading your levels…': 'در حال بارگذاری مرحله‌هایت…',
   "Levels you make, and players' levels you open, show up here.": 'مرحله‌هایی که می‌سازی و مرحله‌هایی از بازیکن‌ها که باز می‌کنی، اینجا نشان داده می‌شوند.',
+
+  // Reporting a player's level (ui/ReportLevel.tsx)
+  Report: 'گزارش',
+  'Report a level': 'گزارش مرحله',
+  'Report “{name}”': 'گزارش «{name}»',
+  "What's inappropriate about it?": 'چه چیزی در آن نامناسب است؟',
+  'Its name': 'نام مرحله',
+  "Its maker's name": 'نام سازنده',
+  'Something else': 'چیز دیگر',
+  "Say what's inappropriate in a few words.": 'در چند کلمه بگو چه چیزی نامناسب است.',
 
   // Level editor (ui/LevelEditor.tsx). Low, Very bumpy, Bridges and Speed bumps read as in fa-game.ts.
   'none': 'ندارد',
@@ -298,7 +311,8 @@ export const FA_UI: Record<string, string> = {
   'Bridges': 'پل',
   'Price to open': 'قیمت باز کردن',
   '(you get half of every sale)': '(نصف هر فروش به تو می‌رسد)',
-  'Test drives earn no coins. Publish when the road feels right.': 'رانندگی آزمایشی سکه ندارد. هر وقت جاده به دلت نشست، منتشرش کن.',
+  'Test drives earn no coins. An admin checks a new level before other players see it.':
+    'رانندگی آزمایشی سکه ندارد. مرحله‌ی تازه را اول مدیر بازی بررسی می‌کند، بعد بقیه‌ی بازیکن‌ها آن را می‌بینند.',
   'Publishing…': 'در حال انتشار…',
   'Publish': 'انتشار',
   'Sign in to publish': 'برای انتشار وارد شو',
@@ -362,7 +376,6 @@ export const FA_UI: Record<string, string> = {
   'Share “{name}”': 'اشتراک‌گذاری «{name}»',
   'Share your run': 'نتیجه‌ات را بفرست',
   'Link copied': 'لینک کپی شد',
-  'Link copied: send it to your friends.': 'لینک کپی شد؛ برای دوستانت بفرستش.',
   'Copy this link and send it:': 'این لینک را کپی کن و بفرست:',
   'I made the level “{name}” in Jaddeh. Give it a try!': 'مرحله‌ی «{name}» را در بازی جاده ساخته‌ام. امتحانش کن!',
   'I drove {n} m in {level} in Jaddeh. Can you go further?': 'در «{level}» بازی جاده {n} متر رفتم. تو می‌توانی بیشتر بروی؟',
@@ -515,6 +528,8 @@ export const FA_UI: Record<string, string> = {
   '{name} broke your record in {level}: {m} m against your {n} m.': '{name} رکوردت در {level} را شکست: {m} متر در برابر {n} متر تو.',
   'Your bug report was answered: {answer}': 'به گزارش مشکلت جواب داده شد: {answer}',
   'Your bug report was answered': 'به گزارش مشکلت جواب داده شد',
+  'Your level {level} was approved: other players can find it now.': 'مرحله‌ی {level} تأیید شد: حالا بقیه‌ی بازیکن‌ها هم پیدایش می‌کنند.',
+  "Your level {level} wasn't approved, so only you can drive it.": 'مرحله‌ی {level} تأیید نشد؛ برای همین فقط خودت می‌توانی در آن رانندگی کنی.',
   'Update Jaddeh to see this notification.': 'برای دیدن این اعلان، جاده را به‌روز کن.',
   // Alerts on the phone (net/push.ts, the switch in ui/Notifications.tsx)
   'Alerts on this device': 'اعلان روی این دستگاه',

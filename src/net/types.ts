@@ -16,11 +16,14 @@
 // Players' levels (ids "u12"; see game/userLevels.ts):
 // GET  /api/race/levels?sort=top|new|mine&offset=0&limit=30 -> RaceLevelList   (anyone; mine: signed in)
 // GET  /api/race/levels/:id                     -> RaceLevelInfo
-// POST /api/race/levels           RaceLevelCreate -> RaceLevelInfo     (signed in)
+// POST /api/race/levels           RaceLevelCreate -> RaceLevelInfo     (signed in; other players see it once an admin
+//                                                     has approved it, see RaceLevelInfo.status)
 // PUT  /api/race/levels/:id       RaceLevelUpdate -> RaceLevelInfo     (its creator)
 // POST /api/race/levels/:id/unlock RaceLevelUnlock -> RaceLevelUnlocked (coins from the server's copy of the save;
 //                                                     409 price_changed with `level` when the price isn't the one seen)
 // POST /api/race/levels/:id/rate  RaceLevelRate   -> RaceLevelInfo     (after finishing a run on it)
+// POST /api/race/levels/:id/report RaceLevelReport -> 204               (guests too: something about it is inappropriate;
+//                                                     an admin checks; 429 past LEVEL_REPORTS_PER_HOUR)
 //
 // Challenges between players (signed in; rules in net/challengeRules.ts, the game's side in net/challenges.ts):
 // GET  /api/race/challenges                      -> RaceChallengeList   (ends what time has ended first)
@@ -32,7 +35,8 @@
 //
 // Notifications (signed in; the game's side in net/notifications.ts):
 // GET  /api/race/notifications?reports=1         -> RaceNotificationList (ends what time has ended in challenges first;
-//                                                   without reports=1, as games from before bug reports ask, no report_answered)
+//                                                   without reports=1, as games from before bug reports ask, none of the
+//                                                   kinds that came since: those games stop working at one they don't know)
 // POST /api/race/notifications/read RaceNotificationsRead -> RaceNotificationsUnread
 // GET  /api/race/push -> RacePushKey (the key browsers sign up for alerts with; null: this server sends none)
 // POST /api/race/push RacePushSubscription -> 204 (alerts on in this browser, for the signed-in player)
@@ -50,6 +54,7 @@
 import type { FinishId, PaintChoice } from '../game/car/paints';
 import type { UpgradeId } from '../game/car/upgrades';
 import type { UserLevelSettings } from '../game/userLevels';
+import type { LevelReportReason } from './reportRules';
 import type { CoinPack, CoinStore } from './store';
 
 /** A player's progress as the server keeps it: the device save without device settings (sound). */
@@ -233,7 +238,7 @@ export interface RacePerks {
 
 // ---------------------------------------------------------------- players' levels
 
-export type RaceLevelStatus = 'published' | 'hidden' | 'removed';
+export type RaceLevelStatus = 'pending' | 'published' | 'hidden' | 'removed';
 
 export interface RaceLevelInfo {
   /** "u12". */
@@ -243,7 +248,10 @@ export interface RaceLevelInfo {
   settings: UserLevelSettings;
   /** Coins to open it. */
   price: number;
-  /** published: listed; hidden: by its creator (still open to whoever bought it); removed: by an admin. */
+  /**
+   * pending: waiting for an admin's approval, and only its creator sees it (every new level starts here); published:
+   * listed; hidden: by its creator (still open to whoever bought it); removed: by an admin.
+   */
   status: RaceLevelStatus;
   /** Average stars (0 while nobody has rated it) and how many players rated it. */
   rating: number;
@@ -261,6 +269,8 @@ export interface RaceLevelInfo {
   earned: number;
   /** Only on the viewer's own hidden levels: an admin unpublished it, so they can't list it again. */
   unpublished?: true;
+  /** Along with `unpublished`: an admin didn't approve it, so no other player ever saw it. */
+  refused?: true;
 }
 
 /** top: best rated first; new: newest first; mine: the viewer's own; bought: the ones the viewer bought. */
@@ -354,6 +364,8 @@ export interface RaceChallengeWin {
  * - challenge_missed: their time to beat `actor`'s `theirs` ran out (their best try `mine`, null for none).
  * - record_beaten: `actor` went past their best on the level, `mine`, with `theirs`; `flag`: that was the level's record.
  * - report_answered: an admin answered the bug they reported (`report`; there is no `actor`).
+ * - level_approved, level_refused: an admin checked the level they made: other players can find it now, or won't see it
+ *   (no `actor`).
  */
 export type RaceNotificationKind =
   | 'challenge_received'
@@ -364,7 +376,9 @@ export type RaceNotificationKind =
   | 'challenge_held'
   | 'challenge_missed'
   | 'record_beaten'
-  | 'report_answered';
+  | 'report_answered'
+  | 'level_approved'
+  | 'level_refused';
 
 export interface RaceNotification {
   /** Newer ones have higher ids. */
@@ -394,7 +408,10 @@ export interface RaceNotificationList {
 export interface RaceNotificationsRead {
   /** Marks the player's notifications up to this id read. */
   upTo: number;
-  /** The game shows answers to bug reports too: they're read as well. (Games from before them don't send this.) */
+  /**
+   * The game shows answers to bug reports too, and says so for kinds it doesn't know: they're read as well. (Games from
+   * before the answers don't send this.)
+   */
   reports?: true;
 }
 
@@ -418,7 +435,7 @@ export interface RacePushRemove {
   endpoint: string;
 }
 
-// ---------------------------------------------------------------- bug reports
+// ---------------------------------------------------------------- reports
 
 /** A bug a player reports: what went wrong, and where (a general topic has neither a level nor a vehicle). */
 export interface RaceReportCreate {
@@ -432,6 +449,13 @@ export interface RaceReportCreate {
 
 export interface RaceReportSent {
   id: number;
+}
+
+/** A player's level with something inappropriate about it. */
+export interface RaceLevelReport {
+  reason: LevelReportReason;
+  /** What it is, in the player's words (LEVEL_REPORT_MAX characters at most): `other` needs it, the rest may leave it empty. */
+  message: string;
 }
 
 /** A player's report and the admin's answer, in the notification that tells them about it. */

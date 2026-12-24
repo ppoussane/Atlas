@@ -1,7 +1,7 @@
 // Notifications (net/notifications.ts): the bell on the title screen with the unread count, the list it opens, and
 // the new ones popping up over the menus. Each says what happened in a sentence, with a way to act on it: the
-// challenges, or driving the level whose record was broken (or its leaderboard). The answer to a bug report shows in
-// full in the list, under what the player had written.
+// challenges, driving the level whose record was broken (or its leaderboard), or sharing a level that was approved. The
+// answer to a bug report shows in full in the list, under what the player had written.
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { findCar } from '../game/car/carData';
@@ -9,6 +9,7 @@ import { LEVELS } from '../game/levels';
 import { isUserLevelId } from '../game/userLevels';
 import { num, t } from '../i18n';
 import { tx } from '../i18n/react';
+import { levelLink } from '../links';
 import { ApiFailure } from '../net/api';
 import { drivable } from '../net/levels';
 import { noteWords } from '../net/noteWords';
@@ -18,8 +19,9 @@ import type { RaceNotification, RaceReportAnswer } from '../net/types';
 import { loadSave } from '../storage';
 import { useAccount } from './Account';
 import { challengeLevelName } from './Challenges';
-import { BellIcon, BugIcon, ChevronIcon, PlayIcon, SwordsIcon, TrophyIcon, UserIcon } from './icons';
+import { BellIcon, BugIcon, ChevronIcon, MapIcon, PlayIcon, SwordsIcon, TrophyIcon, UserIcon } from './icons';
 import { errorText } from './Levels';
+import { levelShareText, ShareButton } from './Share';
 
 /** Between the details on a line (a middle dot; Persian has its comma). */
 const SEP = t(' · ');
@@ -48,10 +50,11 @@ export function noteText(n: RaceNotification): ReactNode {
   return tx(text, { ...vars, name, level });
 }
 
-/** good: won; bad: lost (a challenge, a record); quiet: no answer. */
+/** good: won, approved; bad: lost (a challenge, a record); quiet: no answer, not approved. */
 function tone(n: RaceNotification): 'good' | 'bad' | 'quiet' | 'plain' {
   switch (n.kind) {
     case 'challenge_held':
+    case 'level_approved':
       return 'good';
     case 'challenge_beaten':
     case 'challenge_missed':
@@ -59,6 +62,7 @@ function tone(n: RaceNotification): 'good' | 'bad' | 'quiet' | 'plain' {
       return 'bad';
     case 'challenge_declined':
     case 'challenge_expired':
+    case 'level_refused':
       return 'quiet';
     default:
       return 'plain';
@@ -66,12 +70,18 @@ function tone(n: RaceNotification): 'good' | 'bad' | 'quiet' | 'plain' {
 }
 
 function NoteIcon({ n }: { n: RaceNotification }) {
-  const challenge = n.kind.startsWith('challenge_');
-  return (
-    <span className={`note-icon note-${tone(n)}`}>
-      {challenge ? <SwordsIcon size={18} /> : n.kind === 'record_beaten' ? <TrophyIcon size={18} /> : n.kind === 'report_answered' ? <BugIcon size={20} /> : <BellIcon size={18} />}
-    </span>
+  const icon = n.kind.startsWith('challenge_') ? (
+    <SwordsIcon size={18} />
+  ) : n.kind.startsWith('level_') ? (
+    <MapIcon size={18} />
+  ) : n.kind === 'record_beaten' ? (
+    <TrophyIcon size={18} />
+  ) : n.kind === 'report_answered' ? (
+    <BugIcon size={20} />
+  ) : (
+    <BellIcon size={18} />
   );
+  return <span className={`note-icon note-${tone(n)}`}>{icon}</span>;
 }
 
 /** An answered bug report in the list: the whole answer, and what it's about. */
@@ -301,6 +311,8 @@ export function NotificationsScreen({
                           </button>
                         )}
                       </>
+                    ) : n.kind === 'level_approved' && n.level?.status === 'published' ? (
+                      <ShareButton className="btn-small" text={() => levelShareText(n.level!.name)} url={() => levelLink(n.level!.id)} />
                     ) : (
                       n.kind.startsWith('challenge_') && (
                         <button className="btn btn-small" onClick={onChallenges}>

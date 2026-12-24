@@ -294,7 +294,7 @@ export function LevelEditor({
           <button className="btn" onClick={() => onTestDrive(draftLevel(draft))} disabled={busy}>
             <PlayIcon /> {t('Test drive')}
           </button>
-          <span className="foot-hint">{t('Test drives earn no coins. Publish when the road feels right.')}</span>
+          <span className="foot-hint">{t('Test drives earn no coins. An admin checks a new level before other players see it.')}</span>
           <button className="btn btn-primary btn-drive" onClick={() => void publish()} disabled={busy}>
             {account ? (
               <>

@@ -3469,6 +3469,11 @@ html.typing .rotate-hint {
   background: #e9edf3;
 }
 
+.pill-wait {
+  color: #7a4b00;
+  background: #fff3c4;
+}
+
 .level-sorts {
   align-items: center;
 }
@@ -5911,6 +5916,63 @@ html[dir='rtl'] .player-suggestions li {
   }
   .report-body .board-note {
     margin: 14px 0;
+  }
+}
+
+/* ------------------------------------------------------------------ reporting a player's level (ui/ReportLevel.tsx) */
+
+/* The flag at the end of a level's details: small and quiet, with room around it for a finger. */
+.report-flag {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  margin: -9px;
+  padding: 9px;
+  border: none;
+  border-radius: 50%;
+  color: #8290a6;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.report-flag:hover {
+  color: var(--primary-dark);
+}
+
+.report-flag:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: -4px;
+}
+
+.card-report {
+  cursor: default;
+  outline: none;
+}
+
+.card-report > .sub {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.card-report form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card-report .editor-choice button {
+  padding-block: 11px;
+}
+
+.card-report textarea {
+  resize: none;
+  line-height: 1.45;
+}
+
+@media (max-height: 460px) {
+  .card-report form {
+    gap: 8px;
   }
 }
 

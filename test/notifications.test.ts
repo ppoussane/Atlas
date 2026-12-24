@@ -65,6 +65,15 @@ describe('what notifications say', () => {
     expect(long.endsWith('…')).toBe(true);
   });
 
+  it('says whether a level the player made was approved', () => {
+    for (const kind of ['level_approved', 'level_refused'] as const) {
+      const { text, vars } = noteWords({ kind, flag: false, mine: null, theirs: null });
+      expect(PERSIAN[text], text).toBeDefined();
+      expect([places(text), places(PERSIAN[text]), vars]).toEqual([['level'], ['level'], {}]);
+      expect(pushWorthy({ kind, flag: false })).toBe(true);
+    }
+  });
+
   it('has words for a kind from a newer server than the game (an app stays as it was installed)', () => {
     const { text, vars } = noteWords({ kind: 'something_new' as RaceNotificationKind, flag: false, mine: null, theirs: null });
     expect(PERSIAN[text], text).toBeDefined();

@@ -5,7 +5,7 @@ import { LEVELS, getLevel, starsFor, type LevelDef } from '../game/levels';
 import type { UserLevelSettings } from '../game/userLevels';
 import { isUserLevelId } from '../game/userLevels';
 import { isFa, num, t } from '../i18n';
-import { levelLink, share } from '../links';
+import { levelLink } from '../links';
 import { api, ApiFailure } from '../net/api';
 import { buyLevel, drivable, levelDef, levelsStopped, myLevels, onMyLevels, refreshMyLevels, rememberLevel } from '../net/levels';
 import type { RaceLevelInfo, RaceLevelSort } from '../net/types';
@@ -16,6 +16,7 @@ import { CheckIcon, ChevronIcon, CoinIcon, GiftIcon, LockIcon, MapIcon, PlayIcon
 import { levelShareText, ShareButton } from './Share';
 import { LevelEditor } from './LevelEditor';
 import { LevelPreview } from './LevelPreview';
+import { ReportLevel } from './ReportLevel';
 
 export type LevelsTab = 'atlas' | 'players' | 'mine';
 
@@ -37,6 +38,10 @@ const SEP = t(' · ');
 
 /** A level's name on screen: the game's own levels in the player's language, players' levels as their makers named them. */
 export const levelName = (level: { id: string; name: string }): string => (isUserLevelId(level.id) ? level.name : t(level.name));
+
+/** Said about a level its maker published: an admin checks it before other players see it. */
+const sentForApproval = (info: RaceLevelInfo): string =>
+  t("“{name}” was sent for approval. You'll hear in your notifications when other players can find it.", { name: info.name });
 
 /** The tab last open, so coming back (from the coin store, say) shows it again. */
 let lastTab: LevelsTab | null = null;
@@ -112,13 +117,7 @@ export function Levels({
           setTab('mine');
           selectLevel(info.id);
           setSave(loadSave());
-          setNotice({
-            text: t("“{name}” is out! Other players can find it in Players' levels.", { name: info.name }),
-            action: {
-              label: t('Share'),
-              run: () => void share(levelShareText(info.name), levelLink(info.id)).then((r) => r === 'copied' && setNotice({ text: t('Link copied: send it to your friends.') })),
-            },
-          });
+          setNotice({ text: sentForApproval(info) });
         }}
       />
     );
@@ -245,7 +244,8 @@ function LevelRow({
       role="button"
       tabIndex={locked ? -1 : 0}
       onKeyDown={(e) => {
-        if (!locked && (e.key === 'Enter' || e.key === ' ')) {
+        // (Not a key pressed on one of the buttons inside.)
+        if (!locked && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
           onPick();
         }
@@ -424,6 +424,7 @@ export function PlayerLevelRow({
             ) : (
               <span className="muted">{plays(info.plays)}</span>
             )}
+            <ReportLevel info={info} />
           </div>
           {extra}
         </>
@@ -616,6 +617,13 @@ function PlayerList({
   );
 }
 
+/** Where a level the player made stands, and how its pill looks. */
+function standing(info: RaceLevelInfo): [text: string, look: string] {
+  if (info.status === 'published') return [t('Listed'), 'pill-on'];
+  if (info.status === 'pending') return [t('Waiting for approval'), 'pill-wait'];
+  return [info.refused ? t('Not approved') : info.unpublished ? t('Unpublished by an admin') : t('Hidden'), 'pill-off'];
+}
+
 function MyList({
   save,
   signedIn,
@@ -664,7 +672,12 @@ function MyList({
       const updated = await api.updateLevel(info.id, { status: info.status === 'published' ? 'hidden' : 'published' });
       rememberLevel(updated);
       setNotice({
-        text: updated.status === 'hidden' ? t('“{name}” is hidden. Players who opened it keep it.', { name: updated.name }) : t('“{name}” is listed again.', { name: updated.name }),
+        text:
+          updated.status === 'hidden'
+            ? t('“{name}” is hidden. Players who opened it keep it.', { name: updated.name })
+            : updated.status === 'pending'
+              ? sentForApproval(updated)
+              : t('“{name}” is listed again.', { name: updated.name }),
       });
     } catch (e) {
       setNotice({ text: errorText(e) });
@@ -723,9 +736,7 @@ function MyList({
           onPick={onPick}
           extra={
             <div className="level-earned">
-              <span className={`pill ${info.status === 'published' ? 'pill-on' : 'pill-off'}`}>
-                {info.status === 'published' ? t('Listed') : info.unpublished ? t('Unpublished by an admin') : t('Hidden')}
-              </span>
+              <span className={`pill ${standing(info)[1]}`}>{standing(info)[0]}</span>
               <span>
                 <CoinIcon size={14} /> {t('{n} earned', { n: info.earned })}
               </span>
@@ -747,7 +758,7 @@ function MyList({
                   url={() => levelLink(info.id)}
                 />
               )}
-              {!info.unpublished && (
+              {!info.unpublished && info.status !== 'pending' && (
                 <button className="btn btn-ghost btn-small" disabled={busy !== null} onClick={() => void toggleListed(info)}>
                   {busy === info.id ? '…' : info.status === 'published' ? t('Hide') : t('List')}
                 </button>
