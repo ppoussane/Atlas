@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { sound } from '../game/audio/sound';
 import { num, t } from '../i18n';
 import { ApiFailure, api } from '../net/api';
-import { billing, buyMode, buyPack, PurchaseCancelled, recoverPurchases, type BuyMode } from '../net/coins';
+import { billing, buyMode, buyPack, packsOnSale, PurchaseCancelled, recoverPurchases, type BuyMode } from '../net/coins';
 import { COIN_PACKS, STORE_NAMES, type CoinPack } from '../net/store';
 import type { RaceStoreInfo } from '../net/types';
 import { loadSave } from '../storage';
@@ -19,7 +19,7 @@ export function CoinStore({ onBack, onAccount }: { onBack: () => void; onAccount
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; good?: boolean } | null>(null);
   const [popKey, setPopKey] = useState(0);
-  const packs = info?.packs ?? COIN_PACKS;
+  const packs = packsOnSale(info?.packs ?? COIN_PACKS, prices);
 
   useEffect(() => {
     let live = true;
@@ -31,7 +31,9 @@ export function CoinStore({ onBack, onAccount }: { onBack: () => void; onAccount
       const native = billing();
       if (native?.prices) {
         const res = await native.prices({ productIds: (got?.packs ?? COIN_PACKS).map((p) => p.id) }).catch(() => null);
-        if (live && res) setPrices(res.prices);
+        if (!live || !res) return;
+        if (Object.keys(res.prices).length > 0) setPrices(res.prices);
+        else setMode({ kind: 'closed', offline: false }); // its panel has none of the packs yet
       }
     })();
     return () => {
@@ -58,9 +60,10 @@ export function CoinStore({ onBack, onAccount }: { onBack: () => void; onAccount
     return () => window.removeEventListener('keydown', onKey);
   }, [onBack, busy]);
 
+  const canBuy = mode?.kind === 'test' || (mode?.kind === 'store' && mode.ready);
   const buy = async (pack: CoinPack) => {
     if (!account) return onAccount();
-    if (!mode || mode.kind === 'none') return;
+    if (!mode || !canBuy) return;
     setBusy(pack.id);
     setMessage(null);
     try {
@@ -78,7 +81,6 @@ export function CoinStore({ onBack, onAccount }: { onBack: () => void; onAccount
     }
   };
 
-  const canBuy = !!mode && mode.kind !== 'none' && (mode.kind !== 'store' || mode.ready);
   return (
     <div className="overlay overlay-dim">
       <div className="card card-coins">
@@ -93,7 +95,10 @@ export function CoinStore({ onBack, onAccount }: { onBack: () => void; onAccount
         <h2>{t('Get coins')}</h2>
         <p className="sub">{t('Coins buy cars, upgrades, paint and levels, including the ones other players make.')}</p>
 
-        <div className="coin-packs">
+        <div
+          className="coin-packs"
+          style={packs.length < COIN_PACKS.length ? { gridTemplateColumns: `repeat(${packs.length}, minmax(0, 190px))`, justifyContent: 'center' } : undefined}
+        >
           {packs.map((p) => (
             <div key={p.id} className={`coin-pack${p.tag ? ` coin-pack-${p.tag}` : ''}`}>
               {p.tag && <span className="coin-tag">{p.tag === 'popular' ? t('Popular') : t('Best value')}</span>}
@@ -106,7 +111,7 @@ export function CoinStore({ onBack, onAccount }: { onBack: () => void; onAccount
               {p.bonus > 0 ? <div className="coin-bonus">{t('+{pct} more', { pct: num(p.bonus / 100, { style: 'percent' }) })}</div> : <div className="coin-bonus coin-bonus-none">&nbsp;</div>}
               <button className="btn btn-primary btn-small coin-buy" disabled={busy !== null || (!!account && !canBuy)} onClick={() => void buy(p)}>
                 {/* The store writes its own prices, in its own language. */}
-                {busy === p.id ? t('One moment…') : (prices[p.id] ?? t('{n} Toman', { n: p.priceToman }))}
+                {busy === p.id ? t('One moment…') : prices[p.id] || t('{n} Toman', { n: p.priceToman })}
               </button>
             </div>
           ))}
@@ -126,6 +131,8 @@ export function CoinStore({ onBack, onAccount }: { onBack: () => void; onAccount
           </div>
         ) : mode?.kind === 'test' ? (
           <p className="coin-note">{t('Test store: this server takes made-up purchases, so these packs are free. Real ones are bought in the Android app.')}</p>
+        ) : mode?.kind === 'closed' ? (
+          <p className="coin-note">{mode.offline ? t("Can't reach the server. Check your connection.") : t("Coins can't be bought right now. Try again later.")}</p>
         ) : mode?.kind === 'store' && !mode.ready ? (
           <p className="coin-note">{t('Install {store} and sign in to it to buy coins.', { store: t(STORE_NAMES[mode.store]) })}</p>
         ) : mode?.kind === 'store' ? (

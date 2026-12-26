@@ -93,7 +93,7 @@ final class MyketStore implements Store {
             Map<String, String> prices = new HashMap<>();
             for (String productId : productIds) {
                 SkuDetails sku = inventory.getSkuDetails(productId);
-                if (sku != null && sku.getPrice() != null && !sku.getPrice().isEmpty()) prices.put(productId, sku.getPrice());
+                if (sku != null) prices.put(productId, sku.getPrice() == null ? "" : sku.getPrice());
             }
             done.ok(prices);
         })));

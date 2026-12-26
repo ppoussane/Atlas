@@ -5976,6 +5976,64 @@ html[dir='rtl'] .player-suggestions li {
   }
 }
 
+/* ------------------------------------------------------------------ the privacy text */
+
+/* Its link on the account card, in the corner across from Back. */
+.card-account .card-head .link-btn {
+  margin-inline-start: auto;
+  padding: 8px 12px;
+}
+
+.privacy-consent {
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.card-privacy {
+  width: min(640px, 94vw);
+  background: #fff;
+}
+
+.card-privacy .card-head {
+  align-items: center;
+  gap: 6px;
+}
+
+.card-privacy h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+/* It scrolls under the head, so Back stays in reach. */
+.privacy-text {
+  display: grid;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 15px;
+  line-height: 1.6;
+  outline: none;
+}
+
+.privacy-text h3,
+.privacy-text p {
+  margin: 0;
+}
+
+.privacy-text h3 {
+  font-size: 16px;
+}
+
+@media (max-height: 460px) {
+  /* Closer to the lines around it, so signing up still fits a 360 px screen. */
+  .privacy-consent {
+    margin-block: -6px -3px;
+  }
+}
+
 /* ------------------------------------------------------------------ carrying on a run for coins */
 
 .card-continue {

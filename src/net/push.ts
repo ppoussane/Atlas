@@ -19,7 +19,8 @@ const OWNER_KEY = 'road-atlas.push-owner';
  */
 export type PushState = 'unsupported' | 'install' | 'unavailable' | 'blocked' | 'off' | 'on';
 
-const canPush = (): boolean => typeof window !== 'undefined' && window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+export const canPush = (): boolean =>
+  typeof window !== 'undefined' && window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 /** An iPhone or iPad with the game open in a browser tab: Apple's browsers give alerts to Home Screen apps only. */
 function appleTab(): boolean {

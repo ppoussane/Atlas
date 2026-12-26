@@ -11,7 +11,7 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 // through Cafe Bazaar (Poolakey), the myket flavor through Myket (its billing client). Both have the same app id.
 
 // Release signing: android/keystore.properties (kept out of git) with storeFile, storePassword, keyAlias and
-// keyPassword. Without it, release builds come out unsigned.
+// keyPassword. Without it, release builds come out unsigned, for sign.ps1 to sign.
 def keystoreFile = rootProject.file('keystore.properties')
 def keystore = new Properties()
 if (keystoreFile.exists()) {
@@ -34,7 +34,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Raise versionCode for every upload: the stores only take a version higher than the one they have.
         versionCode 1
-        versionName "0.1.0"
+        versionName "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

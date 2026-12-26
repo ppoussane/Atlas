@@ -10,6 +10,7 @@ import { digits, t } from '../i18n';
 import { tx } from '../i18n/react';
 import { guestProgress } from '../storage';
 import { ChevronIcon, CloudIcon, GearIcon, PlayIcon, TrophyIcon, UserIcon } from './icons';
+import { PrivacyConsent, PrivacyLink } from './Privacy';
 
 /** The sync state in a few words, for the account screen and the title screen's account button. */
 export const SYNC_TEXT: Record<SyncState, string> = {
@@ -214,6 +215,7 @@ export function AccountScreen({ onBack, onLeaderboard }: { onBack: () => void; o
             <button className="btn btn-ghost btn-back" onClick={back} disabled={busy}>
               <ChevronIcon dir="left" /> {t('Back')}
             </button>
+            <PrivacyLink />
           </div>
         )}
 
@@ -467,6 +469,7 @@ function CodeForm({ busy, setBusy, onCodeSent }: { busy: boolean; setBusy: (b: b
           {error}
         </p>
       )}
+      {step === 'username' && <PrivacyConsent />}
       <button className="btn btn-primary" type="submit" disabled={busy}>
         {busy ? t('One moment…') : step === 'address' ? t('Send me a code') : step === 'code' ? t('Sign in') : t('Create account')}
       </button>
@@ -538,6 +541,7 @@ function GoogleUsernameForm({ signup, busy, setBusy, onLeave }: { signup: Google
           {error}
         </p>
       )}
+      <PrivacyConsent />
       <button className="btn btn-primary" type="submit" disabled={busy}>
         {busy ? t('One moment…') : t('Create account')}
       </button>
@@ -716,6 +720,7 @@ function SignUpForm({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) =>
           {error}
         </p>
       )}
+      <PrivacyConsent />
       <button className="btn btn-primary" type="submit" disabled={busy}>
         {busy ? t('One moment…') : t('Create account')}
       </button>

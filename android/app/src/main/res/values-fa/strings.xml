@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- The app's name on a phone set to Persian. Cafe Bazaar wants it to match the Persian name on the store's page. -->
+<resources>
+    <string name="app_name">جاده</string>
+    <string name="title_activity_main">جاده</string>
+</resources>

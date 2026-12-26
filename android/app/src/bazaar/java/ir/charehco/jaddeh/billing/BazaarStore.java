@@ -96,9 +96,7 @@ final class BazaarStore implements Store {
         whenConnected(done, () -> payment.getInAppSkuDetails(productIds, callbacks -> {
             callbacks.getSkuDetailsSucceed(details -> {
                 Map<String, String> prices = new HashMap<>();
-                for (SkuDetails sku : details) {
-                    if (!sku.getPrice().isEmpty()) prices.put(sku.getSku(), sku.getPrice());
-                }
+                for (SkuDetails sku : details) prices.put(sku.getSku(), sku.getPrice());
                 done.ok(prices);
                 return Unit.INSTANCE;
             });

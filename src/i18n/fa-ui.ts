@@ -96,6 +96,34 @@ export const FA_UI: Record<string, string> = {
   'Save password': 'ذخیره‌ی رمز عبور',
   'Password changed. Your other devices are signed out.': 'رمز عبورت عوض شد. دستگاه‌های دیگرت از حساب بیرون رفتند.',
 
+  // What the game keeps about the player (ui/Privacy.tsx)
+  'Privacy': 'حریم خصوصی',
+  'privacy terms': 'قوانین حریم خصوصی',
+  'By tapping “Create account” you accept the {privacy}.': 'با زدن «ساخت حساب»، {privacy} را می‌پذیری.',
+  'What Jaddeh keeps about you, why, and for how long:': 'جاده چه اطلاعاتی از تو نگه می‌دارد، چرا و تا کی:',
+  'Without an account': 'بدون حساب',
+  'Your coins, cars and records stay on this device. Each run also goes to the server, under a random number instead of a name, so its coins can join an account you make later. It is deleted after 90 days.':
+    'سکه‌ها، ماشین‌ها و رکوردهایت روی همین دستگاه می‌مانند. هر دور رانندگی هم، به جای نام با یک شماره‌ی تصادفی، به سرور می‌رود تا اگر بعداً حساب ساختی، سکه‌هایش به حسابت برسد. این اطلاعات بعد از ۹۰ روز پاک می‌شود.',
+  'Your account': 'حساب کاربری',
+  'Your username, which other players see; your password, kept so that nobody can read it, not even us; and your coins, cars, records, levels and challenges, so you have them on every device. We also keep when you last played.':
+    'نام کاربری‌ات، که بازیکن‌های دیگر هم آن را می‌بینند؛ رمز عبورت، طوری که هیچ‌کس نتواند آن را بخواند، حتی ما؛ و سکه‌ها، ماشین‌ها، رکوردها، مرحله‌ها و چالش‌هایت، تا روی هر دستگاهی آن‌ها را داشته باشی. زمان آخرین بازی‌ات را هم نگه می‌داریم.',
+  "Only if you give it, and only to send you a new password if you forget yours. Only the game's admins see it. You can remove it from your account in the account settings.":
+    'فقط اگر خودت آن را بدهی، و فقط برای اینکه اگر رمز عبورت را فراموش کردی، رمز تازه‌ای برایت بفرستیم. فقط مدیرهای بازی آن را می‌بینند. در تنظیمات حساب می‌توانی آن را از حسابت حذف کنی.',
+  'Bug reports': 'گزارش مشکل‌ها',
+  "With your report we also get your phone's model and the versions of its system and browser, to find the cause.":
+    'همراه گزارشت، مدل گوشی و نسخه‌ی سیستم و مرورگر آن هم به ما می‌رسد تا علت مشکل را پیدا کنیم.',
+  'Buying coins': 'خرید سکه',
+  "You pay in the app store, so we don't see your card or bank account. We keep which pack you bought and the purchase's number, to give you your coins.":
+    'پرداخت در فروشگاه برنامه انجام می‌شود و ما اطلاعات کارت و حساب بانکی‌ات را نمی‌بینیم. بسته‌ای را که خریده‌ای و شماره‌ی خرید را نگه می‌داریم تا سکه‌هایت را بدهیم.',
+  "If you turn them on, your browser's maker (Google, say) passes them on, encrypted: it can't read them.":
+    'اگر روشنش کنی، سازنده‌ی مرورگرت (مثلاً گوگل) اعلان‌ها را به دستت می‌رساند؛ رمزنگاری‌شده، پس نمی‌تواند آن‌ها را بخواند.',
+  'On the server': 'روی سرور',
+  "Everything is sent encrypted (HTTPS). The server notes the internet address (IP) of each visit, to keep abuse out, and deletes it after 14 days. The game has no ads, and we don't sell your data or give it to anyone.":
+    'همه‌چیز رمزنگاری‌شده (HTTPS) فرستاده می‌شود. سرور نشانی اینترنتی (IP) هر بازدید را برای جلوگیری از سوءاستفاده ثبت می‌کند و بعد از ۱۴ روز پاک می‌کند. بازی تبلیغ ندارد و اطلاعاتت را به کسی نمی‌فروشیم و نمی‌دهیم.',
+  'Deleting your account': 'پاک کردن حساب',
+  "Ask us in “Report a bug”, under “General topic”: we delete your account with everything in it, and within a month it's gone from our backups too. Only the records of payments and your reports about other players' levels stay, without your name.":
+    'در «گزارش مشکل»، با انتخاب «موضوع کلی»، به ما بگو تا حسابت را با همه‌ی چیزهای آن پاک کنیم. حداکثر تا یک ماه بعد، از نسخه‌های پشتیبان ما هم پاک می‌شود. فقط سابقه‌ی پرداخت‌ها و گزارش‌هایت درباره‌ی مرحله‌های دیگران می‌ماند، بدون نام تو.',
+
   // Shared by several screens
   // Between the details on a line: a middle dot next to Persian digits would read as a zero (۰).
   ' · ': '، ',
@@ -344,6 +372,7 @@ export const FA_UI: Record<string, string> = {
   'Sign in first: the coins you buy are kept in your account, on every device.': 'اول وارد شو؛ سکه‌هایی که می‌خری در حسابت می‌مانند، روی هر دستگاهی.',
   'Test store: this server takes made-up purchases, so these packs are free. Real ones are bought in the Android app.':
     'فروشگاه آزمایشی: این سرور خرید ساختگی می‌پذیرد، پس این بسته‌ها رایگان‌اند. خرید واقعی در اپ اندروید انجام می‌شود.',
+  "Coins can't be bought right now. Try again later.": 'الان خرید سکه ممکن نیست. بعداً دوباره امتحان کن.',
   'Install {store} and sign in to it to buy coins.': 'برای خرید سکه، {store} را نصب کن و در آن وارد حسابت شو.',
   'Paid through {store}. Prices include tax.': 'پرداخت از طریق {store}. مالیات در قیمت‌ها حساب شده است.',
   'Coins are sold in the Jaddeh app for Android, from Cafe Bazaar and Myket.': 'سکه در اپ اندروید جاده فروخته می‌شود؛ از کافه‌بازار و مایکت.',

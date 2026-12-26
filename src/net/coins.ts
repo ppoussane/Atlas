@@ -21,7 +21,7 @@ export interface NativePurchase {
 export interface AtlasBilling {
   /** The store this build sells through, and whether its app is there to pay with. */
   info(): Promise<{ store: 'bazaar' | 'myket'; ready: boolean }>;
-  /** The store's prices, as it writes them ("۲۵٬۰۰۰ تومان"), by product id. */
+  /** The store's prices, as it writes them ("۲۵٬۰۰۰ تومان"), by product id: only of the products its panel has. */
   prices?(opts: { productIds: string[] }): Promise<{ prices: Record<string, string> }>;
   /** Opens the store's payment screen. Rejects with code "cancelled" when the player backs out. */
   buy(opts: { productId: string; payload: string }): Promise<NativePurchase>;
@@ -36,20 +36,32 @@ export function billing(): AtlasBilling | null {
   return w.Capacitor?.Plugins?.AtlasBilling ?? null;
 }
 
-/** How coins can be bought here: in a store's app, from the server's test store, or not at all (the web game). */
-export type BuyMode = { kind: 'store'; store: 'bazaar' | 'myket'; ready: boolean } | { kind: 'test' } | { kind: 'none' };
+/**
+ * How coins can be bought here: in a store's app, from the server's test store, or not at all (the web game). In a store's
+ * app nothing is sold (`closed`) while the server can't check that store's purchases, or can't be reached (`offline`):
+ * nobody should pay for coins that don't come.
+ */
+export type BuyMode = { kind: 'store'; store: 'bazaar' | 'myket'; ready: boolean } | { kind: 'closed'; offline: boolean } | { kind: 'test' } | { kind: 'none' };
 
 export async function buyMode(info: RaceStoreInfo | null): Promise<BuyMode> {
   const native = billing();
   if (native) {
     try {
       const { store, ready } = await native.info();
-      return { kind: 'store', store, ready };
+      return info?.stores.includes(store) ? { kind: 'store', store, ready } : { kind: 'closed', offline: !info };
     } catch {
-      return { kind: 'none' };
+      return { kind: 'closed', offline: false };
     }
   }
   return info?.stores.includes('test') ? { kind: 'test' } : { kind: 'none' };
+}
+
+/**
+ * The packs to offer, given the store's prices ({} until it answers). A store only sells the products its panel has, so a pack
+ * it doesn't know isn't shown: Bazaar, for one, lets a new developer make products up to 1,000,000 Rial and no dearer.
+ */
+export function packsOnSale(packs: CoinPack[], prices: Record<string, string>): CoinPack[] {
+  return Object.keys(prices).length > 0 ? packs.filter((p) => p.id in prices) : packs;
 }
 
 export class PurchaseCancelled extends Error {}

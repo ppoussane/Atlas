@@ -451,7 +451,7 @@ in the Myket build. It has five methods:
 | Method | Does |
 |---|---|
 | `info()` | `{ store: 'bazaar' \| 'myket', ready }`: this build's store, and whether its app is installed and signed in |
-| `prices({ productIds })` | optional: `{ prices }`, the store's own price text for each product |
+| `prices({ productIds })` | optional: `{ prices }`, the store's own price text for each product its panel has |
 | `buy({ productId, payload })` | opens the store's payment screen; resolves `{ productId, purchaseToken, orderId? }`, rejects with code `cancelled` when the player backs out |
 | `consume({ purchaseToken })` | consumes a purchase, so the pack can be bought again |
 | `pending()` | `{ purchases }`: paid purchases not consumed yet |
@@ -464,8 +464,9 @@ If the app closes in between, the next start sends the purchases from `pending()
 A purchase the store says is fake is refused for good; when the store can't be asked (a network or settings problem),
 or its answer has no payload to check the account by, the server answers 503 and the app keeps the purchase to try
 again later. Each check uses some of the store's daily API quota, so a player whose purchases the store turns down
-10 times in a day has to wait until the next day. Purchases are listed in the admin panel
-(Jaddeh's "Coins" page). For development, `RACE_TEST_PURCHASES=1` adds a test store that takes made-up
+10 times in a day has to wait until the next day. While the server has no keys for a build's store, or can't be
+reached, the shop in the app says so and sells nothing, so nobody pays for coins that don't come. Purchases are listed
+in the admin panel (Jaddeh's "Coins" page). For development, `RACE_TEST_PURCHASES=1` adds a test store that takes made-up
 purchases, so the packs can be tried in the browser.
 
 ### The Android app
@@ -491,23 +492,27 @@ change to the game: Gradle packs whatever copy is there. The APKs land in `andro
 `./gradlew installBazaarDebug` (or `installMyketDebug`) puts one on a phone connected with USB debugging, and
 `adb logcat -s AtlasBilling` shows what the plugin says.
 
-**Signing.** Make one upload key and sign both stores' builds with it (`keytool` comes with the JDK):
+**Signing.** Both stores' builds are signed with the game's own key, always the same one: a store takes an update only
+with the key of the version before it. On the Windows computer that builds the app, after the release build below:
 
-```bash
-keytool -genkeypair -v -keystore games/race/android/atlas-upload.jks -alias atlas -keyalg RSA -keysize 4096 -validity 10000
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File games\race\android\sign.ps1
 ```
 
-Then write `android/keystore.properties` next to it:
+The first time, `sign.ps1` asks for a password and makes the key (`jaddeh-key\jaddeh.p12` in the home folder, alias
+`jaddeh`). After that it asks for that password, signs the unsigned release builds and checks them: the build to upload
+is `jaddeh-bazaar-<version>.apk` (or `jaddeh-myket-<version>.apk`), next to the unsigned one. The password isn't written
+anywhere. Keep copies of the key's folder in other places, and the password on paper: without them the game can never be
+updated.
+
+Elsewhere, Gradle can sign while it builds, with the same key in `android/keystore.properties` (git ignores it):
 
 ```properties
-storeFile=atlas-upload.jks
+storeFile=/path/to/jaddeh.p12
 storePassword=...
-keyAlias=atlas
+keyAlias=jaddeh
 keyPassword=...
 ```
-
-Git ignores both files. Keep copies somewhere safe: a store only takes an update signed with the same key. Without
-`keystore.properties`, release builds come out unsigned.
 
 **Myket's key.** Myket's library checks each purchase's signature with the app's RSA public key from the Myket panel.
 Give it to Gradle as `myketRsaKey`: in `android/gradle.properties` (it's a public key, so it may be committed), in
@@ -517,17 +522,27 @@ library then can't list the purchases already owned, so `pending()` fails.
 
 **Releases.** Raise `versionCode` (and `versionName`) in `android/app/build.gradle` for every upload, run
 `npm run android:sync -w games/race` (without `VITE_API_URL` in the shell), then
-`./gradlew assembleBazaarRelease assembleMyketRelease`. Upload
-`app/build/outputs/apk/bazaar/release/app-bazaar-release.apk` to Cafe Bazaar and
-`app/build/outputs/apk/myket/release/app-myket-release.apk` to Myket, never the other way round.
+`./gradlew assembleBazaarRelease assembleMyketRelease`, and sign both. They land in
+`app/build/outputs/apk/<flavor>/release/`. Upload the bazaar one to Cafe Bazaar and the myket one to Myket, never the
+other way round. Try the signed build on a phone first: release builds are shrunk (R8), debug builds aren't.
+
+**What the stores look for in the app.** The privacy text (`src/ui/Privacy.tsx`) is on the account card, and accepted
+with the tap that makes an account; keep it true to what the server stores. The app's name on the phone matches the
+store's page: `Jaddeh`, and `جاده` on a phone set to Persian (`res/values-fa`). The launcher icon is the stores' logo, in
+two layers: `ic_launcher_sky.xml` behind, `ic_launcher_foreground.png` in front.
 
 ### Setting up the stores
 
 **Cafe Bazaar**, in the Pishkhan developer panel:
 
-1. Add the app with the package name `ir.charehco.jaddeh` and upload the signed bazaar APK.
-2. Add the five coin packs as in-app products, with the ids in `COIN_PACKS` and their prices.
-3. On the app's "API پیشخان بازار" page, make an API secret for the server (`BAZAAR_API_SECRET`).
+1. Add the app with the package name `ir.charehco.jaddeh` and upload the signed bazaar APK. Choose "free" (that can't be
+   changed later) and tick in-app payment.
+2. Add the five coin packs as in-app products, with the ids in `COIN_PACKS` and their prices in Rial (ten times the
+   Toman). An id can't be changed or deleted, and a price above 1,000,000 Rial has to be allowed by Bazaar first (an email
+   to developers@cafebazaar.ir). The app only offers the packs the panel has, so the dearer ones can come later. At a
+   price of 0 a purchase can be tried before the game is published.
+3. On the app's "API پیشخان بازار" page, make an API secret for the server (`BAZAAR_API_SECRET`, with
+   `BAZAAR_PACKAGE=ir.charehco.jaddeh`), and restart the server. The shop opens in the app then.
 
 The app needs no key from Bazaar: Poolakey doesn't check purchases on the phone (`SecurityCheck.Disable`), since the
 server checks each one with Bazaar.
@@ -566,12 +581,12 @@ cd games/race/android && ./gradlew installBazaarDebug
 
 Run the server in its own terminal, and use `installMyketDebug` for the Myket build. `adb reverse` makes the phone's
 `localhost:3555` the computer's. Debug builds may call plain http on localhost; release builds only call https. Sign in
-and open the coin store: it shows the store's own prices when the store answers, and the `priceToman` of each pack
-otherwise. Bazaar needs its app installed and signed in; Myket also takes payments on its website, without its app. A
-purchase counts only when the app and its products are in that store's panel and the server has that store's settings; a
-local server can have them too (`BAZAAR_PACKAGE=... BAZAAR_API_SECRET=... PORT=3555 ...`). The payment is real, so try
-the smallest pack. It shows up in the admin panel on Jaddeh's "Coins" page. Sync again without `VITE_API_URL` before a
-release build: the app keeps the server address it was last synced with.
+and open the coin store: when the store answers, it shows the packs the store's panel has, with the store's own prices;
+otherwise all of them, with their `priceToman`. Bazaar needs its app installed and signed in; Myket also takes payments
+on its website, without its app. A purchase counts only when the app and its products are in that store's panel and the
+server has that store's settings; a local server can have them too (`BAZAAR_PACKAGE=... BAZAAR_API_SECRET=... PORT=3555
+...`). The payment is real, so try the smallest pack. It shows up in the admin panel on Jaddeh's "Coins" page. Sync
+again without `VITE_API_URL` before a release build: the app keeps the server address it was last synced with.
 
 ## Roadmap
 

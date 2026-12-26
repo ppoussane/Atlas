@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon's back layer: the sky, the sun and the mountains of the game's logo. ic_launcher_foreground.png (the
+     road, the coin and the car) lies over it. Launchers show the middle 72 of the 108 dp in a shape of their own; the edges
+     only show while an icon moves. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1536"
+    android:viewportHeight="1536">
+    <path android:pathData="M0,0H1536V1536H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="0"
+                android:endY="1280"
+                android:startX="0"
+                android:startY="256"
+                android:type="linear">
+                <item android:color="#1F86E6" android:offset="0" />
+                <item android:color="#58B4F8" android:offset="0.55" />
+                <item android:color="#C4ECFF" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- The logo's own 1024 units, in the middle. -->
+    <group
+        android:translateX="256"
+        android:translateY="256">
+        <!-- The sun and its glow -->
+        <path android:pathData="M608,178a204,204 0,1 0,408 0a204,204 0,1 0,-408 0Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="812"
+                    android:centerY="178"
+                    android:gradientRadius="204"
+                    android:type="radial">
+                    <item android:color="#F2FFF6C9" android:offset="0" />
+                    <item android:color="#8CFFE992" android:offset="0.35" />
+                    <item android:color="#00FFE992" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:fillAlpha="0.13"
+            android:fillColor="#FFFFFF"
+            android:pathData="M562,176a250,250 0,1 0,500 0a250,250 0,1 0,-500 0Z" />
+        <path
+            android:fillAlpha="0.18"
+            android:fillColor="#FFFFFF"
+            android:pathData="M626,176a186,186 0,1 0,372 0a186,186 0,1 0,-372 0Z" />
+        <path
+            android:fillColor="#FFF7CF"
+            android:pathData="M688,176a124,124 0,1 0,248 0a124,124 0,1 0,-248 0Z" />
+        <!-- The mountains and their snow -->
+        <path
+            android:fillColor="#86B4E8"
+            android:pathData="M409,1290L846,566Q884,512 922,566L1347,1290Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M846,566Q884,512 922,566L978,662L934,640L902,676L866,636L812,664L790,660Z" />
+        <path
+            android:fillColor="#9CC5F0"
+            android:pathData="M-435,1290L20,640Q56,596 92,640L527,1290Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M20,640Q56,596 92,640L136,706L98,692L66,722L30,690L-24,704Z" />
+    </group>
+</vector>
